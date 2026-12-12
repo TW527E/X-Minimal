@@ -90,7 +90,8 @@
     rememberVideoVolume: true, balanceVideoAudio: true, mediaDownloadEnabled: true,
     fixupCopy: true, hideNativeCopyLink: false,
     navAlignLeft: false, rightAlignSidebar: false, readingTextTone: 'auto',
-    sidebarMode: 'liquid', sidebarOpacity: 42, sidebarBlur: 20, sidebarLite: false, sidebarTier: 'auto', magneticCursor: false
+    sidebarMode: 'liquid', sidebarOpacity: 42, sidebarBlur: 20, sidebarLite: false, sidebarTier: 'auto', magneticCursor: false,
+    ignoreReducedTransparency: false
   };
 
   function imageValue(value) {
@@ -284,6 +285,7 @@
           <label class="field slider" data-glass>毛玻璃不透明度<span class="range"><input type="range" data-key="opacity" min="15" max="100" step="1"><output></output></span></label>
           <label class="field slider" data-glass>高斯模糊強度<span class="range"><input type="range" data-key="blur" min="0" max="60" step="1"><output></output></span></label>
           <label class="field slider">時間線寬度<span class="range"><input type="range" data-key="width" min="480" max="1100" step="10"><output></output></span></label>
+          <p class="note" id="timeline-reduced-note" role="status" hidden>系統已開啟「減少透明度」，時間線目前以實色顯示。可到「顯示效果」選擇忽略這項系統設定。</p>
           <p class="note">兩側導覽與推薦欄的效果在「顯示效果」獨立設定。</p>
         </div></section>
         <section data-toc="顯示效果" data-icon="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16v5M16.5 18.5h5"><h2>顯示效果</h2><p class="description">導覽、分頁與浮窗獨立於時間線，使用同款 Liquid Glass 折射。</p><div class="fields" id="effects">
@@ -291,6 +293,7 @@
           <div class="fields" id="sidebar-liquid-options"><fieldset class="choice" aria-describedby="sidebar-liquid-state"><legend>效能</legend><label class="option"><span><span>自動</span><small>不夠流暢時依序降到第一層、第二層</small></span><input type="radio" name="sidebarTier" data-key="sidebarTier" value="auto"></label><label class="option"><span><span>永不降級</span><small>一律完整折射，捲動時也照常繪製</small></span><input type="radio" name="sidebarTier" data-key="sidebarTier" value="full"></label><label class="option"><span><span>第一層</span><small>玻璃移動時暫時隱藏折射邊，停下後恢復</small></span><input type="radio" name="sidebarTier" data-key="sidebarTier" value="move"></label><label class="option"><span><span>第二層</span><small>停用折射，只保留模糊</small></span><input type="radio" name="sidebarTier" data-key="sidebarTier" value="lite"></label></fieldset><p class="note" id="sidebar-liquid-state" role="status"></p></div>
           <label class="field slider" data-sidebar-glass>介面不透明度<span class="range"><input type="range" data-key="sidebarOpacity" min="15" max="100" step="1"><output></output></span></label>
           <label class="field slider" data-sidebar-glass>介面模糊強度<span class="range"><input type="range" data-key="sidebarBlur" min="0" max="60" step="1"><output></output></span></label>
+          <label class="row" id="reduced-transparency-row" hidden><span><span>忽略系統的「減少透明度」</span><small>系統要求減少透明度，毛玻璃與 Liquid Glass 目前改用實色。開啟後仍依你的選擇顯示透明效果。Windows 可在「設定 → 個人化 → 色彩 → 透明效果」調整，macOS 在「輔助使用 → 顯示 → 減少透明度」。</small></span><input type="checkbox" data-key="ignoreReducedTransparency"></label>
           <h3 class="group-label">游標</h3>
           <label class="row"><span><span>磁吸與文字游標</span><small>游標吸附連結與按鈕，移到文字時切換為文字光標。觸控裝置或系統要求減少動態效果時，保留原生游標。</small></span><input type="checkbox" data-key="magneticCursor"></label>
         </div></section>
@@ -399,6 +402,9 @@
   // One page at a time, like X's settings: the list picks a page, search shows matching rows from every page.
   const tocSections=[...shadow.querySelectorAll('section[data-toc]:not([data-sub])')];
   const narrowSettings=matchMedia('(max-width:640px)');
+  // Windows "Transparency effects" off and macOS "Reduce transparency" both report this; the glass then falls back to solid.
+  const systemReducedTransparency=matchMedia('(prefers-reduced-transparency: reduce)');
+  systemReducedTransparency.addEventListener?.('change',()=>{if(dialog.open)syncUI();});
   let currentSection=tocSections[0],subSection=null,settingsView='detail';
   const tocButtons=tocSections.map(section=>{
     const item=document.createElement('li'),button=document.createElement('button');
@@ -476,7 +482,10 @@
     for(const row of shadow.querySelectorAll('[data-sidebar-glass]'))row.hidden=settings.sidebarMode==='solid';
     $('[data-key="hideNativeCopyLink"]').disabled=!settings.fixupCopy;
     syncPendingCSSUI();
-    const timelineGlass=settings.timelineMode!=='solid';
+    const reducedTransparency=systemReducedTransparency.matches,honorReduced=reducedTransparency&&!settings.ignoreReducedTransparency;
+    $('#reduced-transparency-row').hidden=!reducedTransparency;
+    $('#timeline-reduced-note').hidden=!honorReduced||settings.timelineMode==='solid'||!settings.background;
+    const timelineGlass=settings.timelineMode!=='solid'&&!honorReduced;
     preview.querySelector('article').style.cssText = `background:rgb(var(--xm-rgb) / ${timelineGlass ? settings.opacity/100 : 1});backdrop-filter:blur(${timelineGlass ? settings.blur : 0}px);-webkit-backdrop-filter:blur(${timelineGlass ? settings.blur : 0}px)`;
     renderPanel();
   }
@@ -684,6 +693,8 @@
   }
 
   const ENABLED='html[data-xm-enabled="true"]';
+  // The system asks for less transparency; the user can still keep the glass they picked (ignoreReducedTransparency).
+  const REDUCED=`${ENABLED}:not([data-xm-ignore-reduced-transparency="true"])`;
   const rules=(key,selector,body='display:none!important')=>`${selector.split(',').map(part=>`${ENABLED}[data-xm-${key}="true"] ${part.trim()}`).join(',')}{${body}}`;
   style.textContent=`
     [data-xm-menu-launcher]{cursor:pointer}[data-xm-menu-launcher]:is(:hover,:focus-visible,[data-highlighted]){background-color:color-mix(in srgb,currentColor 10%,transparent)}[data-xm-menu-launcher]:focus-visible{outline:2px solid #1d9bf0;outline-offset:-2px}
@@ -715,7 +726,7 @@
     ${ENABLED}[data-xm-center-timeline="true"] [data-xm-old-columns]>[data-xm-sidebar]{flex-shrink:0!important}
     ${ENABLED}[data-xm-image="true"] [data-xm-primary]{background-color:rgb(var(--xm-rgb))!important}
     ${ENABLED}[data-xm-image="true"][data-xm-mode="glass"] [data-xm-primary]{background-color:rgb(var(--xm-rgb) / var(--xm-opacity))!important;backdrop-filter:blur(var(--xm-blur));-webkit-backdrop-filter:blur(var(--xm-blur))}
-    @media(prefers-reduced-transparency:reduce){${ENABLED}[data-xm-image="true"][data-xm-mode="glass"] [data-xm-primary]{background-color:rgb(var(--xm-rgb))!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
+    @media(prefers-reduced-transparency:reduce){${REDUCED}[data-xm-image="true"][data-xm-mode="glass"] [data-xm-primary]{background-color:rgb(var(--xm-rgb))!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
     @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){${ENABLED}[data-xm-image="true"][data-xm-mode="glass"] [data-xm-primary]{background-color:rgb(var(--xm-rgb))!important}}
     ${ENABLED}[data-xm-image="true"][data-xm-mode="liquid"] [data-xm-primary]{background-color:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
     ${ENABLED}[data-xm-image="true"]:is([data-xm-mode="glass"],[data-xm-mode="liquid"]) [data-xm-surface]{background-color:transparent!important}
@@ -734,7 +745,7 @@
     ${ENABLED}[data-xm-hide-native-copy-link="true"] [data-xm-share-native]{display:none!important}
     ${ENABLED} [data-xm-fixup-row]:not([data-slot]):is(:hover,:focus){background-color:color-mix(in srgb,currentColor 8%,transparent);outline:none}
     ${ENABLED} [data-xm-ui-glass]>[class~="pointer-events-none"][class~="absolute"][class*="backdrop-blur"]{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-    @media(prefers-reduced-transparency:reduce){${ENABLED} [data-xm-ui-glass][data-xm-glass-renderer="off"]{background:rgb(var(--xm-rgb))!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
+    @media(prefers-reduced-transparency:reduce){${REDUCED} [data-xm-ui-glass][data-xm-glass-renderer="off"]{background:rgb(var(--xm-rgb))!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
     @media(forced-colors:active){${ENABLED} [data-xm-ui-glass]{background:Canvas!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
     ${ENABLED}[data-xm-reading] [data-xm-primary]{color:var(--xm-reading-text);--x-fg-primary:var(--xm-reading-text);--x-fg-secondary:var(--xm-reading-muted);--x-fg-tertiary:var(--xm-reading-tertiary)}
     :where(${ENABLED}[data-xm-reading] [data-xm-primary] [data-xm-reading-preserve]){color:var(--xm-native-fg-primary);--x-fg-primary:var(--xm-native-fg-primary);--x-fg-secondary:var(--xm-native-fg-secondary);--x-fg-tertiary:var(--xm-native-fg-tertiary)}
@@ -868,7 +879,7 @@
     @media(max-width:1023px){${ENABLED} [data-xm-layout="new-grid"]{grid-template-columns:minmax(0,1fr)!important}}
     @media(max-width:699px){${ENABLED} [data-xm-primary]{max-width:100%!important}}
     @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){${ENABLED} :is([data-xm-nav-panel],[data-xm-sidebar-surface])::before{background:rgb(var(--xm-rail-rgb))!important}}
-    @media(prefers-reduced-transparency:reduce){${ENABLED} :is([data-xm-nav-panel],[data-xm-sidebar-surface])::before{background:rgb(var(--xm-rail-rgb))!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}${ENABLED} :is([data-xm-nav-panel],[data-xm-sidebar-surface])[data-xm-rail-renderer="solid"]::before{background:none!important}}
+    @media(prefers-reduced-transparency:reduce){${REDUCED} :is([data-xm-nav-panel],[data-xm-sidebar-surface])::before{background:rgb(var(--xm-rail-rgb))!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}${REDUCED} :is([data-xm-nav-panel],[data-xm-sidebar-surface])[data-xm-rail-renderer="solid"]::before{background:none!important}}
     @media(forced-colors:active){${ENABLED} :is([data-xm-nav-panel],[data-xm-sidebar-surface])::before{background:Canvas!important;border-color:CanvasText;box-shadow:none;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}${ENABLED} :is([data-xm-nav-panel],[data-xm-sidebar-surface])[data-xm-rail-renderer="solid"]::before{background:none!important}}
   `;
 
@@ -1984,11 +1995,11 @@
       layer.style.display='block';layer.style.left=`${options.local?(left-own.left)/sx-(parseFloat(targetCSS.borderLeftWidth)||0)+target.scrollLeft:left}px`;layer.style.top=`${options.local?(top-own.top)/sy-(parseFloat(targetCSS.borderTopWidth)||0)+target.scrollTop:top}px`;layer.style.width=`${visible.width/sx}px`;layer.style.height=`${visible.height/sy}px`;
       const radius=Math.min(rect.radius??RADIUS,rect.width/2,rect.height/2),upper=rect.top>=0?radius:0,lower=rect.bottom<=innerHeight?radius:0;
       layer.style.borderRadius=`${upper/sx}px ${upper/sx}px ${lower/sx}px ${lower/sx}px`;
-      const theme=getThemeRGB(),supported=canBlur(),solid=reduce.matches||contrast.matches||!supported;
+      const theme=getThemeRGB(),supported=canBlur(),reduced=reduce.matches&&!s.ignoreReducedTransparency,solid=reduced||contrast.matches||!supported;
       const filter=solid?'none':`blur(${s.blur}px) saturate(180%)`;
       layer.style.backdropFilter=filter;layer.style.setProperty('-webkit-backdrop-filter',filter);
       layer.style.backgroundColor=contrast.matches?'Canvas':`rgb(${theme.join(' ')} / ${solid?1:s.opacity/100})`;
-      if(solid){if(gl)release();fallback('solid',reduce.matches?'reduced-transparency':contrast.matches?'forced-colors':'backdrop-unavailable');return;}
+      if(solid){if(gl)release();fallback('solid',reduced?'reduced-transparency':contrast.matches?'forced-colors':'backdrop-unavailable');return;}
       if(s.liquidLite||tierLevel(s)>=2){if(gl)release();fallback('blur',s.liquidLite?'manual-lite':'performance-lite');return;}
       const image=getImage();if(!image?.naturalWidth){fallback('blur','image-unavailable');return;}
       if(blocked&&blockedImage!==image&&blocked!=='context-lost')blocked='';
