@@ -22,7 +22,7 @@
 | 精簡介面 | 隱藏廣告、推薦追蹤、訂閱卡、指定導覽項目、貼文計數、Grok 與聊天浮窗。可預設進入「正在跟隨」，另有專注寫作和自訂 CSS。 |
 | 背景與玻璃 | 選擇本機圖片或 HTTPS 圖片網址，調整填滿方式、位置與壓暗程度。時間線和側欄／浮窗可各自設定實色、毛玻璃或 Liquid Glass。 |
 | 透明介面的配色 | 隨背景選擇深淺文字，也可手動指定。發文與行內回覆的工具列跟著配色更新，媒體控制、按讚狀態和連結保留各自的用途色。 |
-| 磁吸游標 | 預設關閉，可在「顯示效果」開啟。可貼合連結、按鈕和選單，文字區顯示文字游標。影片只對底部控制列吸附，拖曳進度條和音量滑軌時滑塊會跟隨。 |
+| 磁吸游標 | 預設關閉，可在「顯示效果」開啟。開啟後以玻璃游標取代系統游標，貼合連結、按鈕和選單，文字區顯示文字游標；下拉選單、影片等原生控制項和觸控時改回系統游標。影片只對底部控制列吸附，滑桿貼合整條滑軌。 |
 | 媒體下載 | 從貼文操作列依序下載原圖或最高可用畫質的 MP4，全部放在瀏覽器下載目錄。記住已成功下載的檔案，再按會略過，按住 Shift 可重抓。按鈕直接顯示進度、部分完成與失敗狀態。下載紀錄可逐筆移除或全部清空。X 更換網頁 API 時，會改用公開的嵌入資料來源下載。 |
 | 分享連結 | 貼文分享選單可直接複製不含追蹤參數的 FixupX 連結，複製後選單自動關閉，也能用方向鍵選到。可在「媒體下載與分享」關閉這個項目，或隱藏原本的「複製連結」。 |
 | 影片音量 | 記住播放器音量，並可另外開啟音量平衡。三次方滑桿方便微調低音量，平衡處理在本機執行。 |
@@ -73,8 +73,7 @@ GitHub 的 `main` 分支是發佈來源。推送更新過版號的 `x-minimal.us
 
 ## 來源與授權
 
-- Liquid Glass 使用 [TW527E/liquid-glass](https://github.com/TW527E/liquid-glass)（MIT），以 `node scripts/vendor-liquid-glass.mjs <tag>` 內嵌指定版本。
-- 磁吸游標改編自 [TW527E/tw527e.zip](https://github.com/TW527E/tw527e.zip)。
+- Liquid Glass 與磁吸游標使用 [TW527E/liquid-glass](https://github.com/TW527E/liquid-glass)（MIT），以 `node scripts/vendor-liquid-glass.mjs <tag>` 內嵌指定版本。
 - 音量曲線與平衡算法改編自 [TW527E/bilibili-youtube-volume](https://github.com/TW527E/bilibili-youtube-volume)。
 - 媒體解析改編自 [Twitter/X Media Downloader](https://greasyfork.org/zh-TW/scripts/529453-twitter-x-media-downloader)。
 - 設定視窗與側欄動態參考 [Motion Prompt](https://github.com/showheyohtaki/motion-prompt)。
