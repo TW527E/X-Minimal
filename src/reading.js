@@ -84,15 +84,19 @@
     }
     return photos;
   }
+  // X shows several photos as a swipe carousel: a ScrollSnap list in the older layout, a slider in some builds.
+  const MEDIA_TRACK='[data-testid="ScrollSnap-List"],[role="slider"]';
   function mediaGridRoot(article,photos){
     if(photos.length<2)return null;
-    const sliders=[...article.querySelectorAll('[role="slider"]')].filter(slider=>ownsPostContent(article,slider)&&photos.some(img=>slider.contains(img)));
-    if(sliders.length){
-      sliders.sort((a,b)=>b.querySelectorAll('img').length-a.querySelectorAll('img').length);
-      return sliders[0].closest('[data-testid="tweetPhoto"],[data-testid="card.layoutSmall.media"],[data-testid="placementTracking"]')||sliders[0].parentElement;
+    const tracks=[...article.querySelectorAll(MEDIA_TRACK)].filter(track=>ownsPostContent(article,track)&&photos.filter(img=>track.contains(img)).length>1);
+    if(tracks.length){
+      tracks.sort((a,b)=>b.querySelectorAll('img').length-a.querySelectorAll('img').length);
+      // The carousel sits in a box that keeps its height with an inline padding-bottom; the grid replaces that box.
+      let box=tracks[0].parentElement;
+      for(let node=box;node&&node!==article;node=node.parentElement)if(node.style.paddingBottom){box=node;break;}
+      return box;
     }
-    const photo=photos[0].closest('[data-testid="tweetPhoto"]');
-    return photo&&photos.every(img=>photo.contains(img))?photo:null;
+    return null;
   }
   function scanMediaGrid(scope){
     const active=settings.enabled&&settings.imageGrid;
