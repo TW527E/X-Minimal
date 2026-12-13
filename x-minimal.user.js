@@ -5671,7 +5671,7 @@ void main() {
     rememberVideoVolume: true, balanceVideoAudio: true, mediaDownloadEnabled: true,
     fixupCopy: true, hideNativeCopyLink: false,
     navAlignLeft: false, rightAlignSidebar: false, readingTextTone: 'auto',
-    sidebarMode: 'liquid', sidebarOpacity: 42, sidebarBlur: 20, sidebarLite: false, sidebarTier: 'auto', magneticCursor: false,
+    sidebarMode: 'liquid', sidebarOpacity: 42, sidebarBlur: 20, sidebarLite: false, sidebarTier: 'auto', magneticCursor: false, hideNativeCursor: false,
     ignoreReducedTransparency: false
   };
 
@@ -5877,7 +5877,8 @@ void main() {
           <label class="field slider" data-sidebar-glass>介面模糊強度<span class="range"><input type="range" data-key="sidebarBlur" min="0" max="60" step="1"><output></output></span></label>
           <label class="row" id="reduced-transparency-row" hidden><span><span>忽略系統的「減少透明度」</span><small>系統要求減少透明度，毛玻璃與 Liquid Glass 目前改用實色。開啟後仍依你的選擇顯示透明效果。Windows 可在「設定 → 個人化 → 色彩 → 透明效果」調整，macOS 在「輔助使用 → 顯示 → 減少透明度」。</small></span><input type="checkbox" data-key="ignoreReducedTransparency"></label>
           <h3 class="group-label">游標</h3>
-          <label class="row"><span><span>磁吸與文字游標</span><small>以玻璃游標取代系統游標，吸附連結與按鈕，移到文字時切換為文字光標。下拉選單、影片等原生控制項，以及觸控、系統要求減少動態效果時，改回系統游標。</small></span><input type="checkbox" data-key="magneticCursor"></label>
+          <label class="row"><span><span>磁吸與文字游標</span><small>在系統游標旁加上玻璃游標，吸附連結與按鈕，移到文字時切換為文字光標。觸控、系統要求減少動態效果時不顯示。</small></span><input type="checkbox" data-key="magneticCursor"></label>
+          <label class="row"><span><span>隱藏系統游標</span><small>需先開啟磁吸游標。只留下玻璃游標；下拉選單、影片等原生控制項上仍顯示系統游標。</small></span><input type="checkbox" data-key="hideNativeCursor"></label>
         </div></section>
         <section data-toc="版面與行為" data-icon="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 4v16M9 10h12"><h2>版面與行為</h2><p class="description">新舊版介面自動辨識。時間線置中會在空間足夠時對齊視窗中央；窄視窗優先保留閱讀寬度。</p><div class="fields" id="reading">
           <fieldset class="choice"><legend>透明時間線的文字配色</legend><label class="option"><span>依背景自動調整</span><input type="radio" name="readingTextTone" data-key="readingTextTone" value="auto"></label><label class="option"><span>淺色文字</span><input type="radio" name="readingTextTone" data-key="readingTextTone" value="light"></label><label class="option"><span>深色文字</span><input type="radio" name="readingTextTone" data-key="readingTextTone" value="dark"></label></fieldset>
@@ -7263,15 +7264,15 @@ void main() {
    * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
    * SOFTWARE.
    */
-  // The magnetic cursor is the library's iPadOS-style pointer (initCursor with hideNative: the OS cursor is hidden while a
-  // mouse is in use and comes back over native controls, on touch, under reduced motion and when it is turned off). X's own
+  // The magnetic cursor is the library's iPadOS-style pointer. With 隱藏系統游標 (hideNative) the OS cursor is hidden while a
+  // mouse is in use and comes back over native controls, on touch, under reduced motion and when it is turned off. X's own
   // rules decide what it snaps to: posts and disabled controls are skipped, a video only offers its bottom controls, a
   // slider snaps to its rail and a navigation item to its inner pill. Built on first use, so it costs nothing while off.
-  function createMagneticCursor(getEnabled) {
+  function createMagneticCursor(getEnabled,getHideNative) {
     const SELECTOR='a[href],button,[role="button"],[role="link"],[role="slider"],[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"],[role="option"],[role="tab"],[role="checkbox"],[role="radio"],[role="switch"],input:is([type="checkbox"],[type="radio"],[type="button"],[type="submit"]),summary,label,[data-cursor]';
     const VIDEO='[data-xm-video-frame],[data-testid="videoPlayer"],[data-testid="videoComponent"]';
     const SLIDER='[role="slider"],input[type="range"]';
-    let handle=null,chat=null,shown=false,disposed=false;
+    let handle=null,chat=null,shown=false,hidden=false,disposed=false;
     function sliderRail(slider){
       const box=slider.getBoundingClientRect(),parent=slider.parentElement?.getBoundingClientRect();
       // Legacy X puts the slider role on a 32px thumb inside a thin rail.
@@ -7306,8 +7307,10 @@ void main() {
         if(!on||typeof LiquidGlass==='undefined')return;
         LiquidGlass.injectStyles(document,{components:false});
         // The settings dialog is a closed shadow root: pointer events only show its host, so it is hit-tested directly.
-        handle=LiquidGlass.initCursor({hideNative:true,selector:SELECTOR,resolve,variant,roots:[shadow]});
+        hidden=!!getHideNative();
+        handle=LiquidGlass.initCursor({hideNative:hidden,selector:SELECTOR,resolve,variant,roots:[shadow]});
       }
+      if(hidden!==!!getHideNative()){hidden=!hidden;handle.setHideNative(hidden);}
       let changed=shown!==on;shown=on;handle.setEnabled(on);
       if(chat!==chatRoot){if(chat)handle.removeRoot(chat);chat=chatRoot;if(chat)handle.addRoot(chat);changed=true;}
       if(changed)handle.refresh();
@@ -8565,7 +8568,7 @@ void main() {
     $('#audio-state').textContent=message;
     root.dataset.xmAudio=state.enabled?state.backend:'off';
   });
-  if(typeof matchMedia==='function')magneticCursor=createMagneticCursor(()=>settings.enabled&&settings.magneticCursor);
+  if(typeof matchMedia==='function')magneticCursor=createMagneticCursor(()=>settings.enabled&&settings.magneticCursor,()=>settings.hideNativeCursor);
   mediaDownloader=createMediaDownloader(()=>settings.enabled&&settings.mediaDownloadEnabled);
   syncController=createStorageSync();
   apply();

@@ -62,7 +62,7 @@
     rememberVideoVolume: true, balanceVideoAudio: true, mediaDownloadEnabled: true,
     fixupCopy: true, hideNativeCopyLink: false,
     navAlignLeft: false, rightAlignSidebar: false, readingTextTone: 'auto',
-    sidebarMode: 'liquid', sidebarOpacity: 42, sidebarBlur: 20, sidebarLite: false, sidebarTier: 'auto', magneticCursor: false,
+    sidebarMode: 'liquid', sidebarOpacity: 42, sidebarBlur: 20, sidebarLite: false, sidebarTier: 'auto', magneticCursor: false, hideNativeCursor: false,
     ignoreReducedTransparency: false
   };
 

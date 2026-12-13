@@ -25,15 +25,15 @@
    * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
    * SOFTWARE.
    */
-  // The magnetic cursor is the library's iPadOS-style pointer (initCursor with hideNative: the OS cursor is hidden while a
-  // mouse is in use and comes back over native controls, on touch, under reduced motion and when it is turned off). X's own
+  // The magnetic cursor is the library's iPadOS-style pointer. With 隱藏系統游標 (hideNative) the OS cursor is hidden while a
+  // mouse is in use and comes back over native controls, on touch, under reduced motion and when it is turned off. X's own
   // rules decide what it snaps to: posts and disabled controls are skipped, a video only offers its bottom controls, a
   // slider snaps to its rail and a navigation item to its inner pill. Built on first use, so it costs nothing while off.
-  function createMagneticCursor(getEnabled) {
+  function createMagneticCursor(getEnabled,getHideNative) {
     const SELECTOR='a[href],button,[role="button"],[role="link"],[role="slider"],[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"],[role="option"],[role="tab"],[role="checkbox"],[role="radio"],[role="switch"],input:is([type="checkbox"],[type="radio"],[type="button"],[type="submit"]),summary,label,[data-cursor]';
     const VIDEO='[data-xm-video-frame],[data-testid="videoPlayer"],[data-testid="videoComponent"]';
     const SLIDER='[role="slider"],input[type="range"]';
-    let handle=null,chat=null,shown=false,disposed=false;
+    let handle=null,chat=null,shown=false,hidden=false,disposed=false;
     function sliderRail(slider){
       const box=slider.getBoundingClientRect(),parent=slider.parentElement?.getBoundingClientRect();
       // Legacy X puts the slider role on a 32px thumb inside a thin rail.
@@ -68,8 +68,10 @@
         if(!on||typeof LiquidGlass==='undefined')return;
         LiquidGlass.injectStyles(document,{components:false});
         // The settings dialog is a closed shadow root: pointer events only show its host, so it is hit-tested directly.
-        handle=LiquidGlass.initCursor({hideNative:true,selector:SELECTOR,resolve,variant,roots:[shadow]});
+        hidden=!!getHideNative();
+        handle=LiquidGlass.initCursor({hideNative:hidden,selector:SELECTOR,resolve,variant,roots:[shadow]});
       }
+      if(hidden!==!!getHideNative()){hidden=!hidden;handle.setHideNative(hidden);}
       let changed=shown!==on;shown=on;handle.setEnabled(on);
       if(chat!==chatRoot){if(chat)handle.removeRoot(chat);chat=chatRoot;if(chat)handle.addRoot(chat);changed=true;}
       if(changed)handle.refresh();

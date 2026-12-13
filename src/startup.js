@@ -128,7 +128,7 @@
     $('#audio-state').textContent=message;
     root.dataset.xmAudio=state.enabled?state.backend:'off';
   });
-  if(typeof matchMedia==='function')magneticCursor=createMagneticCursor(()=>settings.enabled&&settings.magneticCursor);
+  if(typeof matchMedia==='function')magneticCursor=createMagneticCursor(()=>settings.enabled&&settings.magneticCursor,()=>settings.hideNativeCursor);
   mediaDownloader=createMediaDownloader(()=>settings.enabled&&settings.mediaDownloadEnabled);
   syncController=createStorageSync();
   apply();
