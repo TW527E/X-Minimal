@@ -3,7 +3,7 @@
   // A field this version can apply. Unknown or newer-format fields stay in the cloud copy untouched.
   function applicableSyncValue(key,value){
     if(key==='videoVolume')return value===null||validVolume(value);
-    if(!Object.hasOwn(DEFAULTS,key))return false;
+    if(key==='mutedKeywords'||!Object.hasOwn(DEFAULTS,key))return false;
     return JSON.stringify(normalize({[key]:value})[key])===JSON.stringify(value);
   }
   function normalizeSyncDocument(value){
@@ -69,6 +69,7 @@
   function storageSnapshot(){
     const fields=Object.create(null);
     for(const [key,value] of Object.entries({...settings,videoVolume})){
+      if(key==='mutedKeywords')continue;
       const stamp=syncMeta.fields[key]||{at:0,device:''};
       // Untouched defaults stay local, so older versions never see settings they do not know yet.
       if(stamp.at===0&&JSON.stringify(value)===JSON.stringify(SYNC_DEFAULTS[key]))continue;

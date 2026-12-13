@@ -69,6 +69,7 @@
       input[type=url]:focus-visible,input[type=text]:focus-visible,input[type=password]:focus-visible,textarea:focus-visible{outline:0;border-color:var(--xm-accent);box-shadow:0 0 0 1px var(--xm-accent)}
       textarea{height:auto;min-height:140px;padding:12px 14px;resize:vertical;font:13px/18px ui-monospace,SFMono-Regular,Menlo,monospace}
       .url-row{display:flex;gap:8px;align-items:center}.url-row input{flex:1;min-width:0}
+      #muted-quotes .url-row{padding:6px 12px;justify-content:space-between}#muted-quotes a{color:inherit;overflow-wrap:anywhere}
       .slider{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 16px;padding:12px;font-size:15px;line-height:20px;color:var(--xm-text)}.slider .range{display:contents}
       .slider input{grid-column:1/-1;grid-row:2;width:100%;margin:0;accent-color:var(--xm-accent)}.slider output{grid-column:2;grid-row:1;color:var(--xm-muted);font-variant-numeric:tabular-nums}.slider:has(input:disabled){opacity:.5}
       .buttons{display:flex;gap:8px;flex-wrap:wrap;padding:8px 12px 12px}
@@ -169,6 +170,18 @@
           <h3 class="group-label">側欄</h3><div class="fields" id="hiding-side"></div>
           <h3 class="group-label">浮窗與其他</h3><div class="fields" id="hiding-other"></div>
         </div></section>
+        <section data-toc="貼文過濾" data-icon="M3 5h18l-7 8v6l-4 2v-8z"><h2>貼文過濾</h2><p class="description">以下六項適用於首頁的「為你推薦」、「正在跟隨」和列表。</p><div class="fields">
+          <div class="fields" id="post-types"></div>
+          <h3 class="group-label">關鍵字</h3>
+          <label class="field">隱藏含有這些關鍵字的貼文
+            <small>每行一則，文字不分大小寫，也可用正規表示式，例如 /劇透|結局/i。比對時間線、搜尋和回覆中的貼文、引用內容、作者名稱與帳號。點擊隱藏提示即可展開。關鍵字不會跨裝置同步。</small>
+            <textarea data-key="mutedKeywords" maxlength="50000" spellcheck="false" aria-describedby="keyword-error"></textarea>
+            <small id="keyword-error" class="danger" role="status"></small>
+          </label>
+          <h3 class="group-label">指定貼文的引用</h3>
+          <div class="fields" id="quote-filter"></div>
+          <div class="fields" id="muted-quotes"></div>
+        </div></section>
         <section data-toc="貼文計數" data-icon="M5 20V10M12 20V4M19 20v-7"><h2>貼文計數</h2><p class="description">隱藏數字時，保留按讚、回覆與轉發操作。</p><div class="fields" id="posts"></div></section>
         <section data-toc="媒體下載與分享" data-icon="M12 3v12M7 10l5 5 5-5M4 20h16"><h2>媒體下載與分享</h2><p class="description">一般點擊略過已下載的媒體；按住 Shift 再點可重新下載全部。按住 Alt 再點可挑選影片畫質（預設最高）。</p><div class="fields" id="media">
           <div class="fields" id="media-download"></div>
@@ -243,7 +256,7 @@
     ['transparentSearch','透明搜尋列'],['systemFont','使用系統字體']
   ]);
   toggles('#reading-behavior', [
-    ['defaultFollowing','進入首頁時選擇「正在跟隨」'],['zen','專注寫作模式','只保留發文框'],
+    ['defaultFollowing','進入首頁時選擇「正在跟隨」'],['zen','專注寫作模式','只保留發文框'],['linkHeadlines','在連結卡片下方顯示文章標題'],
     ['imageGrid','多圖以格狀排列','2～4 張沿用 X 舊版格線；超過 4 張顯示 +N'],
     ['skipTco','連結略過 t.co','僅在頁面上已顯示真實網址時改為直連，保留新分頁開啟'],
   ]);
@@ -256,7 +269,13 @@
   toggles('#hiding-timeline', [['hideAds','隱藏廣告貼文'],['hideSuggestions','隱藏推薦追蹤與主題'],['hideTopTabs','隱藏首頁時間線分頁'],['hideComposer','隱藏首頁發文框']]);
   toggles('#hiding-side', [['hideSidebar','隱藏右側趨勢與推薦欄'],['hideSearch','隱藏右欄搜尋列'],['hidePremiumUpsell','隱藏 Subscribe to Premium'],['hidePostButton','隱藏側邊發文按鈕']]);
   toggles('#hiding-other', [['hideGrok','隱藏 Grok','浮窗與貼文上的 AI 按鈕'],['hideChatDrawer','隱藏右下角聊天浮窗','含按鈕'],['hideTitleCount','隱藏分頁標題的未讀數']]);
+  toggles('#post-types', [
+    ['hideReposts','隱藏轉發'],['hideQuotes','隱藏引用貼文'],['hideReplies','隱藏回覆'],
+    ['hideTimelineModules','隱藏「探索更多」等推薦區塊'],['hidePaidPartnerships','隱藏付費合作貼文'],['hideAIGenerated','隱藏標示為 AI 生成的貼文']
+  ]);
+  toggles('#quote-filter', [['muteQuotes','隱藏引用指定貼文的貼文','在有引用的貼文分享選單中選擇「不看引用這則貼文的貼文」。最多保留最近 500 則。']]);
   toggles('#posts', [
+    ['linkPostCounts','將引用數和轉發數改為連結','只套用於貼文頁面上的純文字計數'],
     ['hideViewCount','隱藏瀏覽次數'],['hideReplyCount','隱藏回覆數'],['hideRepostCount','隱藏轉發數'],['hideLikeCount','隱藏喜歡數'],['hideFollowCount','隱藏追蹤與粉絲數']
   ]);
   toggles('#media-download', [
@@ -430,6 +449,7 @@
       if (input.type === 'range') input.nextElementSibling.textContent = `${value}${['blur','sidebarBlur','width'].includes(input.dataset.key) ? ' px' : '%'}`;
     }
     for (const input of shadow.querySelectorAll('[data-nav]')) input.checked = !settings.navHidden.includes(input.dataset.nav);
+    syncFilterUI();
     syncVideoVolume();syncDownloadHistoryUI();syncConnectionUI();
     if ($('#image-url') !== shadow.activeElement) $('#image-url').value = settings.background.startsWith('https:') ? settings.background : '';
     $('#image-state').textContent = !settings.background ? '目前未設定背景圖片' : settings.background.startsWith('data:') ? '已儲存本機背景圖片' : '已設定網址背景圖片';

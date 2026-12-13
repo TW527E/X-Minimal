@@ -1,4 +1,5 @@
   function apply() {
+    compileKeywords(settings.mutedKeywords);
     root.dataset.xmEnabled=String(settings.enabled);
     for(const [key,value] of Object.entries(settings)) if(typeof value==='boolean') root.setAttribute(`data-xm-${key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())}`,String(value));
     root.dataset.xmLabels=settings.navLabels;
@@ -96,7 +97,7 @@
     ${ENABLED} [data-xm-nav] :is(a,button,[role="button"])>:is(span,div):has(>[data-xm-generated-nav-label]){column-gap:20px!important}
     ${ENABLED} [data-xm-timeline-menu]{translate:0 0!important}
     ${ENABLED}[data-xm-hide-native-copy-link="true"] [data-xm-share-native]{display:none!important}
-    ${ENABLED} [data-xm-fixup-row]:not([data-slot]):is(:hover,:focus){background-color:color-mix(in srgb,currentColor 8%,transparent);outline:none}
+    ${ENABLED} :is([data-xm-fixup-row],[data-xm-mute-row]):not([data-slot]):is(:hover,:focus){background-color:color-mix(in srgb,currentColor 8%,transparent);outline:none}
     ${ENABLED} [data-xm-ui-glass]>[class~="pointer-events-none"][class~="absolute"][class*="backdrop-blur"]{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
     @media(prefers-reduced-transparency:reduce){${REDUCED} [data-xm-ui-glass][data-xm-glass-renderer="off"]{background:rgb(var(--xm-rgb))!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
     @media(forced-colors:active){${ENABLED} [data-xm-ui-glass]{background:Canvas!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
@@ -168,7 +169,15 @@
     ${rules('remove-borders','[data-xm-primary]','border-left:0!important;border-right:0!important')}
     ${rules('remove-post-borders','[data-xm-post-divider]','border-block-color:transparent!important')}
     /* X keeps stale virtual-row offsets at zero height; one invisible pixel triggers its native measurement. */
-    ${rules('hide-ads','[data-xm-ad]','visibility:hidden!important;pointer-events:none!important;max-height:1px!important;min-height:1px!important;height:1px!important;overflow:hidden!important;margin:0!important;padding:0!important;border:0!important')}
+    ${ENABLED}[data-xm-hide-ads="true"] [data-xm-ad],${ENABLED} [data-xm-filtered]{visibility:hidden!important;pointer-events:none!important;max-height:1px!important;min-height:1px!important;height:1px!important;overflow:hidden!important;margin:0!important;padding:0!important;border:0!important}
+    ${ENABLED} [data-xm-collapsed]>:not([data-xm-reveal]){display:none!important}
+    ${ENABLED} [data-xm-reveal]{display:block;width:100%;padding:12px 16px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:start;font:14px/20px system-ui,sans-serif;color:var(--xm-reading-muted,var(--xm-muted));background:transparent;border:0;border-block-end:1px solid var(--xm-line);cursor:pointer}
+    ${ENABLED} [data-xm-reveal]:is(:hover,:focus-visible){background:var(--xm-hover);color:var(--xm-text)}
+    ${ENABLED}[data-xm-link-headlines="true"] [data-xm-headline]::after{content:attr(data-xm-headline);display:block;padding:10px 12px;white-space:normal;overflow-wrap:anywhere;font:15px/20px TwitterChirp,system-ui,sans-serif;color:var(--xm-reading-text,var(--xm-text))}
+    ${rules('link-headlines','[data-xm-overlay-title]')}
+    ${rules('link-post-counts','[data-xm-plain-count]')}
+    ${ENABLED} [data-xm-count-link]{color:inherit;text-decoration:none}
+    ${ENABLED} [data-xm-count-link]:hover{text-decoration:underline}
     ${rules('hide-premium-upsell','[data-xm-premium-upsell]')}
     ${rules('hide-suggestions','[data-xm-suggestion]')}
     ${rules('hide-suggestions','li[data-index][data-xm-suggestion],li[data-index]:has([data-xm-suggestion]),[data-testid="cellInnerDiv"][data-xm-suggestion]','display:block!important;visibility:hidden!important;pointer-events:none!important;max-height:1px!important;min-height:1px!important;height:1px!important;overflow:hidden!important;margin:0!important;padding:0!important;border:0!important')}

@@ -44,7 +44,7 @@
   }
   function ownsPostContent(article,element){
     if(element.closest('article')!==article)return false;
-    const quote=element.closest('[data-slot="embedded-tweet-frame"],[data-testid="quoteTweet"]');
+    const quote=element.closest(QUOTE_FRAME);
     return !quote||!article.contains(quote);
   }
   const SHARE_MENU='[role="menu"],[data-slot="xds-menu-content"]';
@@ -53,73 +53,89 @@
   const SHARE_TRIGGER='[data-testid="share"],[data-engagement-action="share"]';
   let shareCopy=null;
   function updateShareMenu(){
-    const trigger=settings.enabled&&settings.fixupCopy?[...document.querySelectorAll('article [aria-expanded="true"][aria-haspopup="menu"]')].find(button=>
+    const trigger=settings.enabled&&(settings.fixupCopy||settings.muteQuotes)?[...document.querySelectorAll('article [aria-expanded="true"][aria-haspopup="menu"]')].find(button=>
       button.closest(SHARE_TRIGGER)||button.querySelector(SHARE_TRIGGER)||/^(share(?: post| tweet)?|分享(?:貼文|推文|帖子)?|(?:ポスト|ツイート)を共有)$/i.test(button.getAttribute('aria-label')||'')
     ):null;
     const article=trigger?.closest('article');
-    const links=article&&ownsPostContent(article,trigger)?[...article.querySelectorAll('a[href*="/status/"]')].filter(link=>ownsPostContent(article,link)):[];
-    const paths=links.map(link=>({link,path:xPath(link)})).filter(({path})=>/^\/(?:[a-z0-9_]+|i\/web)\/status\/\d+$/i.test(path));
-    const path=(paths.find(({link})=>link.querySelector('time'))||paths[0])?.path;
-    const url=path&&`https://fixupx.com${path.replace(/^\/i\/web\//i,'/i/')}`;
+    const own=article&&ownsPostContent(article,trigger);
+    const path=own&&postPath(article);
+    const id=path&&path.split('/').pop();
+    const mute=id&&settings.muteQuotes&&!settings.mutedQuotes.some(post=>post.id===id)&&hasQuotes(article,path);
+    const copyPath=own&&settings.fixupCopy&&(path||[...article.querySelectorAll('a[href*="/status/"]')].find(link=>ownsPostContent(article,link)&&POST_PATH.test(xPath(link)))?.pathname);
+    const url=copyPath&&`https://fixupx.com${copyPath.replace(/^\/i\/web\//i,'/i/')}`;
     const controlled=trigger&&document.getElementById(trigger.getAttribute('aria-controls'));
-    const native=url&&[...(controlled||document).querySelectorAll('[role="menuitem"]')].find(item=>{
-      if(item.hasAttribute('data-xm-fixup-row')||!item.closest(SHARE_MENU)?.getClientRects().length)return false;
+    const native=(url||mute)&&[...(controlled||document).querySelectorAll('[role="menuitem"]')].find(item=>{
+      if(item.matches('[data-xm-fixup-row],[data-xm-mute-row]')||!item.closest(SHARE_MENU)?.getClientRects().length)return false;
       if(item!==shareCopy?.native&&!item.getClientRects().length)return false;
       return item.matches('[data-testid="copyLink"]')||COPY_LINK.test(item.getAttribute('aria-label')||'')||COPY_LINK.test(item.textContent.trim());
     });
-    if(shareCopy&&shareCopy.native===native&&shareCopy.url===url&&shareCopy.row.isConnected)return;
+    if(shareCopy&&shareCopy.native===native&&shareCopy.url===url&&shareCopy.muteId===(mute&&id)&&shareCopy.rows.every(row=>row.isConnected))return;
     if(shareCopy){
       unmark(shareCopy.native,'share-native');
-      shareCopy.row.remove();
+      shareCopy.menu.removeEventListener('keydown',shareArrow,true);
+      for(const row of shareCopy.rows)row.remove();
       shareCopy=null;
     }
     if(!native)return;
+    const rows=[],menu=native.closest(SHARE_MENU);
+    if(url){
+      const {row,label}=shareRow(native,'fixup-row','複製 FixupX 連結',async()=>{
+        try{
+          await navigator.clipboard.writeText(url);
+          label.textContent='已複製連結';
+          setTimeout(()=>closeShareMenu(row,trigger),450);
+        }catch{
+          label.textContent='複製失敗，點擊重試';
+          unmark(native,'share-native');
+        }
+      });
+      rows.push(row);mark(native,'share-native');
+    }
+    if(mute){
+      const {row,label}=shareRow(native,'mute-row','不看引用這則貼文的貼文',()=>{
+        if(!settings.enabled||!settings.muteQuotes||path!==postPath(article))return;
+        const author=path.split('/')[1],time=[...article.querySelectorAll('time[datetime]')].find(t=>t.closest('a')&&xPath(t.closest('a'))===path)?.dateTime||'';
+        if(commit({...settings,mutedQuotes:[...settings.mutedQuotes,{id,author,time}]}))closeShareMenu(native,trigger);
+        else label.textContent='儲存失敗，請重試';
+      });
+      const svg=row.querySelector('svg');
+      if(svg){svg.setAttribute('viewBox','0 0 24 24');svg.innerHTML='<path d="M3 3l18 18M5 10H3v4h3l5 4v-4m0-6V6L9 8m7 0q3 3 2 6m1-9q5 5 2 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';}
+      rows.push(row);
+    }
+    native.after(...rows);
+    menu.addEventListener('keydown',shareArrow,true);
+    shareCopy={rows,native,menu,url,muteId:mute&&id};
+  }
+  function shareRow(native,name,title,action){
     const row=native.cloneNode(true);
     for(const element of [row,...row.querySelectorAll('[id]')])element.removeAttribute('id');
     for(const attribute of ['data-testid','href','aria-label','aria-labelledby','data-highlighted'])row.removeAttribute(attribute);
     row.tabIndex=-1;
-    mark(row,'fixup-row');
+    mark(row,name);
     const label=[...row.querySelectorAll('span,div')].find(element=>!element.childElementCount&&element.textContent.trim()===native.textContent.trim())||row;
-    label.textContent='複製 FixupX 連結';
+    label.textContent=title;
     label.setAttribute('aria-live','polite');
-    const copy=async event=>{
+    const select=event=>{
       if(!event.isTrusted)return;
       event.preventDefault();
       event.stopPropagation();
-      try{
-        await navigator.clipboard.writeText(url);
-        label.textContent='已複製連結';
-        // Close the menu the way the native item does, after the confirmation is announced.
-        setTimeout(()=>closeShareMenu(row,trigger),450);
-      }catch{
-        label.textContent='複製失敗，點擊重試';
-        unmark(native,'share-native');
-      }
+      action();
     };
-    row.addEventListener('click',copy);
+    row.addEventListener('click',select);
+    row.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' ')select(event);});
     row.addEventListener('pointermove',()=>{if(row.isConnected&&document.activeElement!==row)row.focus({preventScroll:true});});
     // The new UI paints the hover/keyboard highlight from data-highlighted, which X only sets on its own items.
     row.addEventListener('focus',()=>row.setAttribute('data-highlighted',''));
     row.addEventListener('blur',()=>row.removeAttribute('data-highlighted'));
-    // X's menus move focus between the items they registered; the copied row joins that order here.
-    const items=()=>[...row.closest(SHARE_MENU)?.querySelectorAll('[role="menuitem"]')||[]].filter(item=>item.getClientRects().length);
-    row.addEventListener('keydown',event=>{
-      if(event.key==='Enter'||event.key===' '){copy(event);return;}
-      if(event.key!=='ArrowDown'&&event.key!=='ArrowUp')return;
-      const list=items(),index=list.indexOf(row),next=list[(index+(event.key==='ArrowDown'?1:-1)+list.length)%list.length];
-      if(next&&next!==row){event.preventDefault();event.stopPropagation();next.focus();}
-    });
-    const enter=event=>{
-      if(!row.isConnected||!event.isTrusted)return;
-      const list=items(),index=list.indexOf(event.currentTarget);
-      if(index<0)return;
-      const step=event.key==='ArrowDown'?1:event.key==='ArrowUp'?-1:0;
-      if(step&&list[(index+step+list.length)%list.length]===row){event.preventDefault();event.stopPropagation();row.focus();}
-    };
-    native.after(row);
-    for(const item of items()){if(item!==row&&!item.hasAttribute('data-xm-fixup-keys')){item.setAttribute('data-xm-fixup-keys','');item.addEventListener('keydown',enter);}}
-    mark(native,'share-native');
-    shareCopy={row,native,url};
+    return {row,label};
+  }
+  // X only registers its own menu items. Handle the steps into or out of our rows.
+  function shareArrow(event){
+    if(!event.isTrusted||!shareCopy||!['ArrowDown','ArrowUp'].includes(event.key))return;
+    const list=[...shareCopy.menu.querySelectorAll('[role="menuitem"]')].filter(item=>item.getClientRects().length);
+    const index=list.indexOf(event.target.closest('[role="menuitem"]'));if(index<0)return;
+    const next=list[(index+(event.key==='ArrowDown'?1:-1)+list.length)%list.length];
+    if(shareCopy.rows.includes(list[index])||shareCopy.rows.includes(next)){event.preventDefault();event.stopPropagation();next.focus();}
   }
   function closeShareMenu(row,trigger){
     if(!row.isConnected)return;
@@ -477,6 +493,7 @@
     // Read every computed style first and write the markers afterwards, as the full pass does.
     const found=new Set(),posts=[];
     for(const cell of cells){collectSurfaces(cell,found);for(const article of cell.querySelectorAll('article'))posts.push(postRow(article,primary));}
+    filterTimeline(primary,cells);
     for(const element of found){surfaces.add(element);mark(element,'surface');}
     for(const [row,divider,ad] of posts){
       mark(row,'post');if(divider)mark(divider,'post-divider');
@@ -567,6 +584,7 @@
         if(height>0&&height<=180)stickyHeaders.push(element);
       }
       const posts=[...primary.querySelectorAll('article')].map(article=>postRow(article,primary));
+      filterTimeline(primary);
       for(const element of stickyHeaders)mark(element,'header');
       for(const [row,divider,ad] of posts){
         mark(row,'post');if(divider)nextDividers.add(divider);

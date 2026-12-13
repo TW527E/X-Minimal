@@ -20,6 +20,7 @@ export const PARTS = [
   "video",        // video volume memory
   "background",   // background image picking and import/export
   "styles",       // apply() and the page stylesheet
+  "filters",      // timeline filters, link cards and post counts
   "layout",       // marking X's layout, navigation, share menu, reading colours, refresh()
   "observe",      // theme detection, scheduling and observers
   "cursor",       // magnetic cursor

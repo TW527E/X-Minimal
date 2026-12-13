@@ -53,6 +53,9 @@
     stickyHeader: true, hideTopTabs: false, defaultFollowing: false, hideComposer: false, zen: false,
     hideAds: true, hideSuggestions: true, hideViewCount: true, hideReplyCount: false,
     hideRepostCount: false, hideLikeCount: false, hideFollowCount: false,
+    hideReposts: false, hideQuotes: false, hideReplies: false, hideTimelineModules: false,
+    hidePaidPartnerships: false, hideAIGenerated: false, mutedKeywords: '', muteQuotes: false, mutedQuotes: [],
+    linkHeadlines: false, linkPostCounts: false,
     navLabels: 'always', centerNav: false, hideLogo: false, hideUnread: false,
     navHidden: ['calls', 'grok', 'premium', 'history', 'creator', 'jobs', 'verified'],
     hideGrok: true, hideChatDrawer: false, hideSearch: false, hidePremiumUpsell: false, transparentSearch: false,
@@ -79,7 +82,7 @@
   }
 
   function normalize(value) {
-    const result = { ...DEFAULTS, navHidden: [...DEFAULTS.navHidden] };
+    const result = { ...DEFAULTS, navHidden: [...DEFAULTS.navHidden], mutedQuotes: [] };
     if (!value || typeof value !== 'object' || Array.isArray(value)) return result;
     for (const [key, fallback] of Object.entries(DEFAULTS)) {
       if (typeof fallback === 'boolean' && typeof value[key] === 'boolean') result[key] = value[key];
@@ -103,6 +106,18 @@
     if (Array.isArray(value.navHidden)) result.navHidden = NAV.map(n => n[0]).filter(key => key !== 'more' && value.navHidden.includes(key));
     result.background = imageValue(value.background);
     if (typeof value.customCSS === 'string') result.customCSS = value.customCSS.slice(0, 50000);
+    if (typeof value.mutedKeywords === 'string') result.mutedKeywords = value.mutedKeywords.slice(0, 50000);
+    if (Array.isArray(value.mutedQuotes)) {
+      const seen = new Set();
+      for (const post of value.mutedQuotes) {
+        if (typeof post?.id !== 'string' || !/^\d{1,25}$/.test(post.id) || seen.has(post.id)) continue;
+        seen.add(post.id);
+        const author = typeof post.author === 'string' && /^[a-z0-9_]{1,15}$/i.test(post.author) ? post.author : '';
+        const time = typeof post.time === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(post.time) ? post.time : '';
+        result.mutedQuotes.push({id:post.id,author,time});
+      }
+      result.mutedQuotes = result.mutedQuotes.slice(-500);
+    }
     return result;
   }
 

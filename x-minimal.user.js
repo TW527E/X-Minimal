@@ -5662,6 +5662,9 @@ void main() {
     stickyHeader: true, hideTopTabs: false, defaultFollowing: false, hideComposer: false, zen: false,
     hideAds: true, hideSuggestions: true, hideViewCount: true, hideReplyCount: false,
     hideRepostCount: false, hideLikeCount: false, hideFollowCount: false,
+    hideReposts: false, hideQuotes: false, hideReplies: false, hideTimelineModules: false,
+    hidePaidPartnerships: false, hideAIGenerated: false, mutedKeywords: '', muteQuotes: false, mutedQuotes: [],
+    linkHeadlines: false, linkPostCounts: false,
     navLabels: 'always', centerNav: false, hideLogo: false, hideUnread: false,
     navHidden: ['calls', 'grok', 'premium', 'history', 'creator', 'jobs', 'verified'],
     hideGrok: true, hideChatDrawer: false, hideSearch: false, hidePremiumUpsell: false, transparentSearch: false,
@@ -5688,7 +5691,7 @@ void main() {
   }
 
   function normalize(value) {
-    const result = { ...DEFAULTS, navHidden: [...DEFAULTS.navHidden] };
+    const result = { ...DEFAULTS, navHidden: [...DEFAULTS.navHidden], mutedQuotes: [] };
     if (!value || typeof value !== 'object' || Array.isArray(value)) return result;
     for (const [key, fallback] of Object.entries(DEFAULTS)) {
       if (typeof fallback === 'boolean' && typeof value[key] === 'boolean') result[key] = value[key];
@@ -5712,6 +5715,18 @@ void main() {
     if (Array.isArray(value.navHidden)) result.navHidden = NAV.map(n => n[0]).filter(key => key !== 'more' && value.navHidden.includes(key));
     result.background = imageValue(value.background);
     if (typeof value.customCSS === 'string') result.customCSS = value.customCSS.slice(0, 50000);
+    if (typeof value.mutedKeywords === 'string') result.mutedKeywords = value.mutedKeywords.slice(0, 50000);
+    if (Array.isArray(value.mutedQuotes)) {
+      const seen = new Set();
+      for (const post of value.mutedQuotes) {
+        if (typeof post?.id !== 'string' || !/^\d{1,25}$/.test(post.id) || seen.has(post.id)) continue;
+        seen.add(post.id);
+        const author = typeof post.author === 'string' && /^[a-z0-9_]{1,15}$/i.test(post.author) ? post.author : '';
+        const time = typeof post.time === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(post.time) ? post.time : '';
+        result.mutedQuotes.push({id:post.id,author,time});
+      }
+      result.mutedQuotes = result.mutedQuotes.slice(-500);
+    }
     return result;
   }
 
@@ -5810,6 +5825,7 @@ void main() {
       input[type=url]:focus-visible,input[type=text]:focus-visible,input[type=password]:focus-visible,textarea:focus-visible{outline:0;border-color:var(--xm-accent);box-shadow:0 0 0 1px var(--xm-accent)}
       textarea{height:auto;min-height:140px;padding:12px 14px;resize:vertical;font:13px/18px ui-monospace,SFMono-Regular,Menlo,monospace}
       .url-row{display:flex;gap:8px;align-items:center}.url-row input{flex:1;min-width:0}
+      #muted-quotes .url-row{padding:6px 12px;justify-content:space-between}#muted-quotes a{color:inherit;overflow-wrap:anywhere}
       .slider{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 16px;padding:12px;font-size:15px;line-height:20px;color:var(--xm-text)}.slider .range{display:contents}
       .slider input{grid-column:1/-1;grid-row:2;width:100%;margin:0;accent-color:var(--xm-accent)}.slider output{grid-column:2;grid-row:1;color:var(--xm-muted);font-variant-numeric:tabular-nums}.slider:has(input:disabled){opacity:.5}
       .buttons{display:flex;gap:8px;flex-wrap:wrap;padding:8px 12px 12px}
@@ -5910,6 +5926,18 @@ void main() {
           <h3 class="group-label">側欄</h3><div class="fields" id="hiding-side"></div>
           <h3 class="group-label">浮窗與其他</h3><div class="fields" id="hiding-other"></div>
         </div></section>
+        <section data-toc="貼文過濾" data-icon="M3 5h18l-7 8v6l-4 2v-8z"><h2>貼文過濾</h2><p class="description">以下六項適用於首頁的「為你推薦」、「正在跟隨」和列表。</p><div class="fields">
+          <div class="fields" id="post-types"></div>
+          <h3 class="group-label">關鍵字</h3>
+          <label class="field">隱藏含有這些關鍵字的貼文
+            <small>每行一則，文字不分大小寫，也可用正規表示式，例如 /劇透|結局/i。比對時間線、搜尋和回覆中的貼文、引用內容、作者名稱與帳號。點擊隱藏提示即可展開。關鍵字不會跨裝置同步。</small>
+            <textarea data-key="mutedKeywords" maxlength="50000" spellcheck="false" aria-describedby="keyword-error"></textarea>
+            <small id="keyword-error" class="danger" role="status"></small>
+          </label>
+          <h3 class="group-label">指定貼文的引用</h3>
+          <div class="fields" id="quote-filter"></div>
+          <div class="fields" id="muted-quotes"></div>
+        </div></section>
         <section data-toc="貼文計數" data-icon="M5 20V10M12 20V4M19 20v-7"><h2>貼文計數</h2><p class="description">隱藏數字時，保留按讚、回覆與轉發操作。</p><div class="fields" id="posts"></div></section>
         <section data-toc="媒體下載與分享" data-icon="M12 3v12M7 10l5 5 5-5M4 20h16"><h2>媒體下載與分享</h2><p class="description">一般點擊略過已下載的媒體；按住 Shift 再點可重新下載全部。按住 Alt 再點可挑選影片畫質（預設最高）。</p><div class="fields" id="media">
           <div class="fields" id="media-download"></div>
@@ -5984,7 +6012,7 @@ void main() {
     ['transparentSearch','透明搜尋列'],['systemFont','使用系統字體']
   ]);
   toggles('#reading-behavior', [
-    ['defaultFollowing','進入首頁時選擇「正在跟隨」'],['zen','專注寫作模式','只保留發文框'],
+    ['defaultFollowing','進入首頁時選擇「正在跟隨」'],['zen','專注寫作模式','只保留發文框'],['linkHeadlines','在連結卡片下方顯示文章標題'],
     ['imageGrid','多圖以格狀排列','2～4 張沿用 X 舊版格線；超過 4 張顯示 +N'],
     ['skipTco','連結略過 t.co','僅在頁面上已顯示真實網址時改為直連，保留新分頁開啟'],
   ]);
@@ -5997,7 +6025,13 @@ void main() {
   toggles('#hiding-timeline', [['hideAds','隱藏廣告貼文'],['hideSuggestions','隱藏推薦追蹤與主題'],['hideTopTabs','隱藏首頁時間線分頁'],['hideComposer','隱藏首頁發文框']]);
   toggles('#hiding-side', [['hideSidebar','隱藏右側趨勢與推薦欄'],['hideSearch','隱藏右欄搜尋列'],['hidePremiumUpsell','隱藏 Subscribe to Premium'],['hidePostButton','隱藏側邊發文按鈕']]);
   toggles('#hiding-other', [['hideGrok','隱藏 Grok','浮窗與貼文上的 AI 按鈕'],['hideChatDrawer','隱藏右下角聊天浮窗','含按鈕'],['hideTitleCount','隱藏分頁標題的未讀數']]);
+  toggles('#post-types', [
+    ['hideReposts','隱藏轉發'],['hideQuotes','隱藏引用貼文'],['hideReplies','隱藏回覆'],
+    ['hideTimelineModules','隱藏「探索更多」等推薦區塊'],['hidePaidPartnerships','隱藏付費合作貼文'],['hideAIGenerated','隱藏標示為 AI 生成的貼文']
+  ]);
+  toggles('#quote-filter', [['muteQuotes','隱藏引用指定貼文的貼文','在有引用的貼文分享選單中選擇「不看引用這則貼文的貼文」。最多保留最近 500 則。']]);
   toggles('#posts', [
+    ['linkPostCounts','將引用數和轉發數改為連結','只套用於貼文頁面上的純文字計數'],
     ['hideViewCount','隱藏瀏覽次數'],['hideReplyCount','隱藏回覆數'],['hideRepostCount','隱藏轉發數'],['hideLikeCount','隱藏喜歡數'],['hideFollowCount','隱藏追蹤與粉絲數']
   ]);
   toggles('#media-download', [
@@ -6171,6 +6205,7 @@ void main() {
       if (input.type === 'range') input.nextElementSibling.textContent = `${value}${['blur','sidebarBlur','width'].includes(input.dataset.key) ? ' px' : '%'}`;
     }
     for (const input of shadow.querySelectorAll('[data-nav]')) input.checked = !settings.navHidden.includes(input.dataset.nav);
+    syncFilterUI();
     syncVideoVolume();syncDownloadHistoryUI();syncConnectionUI();
     if ($('#image-url') !== shadow.activeElement) $('#image-url').value = settings.background.startsWith('https:') ? settings.background : '';
     $('#image-state').textContent = !settings.background ? '目前未設定背景圖片' : settings.background.startsWith('data:') ? '已儲存本機背景圖片' : '已設定網址背景圖片';
@@ -6369,6 +6404,7 @@ void main() {
   $('#reset').addEventListener('click',()=>{if(confirm(`將所有 X 極簡設定恢復預設，並移除已儲存的背景圖片與影片音量？${syncConfig.auto?'\n\n已開啟自動同步，其他裝置也會一併恢復預設。':''}\n\n下載紀錄與同步連線不受影響。`)){imageRequest++;if(commit(DEFAULTS))saveVideoVolume(null);}});
 
   function apply() {
+    compileKeywords(settings.mutedKeywords);
     root.dataset.xmEnabled=String(settings.enabled);
     for(const [key,value] of Object.entries(settings)) if(typeof value==='boolean') root.setAttribute(`data-xm-${key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())}`,String(value));
     root.dataset.xmLabels=settings.navLabels;
@@ -6466,7 +6502,7 @@ void main() {
     ${ENABLED} [data-xm-nav] :is(a,button,[role="button"])>:is(span,div):has(>[data-xm-generated-nav-label]){column-gap:20px!important}
     ${ENABLED} [data-xm-timeline-menu]{translate:0 0!important}
     ${ENABLED}[data-xm-hide-native-copy-link="true"] [data-xm-share-native]{display:none!important}
-    ${ENABLED} [data-xm-fixup-row]:not([data-slot]):is(:hover,:focus){background-color:color-mix(in srgb,currentColor 8%,transparent);outline:none}
+    ${ENABLED} :is([data-xm-fixup-row],[data-xm-mute-row]):not([data-slot]):is(:hover,:focus){background-color:color-mix(in srgb,currentColor 8%,transparent);outline:none}
     ${ENABLED} [data-xm-ui-glass]>[class~="pointer-events-none"][class~="absolute"][class*="backdrop-blur"]{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
     @media(prefers-reduced-transparency:reduce){${REDUCED} [data-xm-ui-glass][data-xm-glass-renderer="off"]{background:rgb(var(--xm-rgb))!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
     @media(forced-colors:active){${ENABLED} [data-xm-ui-glass]{background:Canvas!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
@@ -6538,7 +6574,15 @@ void main() {
     ${rules('remove-borders','[data-xm-primary]','border-left:0!important;border-right:0!important')}
     ${rules('remove-post-borders','[data-xm-post-divider]','border-block-color:transparent!important')}
     /* X keeps stale virtual-row offsets at zero height; one invisible pixel triggers its native measurement. */
-    ${rules('hide-ads','[data-xm-ad]','visibility:hidden!important;pointer-events:none!important;max-height:1px!important;min-height:1px!important;height:1px!important;overflow:hidden!important;margin:0!important;padding:0!important;border:0!important')}
+    ${ENABLED}[data-xm-hide-ads="true"] [data-xm-ad],${ENABLED} [data-xm-filtered]{visibility:hidden!important;pointer-events:none!important;max-height:1px!important;min-height:1px!important;height:1px!important;overflow:hidden!important;margin:0!important;padding:0!important;border:0!important}
+    ${ENABLED} [data-xm-collapsed]>:not([data-xm-reveal]){display:none!important}
+    ${ENABLED} [data-xm-reveal]{display:block;width:100%;padding:12px 16px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:start;font:14px/20px system-ui,sans-serif;color:var(--xm-reading-muted,var(--xm-muted));background:transparent;border:0;border-block-end:1px solid var(--xm-line);cursor:pointer}
+    ${ENABLED} [data-xm-reveal]:is(:hover,:focus-visible){background:var(--xm-hover);color:var(--xm-text)}
+    ${ENABLED}[data-xm-link-headlines="true"] [data-xm-headline]::after{content:attr(data-xm-headline);display:block;padding:10px 12px;white-space:normal;overflow-wrap:anywhere;font:15px/20px TwitterChirp,system-ui,sans-serif;color:var(--xm-reading-text,var(--xm-text))}
+    ${rules('link-headlines','[data-xm-overlay-title]')}
+    ${rules('link-post-counts','[data-xm-plain-count]')}
+    ${ENABLED} [data-xm-count-link]{color:inherit;text-decoration:none}
+    ${ENABLED} [data-xm-count-link]:hover{text-decoration:underline}
     ${rules('hide-premium-upsell','[data-xm-premium-upsell]')}
     ${rules('hide-suggestions','[data-xm-suggestion]')}
     ${rules('hide-suggestions','li[data-index][data-xm-suggestion],li[data-index]:has([data-xm-suggestion]),[data-testid="cellInnerDiv"][data-xm-suggestion]','display:block!important;visibility:hidden!important;pointer-events:none!important;max-height:1px!important;min-height:1px!important;height:1px!important;overflow:hidden!important;margin:0!important;padding:0!important;border:0!important')}
@@ -6606,6 +6650,231 @@ void main() {
     @media(forced-colors:active){${ENABLED} :is([data-xm-nav-panel],[data-xm-sidebar-surface])::before{background:Canvas!important;border-color:CanvasText;box-shadow:none;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}${ENABLED} :is([data-xm-nav-panel],[data-xm-sidebar-surface])[data-xm-rail-renderer="solid"]::before{background:none!important}}
   `;
 
+  const POST_TEXT='[data-testid="tweetText"],[data-slot="tweet-text"],[data-slot="xds-tweet-text"]';
+  const POST_NAME='[data-testid="User-Name"],[data-slot="user-name"],[data-slot="xds-user-name"]';
+  const QUOTE_FRAME='[data-slot="embedded-tweet-frame"],[data-slot="xds-embedded-tweet-frame"],[data-testid="quoteTweet"]';
+  const QUOTE=`${QUOTE_FRAME},div[role="link"]:has([data-testid="User-Name"] time[datetime]),article[data-testid="tweet"]`;
+  const POST_PATH=/^\/(?:[a-z0-9_]+|i\/web)\/status\/(\d+)$/i;
+  let keywordSource,keywordRules=[],keywordErrors=[],keywordCache=new WeakMap();
+  function compileKeywords(source){
+    if(source===keywordSource)return;
+    keywordSource=source;keywordRules=[];keywordErrors=[];keywordCache=new WeakMap();
+    source.split('\n').forEach((line,i)=>{
+      const label=line.trim();if(!label)return;
+      const pattern=label.match(/^\/(.*)\/([^/]*)$/);
+      try{
+        keywordRules.push(pattern?{label,regex:new RegExp(pattern[1],pattern[2])}:{label,word:label.toLowerCase()});
+      }catch{keywordErrors.push(i+1);}
+    });
+  }
+  let renderedQuotes;
+  function syncFilterUI(){
+    const error=$('#keyword-error');
+    error.textContent=keywordErrors.length?`第 ${keywordErrors.join('、')} 行的正規表示式無效，已略過。`:'';
+    $('[data-key="mutedKeywords"]').setAttribute('aria-invalid',String(!!keywordErrors.length));
+    if(renderedQuotes===settings.mutedQuotes)return;
+    renderedQuotes=settings.mutedQuotes;
+    const list=$('#muted-quotes'),fragment=document.createDocumentFragment();
+    for(const {id,author} of [...renderedQuotes].reverse()){
+      const row=document.createElement('div'),link=document.createElement('a'),remove=document.createElement('button');
+      row.className='url-row';link.href=`/${author||'i'}/status/${id}`;
+      link.target='_blank';link.rel='noopener noreferrer';link.textContent=author?`@${author} · ${id}`:id;
+      remove.type='button';remove.className='action';remove.textContent='移除';
+      remove.setAttribute('aria-label',`移除貼文 ${id} 的引用過濾`);
+      remove.addEventListener('click',event=>{
+        if(event.isTrusted)commit({...settings,mutedQuotes:settings.mutedQuotes.filter(post=>post.id!==id)});
+      });
+      row.append(link,remove);fragment.append(row);
+    }
+    list.replaceChildren(fragment);
+  }
+
+  function postPath(article){
+    for(const time of article.querySelectorAll('time[datetime]')){
+      const link=time.closest('a[href*="/status/"]');
+      if(!link||!ownsPostContent(article,link))continue;
+      const path=xPath(link);
+      if(POST_PATH.test(path))return path;
+    }
+    const path=article.closest('[data-href*="/status/"]')?.dataset.href;
+    return POST_PATH.test(path)?path:'';
+  }
+  function mutedQuote(quote){
+    const link=quote.matches('a[href]')?quote:quote.querySelector(`a[href*="/status/"]:not(:is(${POST_TEXT}) *)`);
+    const path=quote.dataset.href||(link&&xPath(link))||quote.querySelector('[data-href*="/status/"]')?.dataset.href;
+    const id=path?.match(POST_PATH)?.[1]||quote.dataset.tweetId;
+    if(id)return settings.mutedQuotes.some(post=>post.id===id);
+    // Legacy quote frames expose only the original handle and timestamp.
+    const name=quote.querySelector(POST_NAME),time=name?.querySelector('time')?.dateTime;
+    const author=name?.querySelector('[tabindex="-1"]')?.textContent.match(/^@(\w+)$/)?.[1]||name?.textContent.match(/@(\w+)(?=·|$)/)?.[1];
+    return author&&time&&settings.mutedQuotes.some(post=>post.time===time&&post.author.toLowerCase()===author.toLowerCase());
+  }
+  function keywordMatch(article,path){
+    const cached=keywordCache.get(article);
+    if(path&&cached?.path===path&&cached.revealed)return cached;
+    const parts=[];
+    for(const node of article.querySelectorAll(`${POST_TEXT},${POST_NAME}`)){
+      if(node.matches(POST_TEXT)){parts.push(node.textContent);continue;}
+      const time=node.querySelector('time')?.textContent;
+      let name=node.textContent;
+      if(time&&name.endsWith(time))name=name.slice(0,-time.length).replace(/\s*·\s*$/,'');
+      parts.push(...name.split(/(?=@\w+$)/));
+    }
+    const text=parts.join('\n');
+    if(cached?.path===path&&cached.text.length===text.length&&cached.text===text)return cached;
+    const lower=parts.map(part=>part.toLowerCase());
+    const rule=keywordRules.find(({regex,word})=>{
+      if(!regex)return lower.some(part=>part.includes(word));
+      return parts.some(part=>{regex.lastIndex=0;return regex.test(part);});
+    });
+    const result={path,text,label:rule?.label};
+    keywordCache.set(article,result);
+    return result;
+  }
+  function showKeywordRow(row,article,match){
+    let button=row.querySelector(':scope > [data-xm-reveal]');
+    if(!match?.label||match.revealed){
+      if(button)button.remove();
+      unmark(row,'collapsed');return;
+    }
+    if(!button){
+      button=document.createElement('button');button.type='button';mark(button,'reveal');
+      row.append(button);
+    }
+    const label=`已隱藏一則貼文（符合「${match.label}」）`;
+    if(button.textContent!==label){
+      button.textContent=label;button.setAttribute('aria-label',`${label}，點擊展開`);
+    }
+    button.onclick=event=>{
+      event.stopPropagation();event.preventDefault();
+      match.revealed=true;button.remove();unmark(row,'collapsed');article.focus({preventScroll:true});
+    };
+    mark(row,'collapsed');
+  }
+
+  const REPOST_ICON='[data-icon*="retweet"],[data-icon*="repost"],use[href*="icon-retweet"],use[href*="icon-repost"],path[d^="M4.75 3.79"],path[d^="M4.5 3.88"]';
+  function isRepost(article){
+    const context=article.querySelector('[data-testid="socialContext"],[data-slot="social-context"],[data-slot="xds-social-context"]');
+    if(!context)return false;
+    const icon=article.querySelector(REPOST_ICON);
+    return icon&&(context.contains(icon)||!!(icon.compareDocumentPosition(context)&Node.DOCUMENT_POSITION_FOLLOWING));
+  }
+  function isReply(article){
+    if(article.querySelector('[data-testid="replyingTo"],[data-slot="replying-to"],[data-slot="xds-replying-to"]'))return true;
+    // The connector above the avatar distinguishes a reply in a thread from its parent.
+    const line=article.querySelector(':scope > div > div > div:first-child > div:first-child > div:first-child > div:first-child:empty');
+    if(line&&getComputedStyle(line).width==='2px')return true;
+    for(const node of article.querySelectorAll('div[dir]:has(a[href^="/"])')){
+      if(!node.closest(POST_TEXT)&&/^(?:replying to|回覆|回復|回复|正在回复)\s*@|^@[\w]+(?:さん)?への返信/i.test(node.textContent.trim()))return true;
+    }
+    return false;
+  }
+  const PAID=/^(?:paid partnership|付費合作(?:夥伴)?|付费合作(?:伙伴)?|有料パートナーシップ|タイアップ投稿)$/i;
+  const AI=/^(?:AI[- ]generated(?: (?:content|media))?|(?:由\s*)?AI\s*生成(?:的?(?:內容|内容|媒體|媒体))?|AI\s*生成(?:コンテンツ)?|AI\s*によって生成(?:されました)?)$/i;
+  function filteredLabel(article,quote){
+    const paid=settings.hidePaidPartnerships&&article.querySelector('[data-testid^="paidPartnership" i],[data-slot="paid-partnership"],[data-slot="xds-paid-partnership"]');
+    const ai=settings.hideAIGenerated&&article.querySelector('[data-testid^="aiGenerated" i],[data-slot="ai-generated"],[data-slot="xds-ai-generated"]');
+    if(paid&&!quote?.contains(paid)||ai&&!quote?.contains(ai))return true;
+    for(const label of article.querySelectorAll('span:not(:has(*)),div[dir]:not(:has(*)),[data-slot*="badge"]')){
+      const text=label.textContent.trim();
+      if(!(settings.hidePaidPartnerships&&PAID.test(text)||settings.hideAIGenerated&&AI.test(text)))continue;
+      if(!quote?.contains(label)&&!label.closest(`${POST_TEXT},${POST_NAME},[data-testid="card.wrapper"]`))return true;
+    }
+    return false;
+  }
+  const MODULE_HEADING=':is(h2,h3,[role="heading"],[data-testid="inlinePrompt"]):not(article *)';
+  function isTimelineModule(row,article){
+    if(row.querySelector(MODULE_HEADING))return true;
+    if(article||row.querySelector('[role="progressbar"]'))return false;
+    // A headed recommendation can span several non-post cells.
+    for(let prev=row.previousElementSibling;prev?.matches(CELL)&&!prev.querySelector('article');prev=prev.previousElementSibling){
+      if(prev.querySelector(MODULE_HEADING))return true;
+    }
+    return false;
+  }
+
+  const CARD_LINK='[data-testid="card.layoutLarge.media"] > a[rel][aria-label],[data-slot="xds-link-card"] a[rel][aria-label]';
+  function updateHeadlines(row,enabled){
+    for(const link of row.querySelectorAll(`${CARD_LINK},[data-xm-headline]`)){
+      const title=enabled&&link.matches(CARD_LINK)&&link.getAttribute('aria-label').trim().match(/^\S+\.\S+\s+(.+)$/s)?.[1];
+      if(title)mark(link,'headline',title);else unmark(link,'headline');
+      for(const overlay of link.children){
+        if(title&&overlay.textContent.trim()===title&&!overlay.querySelector('img,video'))mark(overlay,'overlay-title');
+        else unmark(overlay,'overlay-title');
+      }
+    }
+  }
+  const COUNT_LABEL=/^\d[\d.,\s]*[KMB萬万億亿]?\s*(quotes?|quote posts?|引用(?:貼文|帖子|ポスト)?|reposts?|retweets?|轉發|转发|转帖|リポスト|リツイート)$/i;
+  const QUOTE_COUNT='[data-testid="quoteCount"],[data-slot="xds-quote-count"],[data-engagement-action="quote"]';
+  const REPOST_COUNT='[data-testid="retweetCount"],[data-testid="repostCount"],[data-slot="xds-repost-count"]';
+  const COUNT_NODES=`span,div[dir],div:has(>span + span),${QUOTE_COUNT},${REPOST_COUNT}`;
+  function countRoute(node){
+    const text=node.textContent.trim();
+    if(!/^\d/.test(text)||node.closest(`a,button,[role="button"],[role="link"],${POST_TEXT},${POST_NAME},${QUOTE_FRAME},[data-testid="card.wrapper"]`))return '';
+    const label=text.match(COUNT_LABEL)?.[1];
+    if(label)return /^(?:quote|引用)/i.test(label)?'quotes':'retweets';
+    if(node.matches(QUOTE_COUNT))return 'quotes';
+    if(node.matches(REPOST_COUNT))return 'retweets';
+    return '';
+  }
+  function hasQuotes(article,path){
+    if([...article.querySelectorAll('a[href$="/quotes"]')].some(link=>xPath(link)===path+'/quotes'))return true;
+    for(const node of article.querySelectorAll(COUNT_NODES)){
+      if((node.matches(QUOTE_COUNT)||countRoute(node)==='quotes')&&/[1-9]/.test(node.textContent))return true;
+    }
+    return false;
+  }
+  function updateCountLinks(row,article,path){
+    const stale=new Set(row.querySelectorAll('[data-xm-count-link]'));
+    if(path)for(const node of article.querySelectorAll(COUNT_NODES)){
+      const route=countRoute(node);
+      if(!route||[...node.children].some(child=>countRoute(child)))continue;
+      let link=node.nextElementSibling;
+      if(!link?.hasAttribute('data-xm-count-link')){
+        link=document.createElement('a');mark(link,'count-link');node.after(link);
+      }
+      const href=`${path}/${route}`;
+      if(link.getAttribute('href')!==href)link.setAttribute('href',href);
+      if(link.textContent!==node.textContent)link.textContent=node.textContent;
+      mark(node,'plain-count');stale.delete(link);
+    }
+    for(const link of stale){unmark(link.previousElementSibling,'plain-count');link.remove();}
+  }
+
+  let filtering=false;
+  function filterTimeline(primary,cells){
+    const feed=location.pathname==='/'||/^\/(?:home|i\/lists\/\d+)\/?$/.test(location.pathname);
+    const focus=location.pathname.match(/\/status\/(\d+)(?:\/|$)/)?.[1];
+    const types=settings.enabled&&feed&&(settings.hideReposts||settings.hideReplies||settings.hideQuotes||settings.hideTimelineModules||settings.hidePaidPartnerships||settings.hideAIGenerated);
+    const keywords=settings.enabled&&keywordRules.length,muted=settings.enabled&&settings.muteQuotes&&settings.mutedQuotes.length;
+    const headlines=settings.enabled&&settings.linkHeadlines,counts=settings.enabled&&settings.linkPostCounts&&focus;
+    const active=!!(types||keywords||muted||headlines||counts);
+    if(!active&&!filtering)return;
+    if(!cells){
+      filtering=active;
+      cells=primary.querySelectorAll(`${CELL},li[data-index]:not(:has(${CELL}),${CELL} *,article *),article:not(${CELL} *,li[data-index] *,article *)`);
+    }
+    const changes=[];
+    for(const row of cells){
+      const article=row.matches('article')?row:row.querySelector('article');
+      const path=article&&(keywords||muted||counts)?postPath(article):'';
+      const focused=focus&&(!path||path.endsWith('/'+focus));
+      const quote=article&&(muted||types&&(settings.hideQuotes||settings.hidePaidPartnerships||settings.hideAIGenerated))?article.querySelector(QUOTE):null;
+      const hidden=types&&settings.hideTimelineModules&&isTimelineModule(row,article)||
+        muted&&!focused&&quote&&mutedQuote(quote)||types&&article&&(
+          settings.hideQuotes&&quote||settings.hideReposts&&isRepost(article)||settings.hideReplies&&isReply(article)||
+          (settings.hidePaidPartnerships||settings.hideAIGenerated)&&filteredLabel(article,quote)
+        );
+      const match=keywords&&article&&!focused&&!hidden?keywordMatch(article,path):null;
+      changes.push({row,article,hidden,match,countPath:counts&&focused&&path});
+    }
+    for(const {row,article,hidden,match,countPath} of changes){
+      if(hidden)mark(row,'filtered');else unmark(row,'filtered');
+      if(match||row.hasAttribute('data-xm-collapsed'))showKeywordRow(row,article,match);
+      if(headlines||row.querySelector('[data-xm-headline]'))updateHeadlines(row,headlines);
+      if(countPath||row.querySelector('[data-xm-count-link]'))updateCountLinks(row,article,countPath);
+    }
+  }
   function mark(element,name,value='') { if(element&&element.getAttribute(`data-xm-${name}`)!==value)element.setAttribute(`data-xm-${name}`,value); }
   function unmark(element,name) { if(element?.hasAttribute(`data-xm-${name}`))element.removeAttribute(`data-xm-${name}`); }
   let paths=new Set(),surfaces=new Set();
@@ -6652,7 +6921,7 @@ void main() {
   }
   function ownsPostContent(article,element){
     if(element.closest('article')!==article)return false;
-    const quote=element.closest('[data-slot="embedded-tweet-frame"],[data-testid="quoteTweet"]');
+    const quote=element.closest(QUOTE_FRAME);
     return !quote||!article.contains(quote);
   }
   const SHARE_MENU='[role="menu"],[data-slot="xds-menu-content"]';
@@ -6661,73 +6930,89 @@ void main() {
   const SHARE_TRIGGER='[data-testid="share"],[data-engagement-action="share"]';
   let shareCopy=null;
   function updateShareMenu(){
-    const trigger=settings.enabled&&settings.fixupCopy?[...document.querySelectorAll('article [aria-expanded="true"][aria-haspopup="menu"]')].find(button=>
+    const trigger=settings.enabled&&(settings.fixupCopy||settings.muteQuotes)?[...document.querySelectorAll('article [aria-expanded="true"][aria-haspopup="menu"]')].find(button=>
       button.closest(SHARE_TRIGGER)||button.querySelector(SHARE_TRIGGER)||/^(share(?: post| tweet)?|分享(?:貼文|推文|帖子)?|(?:ポスト|ツイート)を共有)$/i.test(button.getAttribute('aria-label')||'')
     ):null;
     const article=trigger?.closest('article');
-    const links=article&&ownsPostContent(article,trigger)?[...article.querySelectorAll('a[href*="/status/"]')].filter(link=>ownsPostContent(article,link)):[];
-    const paths=links.map(link=>({link,path:xPath(link)})).filter(({path})=>/^\/(?:[a-z0-9_]+|i\/web)\/status\/\d+$/i.test(path));
-    const path=(paths.find(({link})=>link.querySelector('time'))||paths[0])?.path;
-    const url=path&&`https://fixupx.com${path.replace(/^\/i\/web\//i,'/i/')}`;
+    const own=article&&ownsPostContent(article,trigger);
+    const path=own&&postPath(article);
+    const id=path&&path.split('/').pop();
+    const mute=id&&settings.muteQuotes&&!settings.mutedQuotes.some(post=>post.id===id)&&hasQuotes(article,path);
+    const copyPath=own&&settings.fixupCopy&&(path||[...article.querySelectorAll('a[href*="/status/"]')].find(link=>ownsPostContent(article,link)&&POST_PATH.test(xPath(link)))?.pathname);
+    const url=copyPath&&`https://fixupx.com${copyPath.replace(/^\/i\/web\//i,'/i/')}`;
     const controlled=trigger&&document.getElementById(trigger.getAttribute('aria-controls'));
-    const native=url&&[...(controlled||document).querySelectorAll('[role="menuitem"]')].find(item=>{
-      if(item.hasAttribute('data-xm-fixup-row')||!item.closest(SHARE_MENU)?.getClientRects().length)return false;
+    const native=(url||mute)&&[...(controlled||document).querySelectorAll('[role="menuitem"]')].find(item=>{
+      if(item.matches('[data-xm-fixup-row],[data-xm-mute-row]')||!item.closest(SHARE_MENU)?.getClientRects().length)return false;
       if(item!==shareCopy?.native&&!item.getClientRects().length)return false;
       return item.matches('[data-testid="copyLink"]')||COPY_LINK.test(item.getAttribute('aria-label')||'')||COPY_LINK.test(item.textContent.trim());
     });
-    if(shareCopy&&shareCopy.native===native&&shareCopy.url===url&&shareCopy.row.isConnected)return;
+    if(shareCopy&&shareCopy.native===native&&shareCopy.url===url&&shareCopy.muteId===(mute&&id)&&shareCopy.rows.every(row=>row.isConnected))return;
     if(shareCopy){
       unmark(shareCopy.native,'share-native');
-      shareCopy.row.remove();
+      shareCopy.menu.removeEventListener('keydown',shareArrow,true);
+      for(const row of shareCopy.rows)row.remove();
       shareCopy=null;
     }
     if(!native)return;
+    const rows=[],menu=native.closest(SHARE_MENU);
+    if(url){
+      const {row,label}=shareRow(native,'fixup-row','複製 FixupX 連結',async()=>{
+        try{
+          await navigator.clipboard.writeText(url);
+          label.textContent='已複製連結';
+          setTimeout(()=>closeShareMenu(row,trigger),450);
+        }catch{
+          label.textContent='複製失敗，點擊重試';
+          unmark(native,'share-native');
+        }
+      });
+      rows.push(row);mark(native,'share-native');
+    }
+    if(mute){
+      const {row,label}=shareRow(native,'mute-row','不看引用這則貼文的貼文',()=>{
+        if(!settings.enabled||!settings.muteQuotes||path!==postPath(article))return;
+        const author=path.split('/')[1],time=[...article.querySelectorAll('time[datetime]')].find(t=>t.closest('a')&&xPath(t.closest('a'))===path)?.dateTime||'';
+        if(commit({...settings,mutedQuotes:[...settings.mutedQuotes,{id,author,time}]}))closeShareMenu(native,trigger);
+        else label.textContent='儲存失敗，請重試';
+      });
+      const svg=row.querySelector('svg');
+      if(svg){svg.setAttribute('viewBox','0 0 24 24');svg.innerHTML='<path d="M3 3l18 18M5 10H3v4h3l5 4v-4m0-6V6L9 8m7 0q3 3 2 6m1-9q5 5 2 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';}
+      rows.push(row);
+    }
+    native.after(...rows);
+    menu.addEventListener('keydown',shareArrow,true);
+    shareCopy={rows,native,menu,url,muteId:mute&&id};
+  }
+  function shareRow(native,name,title,action){
     const row=native.cloneNode(true);
     for(const element of [row,...row.querySelectorAll('[id]')])element.removeAttribute('id');
     for(const attribute of ['data-testid','href','aria-label','aria-labelledby','data-highlighted'])row.removeAttribute(attribute);
     row.tabIndex=-1;
-    mark(row,'fixup-row');
+    mark(row,name);
     const label=[...row.querySelectorAll('span,div')].find(element=>!element.childElementCount&&element.textContent.trim()===native.textContent.trim())||row;
-    label.textContent='複製 FixupX 連結';
+    label.textContent=title;
     label.setAttribute('aria-live','polite');
-    const copy=async event=>{
+    const select=event=>{
       if(!event.isTrusted)return;
       event.preventDefault();
       event.stopPropagation();
-      try{
-        await navigator.clipboard.writeText(url);
-        label.textContent='已複製連結';
-        // Close the menu the way the native item does, after the confirmation is announced.
-        setTimeout(()=>closeShareMenu(row,trigger),450);
-      }catch{
-        label.textContent='複製失敗，點擊重試';
-        unmark(native,'share-native');
-      }
+      action();
     };
-    row.addEventListener('click',copy);
+    row.addEventListener('click',select);
+    row.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' ')select(event);});
     row.addEventListener('pointermove',()=>{if(row.isConnected&&document.activeElement!==row)row.focus({preventScroll:true});});
     // The new UI paints the hover/keyboard highlight from data-highlighted, which X only sets on its own items.
     row.addEventListener('focus',()=>row.setAttribute('data-highlighted',''));
     row.addEventListener('blur',()=>row.removeAttribute('data-highlighted'));
-    // X's menus move focus between the items they registered; the copied row joins that order here.
-    const items=()=>[...row.closest(SHARE_MENU)?.querySelectorAll('[role="menuitem"]')||[]].filter(item=>item.getClientRects().length);
-    row.addEventListener('keydown',event=>{
-      if(event.key==='Enter'||event.key===' '){copy(event);return;}
-      if(event.key!=='ArrowDown'&&event.key!=='ArrowUp')return;
-      const list=items(),index=list.indexOf(row),next=list[(index+(event.key==='ArrowDown'?1:-1)+list.length)%list.length];
-      if(next&&next!==row){event.preventDefault();event.stopPropagation();next.focus();}
-    });
-    const enter=event=>{
-      if(!row.isConnected||!event.isTrusted)return;
-      const list=items(),index=list.indexOf(event.currentTarget);
-      if(index<0)return;
-      const step=event.key==='ArrowDown'?1:event.key==='ArrowUp'?-1:0;
-      if(step&&list[(index+step+list.length)%list.length]===row){event.preventDefault();event.stopPropagation();row.focus();}
-    };
-    native.after(row);
-    for(const item of items()){if(item!==row&&!item.hasAttribute('data-xm-fixup-keys')){item.setAttribute('data-xm-fixup-keys','');item.addEventListener('keydown',enter);}}
-    mark(native,'share-native');
-    shareCopy={row,native,url};
+    return {row,label};
+  }
+  // X only registers its own menu items. Handle the steps into or out of our rows.
+  function shareArrow(event){
+    if(!event.isTrusted||!shareCopy||!['ArrowDown','ArrowUp'].includes(event.key))return;
+    const list=[...shareCopy.menu.querySelectorAll('[role="menuitem"]')].filter(item=>item.getClientRects().length);
+    const index=list.indexOf(event.target.closest('[role="menuitem"]'));if(index<0)return;
+    const next=list[(index+(event.key==='ArrowDown'?1:-1)+list.length)%list.length];
+    if(shareCopy.rows.includes(list[index])||shareCopy.rows.includes(next)){event.preventDefault();event.stopPropagation();next.focus();}
   }
   function closeShareMenu(row,trigger){
     if(!row.isConnected)return;
@@ -7085,6 +7370,7 @@ void main() {
     // Read every computed style first and write the markers afterwards, as the full pass does.
     const found=new Set(),posts=[];
     for(const cell of cells){collectSurfaces(cell,found);for(const article of cell.querySelectorAll('article'))posts.push(postRow(article,primary));}
+    filterTimeline(primary,cells);
     for(const element of found){surfaces.add(element);mark(element,'surface');}
     for(const [row,divider,ad] of posts){
       mark(row,'post');if(divider)mark(divider,'post-divider');
@@ -7175,6 +7461,7 @@ void main() {
         if(height>0&&height<=180)stickyHeaders.push(element);
       }
       const posts=[...primary.querySelectorAll('article')].map(article=>postRow(article,primary));
+      filterTimeline(primary);
       for(const element of stickyHeaders)mark(element,'header');
       for(const [row,divider,ad] of posts){
         mark(row,'post');if(divider)nextDividers.add(divider);
@@ -7324,10 +7611,15 @@ void main() {
     }
     return cells;
   }
-  // Text that changes inside posts (relative times, counters, video clocks) never changes the layout this script manages.
-  const quietText=record=>record.type==='characterData'&&!!record.target.parentElement?.closest('article,time,[data-testid="videoPlayer"],[data-testid="videoComponent"],[role="slider"]');
+  // Relative times and video clocks stay quiet, but edited posts can change their filter match.
+  const quietText=record=>{
+    if(record.type!=='characterData')return false;
+    const parent=record.target.parentElement;
+    if(parent?.closest('time,[data-testid="videoPlayer"],[data-testid="videoComponent"],[role="slider"]'))return true;
+    return !!parent?.closest('article')&&!(settings.enabled&&(keywordRules.length&&parent.closest(`${POST_TEXT},${POST_NAME}`)||parent.closest('[data-xm-plain-count]')));
+  };
   // Nodes this script and the glass library add, and nodes that never change the layout (X's script chunks, tracking frames).
-  const OWN='.lg-surface,.lg-defs,.lg-cursor,[data-xm-download],#xm-wallpaper,#xm-style,#xm-custom-style';
+  const OWN='.lg-surface,.lg-defs,.lg-cursor,[data-xm-download],[data-xm-reveal],[data-xm-count-link],#xm-wallpaper,#xm-style,#xm-custom-style';
   const inert=node=>node.nodeType!==1?node.nodeType===8:node.matches(OWN)||/^(SCRIPT|IFRAME|NOSCRIPT)$/.test(node.tagName)||node.matches('link[rel~="preload"],link[rel~="modulepreload"],link[rel~="prefetch"]');
   const withoutLibraryClasses=value=>(value||'').split(/\s+/).filter(name=>name&&!name.startsWith('lg-')).sort().join(' ');
   const withoutOwnVariables=value=>(value||'').split(';').map(part=>part.trim()).filter(part=>part&&!/^--(xm|lg)-/.test(part)).join(';');
@@ -7364,7 +7656,7 @@ void main() {
         updateShareMenu();updateInterfaceGlass();
       }
       schedule(records);
-    }).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['data-open','hidden','aria-hidden','aria-expanded']});
+    }).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['data-open','hidden','aria-hidden','aria-expanded','href','data-href','datetime']});
     new MutationObserver(schedule).observe(document.body,{attributes:true,attributeOldValue:true,attributeFilter:['style','class']});
     if(document.head)new MutationObserver(schedule).observe(document.head,{childList:true,characterData:true,subtree:true});
   }
@@ -8046,7 +8338,7 @@ void main() {
   // A field this version can apply. Unknown or newer-format fields stay in the cloud copy untouched.
   function applicableSyncValue(key,value){
     if(key==='videoVolume')return value===null||validVolume(value);
-    if(!Object.hasOwn(DEFAULTS,key))return false;
+    if(key==='mutedKeywords'||!Object.hasOwn(DEFAULTS,key))return false;
     return JSON.stringify(normalize({[key]:value})[key])===JSON.stringify(value);
   }
   function normalizeSyncDocument(value){
@@ -8112,6 +8404,7 @@ void main() {
   function storageSnapshot(){
     const fields=Object.create(null);
     for(const [key,value] of Object.entries({...settings,videoVolume})){
+      if(key==='mutedKeywords')continue;
       const stamp=syncMeta.fields[key]||{at:0,device:''};
       // Untouched defaults stay local, so older versions never see settings they do not know yet.
       if(stamp.at===0&&JSON.stringify(value)===JSON.stringify(SYNC_DEFAULTS[key]))continue;
