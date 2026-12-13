@@ -6516,6 +6516,7 @@ void main() {
     return !quote||!article.contains(quote);
   }
   const SHARE_MENU='[role="menu"],[data-slot="xds-menu-content"]';
+  const LOGO_ICON='svg[data-icon="icon-logo-x"],use[href$="icon-logo-x"]';
   const COPY_LINK=/^(copy (?:post )?link|copy link to (?:post|tweet)|複製(?:貼文)?連[結接]|复制(?:帖子)?链接|リンクをコピー|ポストのリンクをコピー)$/i;
   const SHARE_TRIGGER='[data-testid="share"],[data-engagement-action="share"]';
   let shareCopy=null;
@@ -7112,7 +7113,10 @@ void main() {
       const ink=getComputedStyle(label||button).color;
       if(button.style.getPropertyValue('--xm-post-ink')!==ink)button.style.setProperty('--xm-post-ink',ink);
     }
-    for(const logo of document.querySelectorAll('a:has(svg[data-icon="icon-logo-x"]),header[role="banner"] a[href="/home"]:not([data-testid="AppTabBar_Home_Link"])'))if(!nav?.contains(logo))mark(logo,'logo');
+    // The newer layout puts the logo inside <nav>, so a /home link that is the X mark counts there too;
+    // other X-shaped links in the nav (Premium) stay unmarked.
+    for(const logo of document.querySelectorAll(`a:has(${LOGO_ICON}),a[href="/home"][aria-label="X"],header[role="banner"] a[href="/home"]:not([data-testid="AppTabBar_Home_Link"])`))
+      if(!nav?.contains(logo)||logo.matches(`a[href="/home"]:not([data-testid="AppTabBar_Home_Link"]):is([aria-label="X"],:has(${LOGO_ICON}))`))mark(logo,'logo');
     for(const previous of document.querySelectorAll('[data-xm-grok],[data-xm-chat-dock]')){unmark(previous,'grok');unmark(previous,'chat-dock');}
     markGrok(document,nav);
     for(const dock of document.querySelectorAll('[data-slot="xds-dock-window"],[data-slot="xds-dock-item"]')){
