@@ -14,36 +14,80 @@
     for(const [key,value] of Object.entries(vars))if(root.style.getPropertyValue(key)!==value)root.style.setProperty(key,value);
   }
   let scheduled=false;
+  const CELL='[data-testid="cellInnerDiv"]';
+  // The timeline cells a batch touches, or null when anything outside them changed and the layout needs a full refresh.
+  function timelineCells(records){
+    if(!Array.isArray(records)||!records.length)return null;
+    const primary=document.querySelector('[data-xm-primary]');if(!primary)return null;
+    const cells=new Set();
+    for(const record of records){
+      const target=record.target instanceof Element?record.target:record.target.parentElement;
+      const cell=target?.closest(CELL);
+      if(cell){if(!primary.contains(cell))return null;cells.add(cell);continue;}
+      if(record.type!=='childList'||!primary.contains(target))return null;
+      const nodes=[...record.addedNodes,...record.removedNodes];
+      if(!nodes.length||!nodes.every(node=>node instanceof Element&&node.matches(CELL)))return null;
+      for(const node of record.addedNodes)cells.add(node);
+    }
+    return cells;
+  }
   // Text that changes inside posts (relative times, counters, video clocks) never changes the layout this script manages.
   const quietText=record=>record.type==='characterData'&&!!record.target.parentElement?.closest('article,time,[data-testid="videoPlayer"],[data-testid="videoComponent"],[role="slider"]');
-  function schedule(records=[]) {
-    if(Array.isArray(records)&&records.length){records=records.filter(record=>!quietText(record));if(!records.length)return;}
-    if(records.length&&records.every(record=>record.target===host||record.target===wallpaper||record.target===style||record.target===customStyle))return;
-    const pageAdded=Array.isArray(records)&&records.some(record=>record.type==='childList'&&[...record.addedNodes].some(node=>node instanceof Element&&(node.matches('main,[data-testid="primaryColumn"],[data-testid="xchatEmbedRoute"],[data-page-header],[role="tablist"],[data-testid="tweetTextarea_0"],form[role="search"],input[role="combobox"],[data-testid="sidebarColumn"]')||node.querySelector('main,[data-testid="primaryColumn"],[data-testid="xchatEmbedRoute"],[data-page-header],[role="tablist"],[data-testid="tweetTextarea_0"],form[role="search"],input[role="combobox"],[data-testid="sidebarColumn"]'))));
-    if(location.pathname!==lastRoute||pageAdded){refresh();return;}
-    if(scheduled)return;scheduled=true;
-    setTimeout(()=>{scheduled=false;refresh();},80);
+  // Nodes this script and the glass library add, and nodes that never change the layout (X's script chunks, tracking frames).
+  const OWN='.lg-surface,.lg-defs,.lg-cursor,[data-xm-download],#xm-wallpaper,#xm-style,#xm-custom-style';
+  const inert=node=>node.nodeType!==1?node.nodeType===8:node.matches(OWN)||/^(SCRIPT|IFRAME|NOSCRIPT)$/.test(node.tagName)||node.matches('link[rel~="preload"],link[rel~="modulepreload"],link[rel~="prefetch"]');
+  const withoutLibraryClasses=value=>(value||'').split(/\s+/).filter(name=>name&&!name.startsWith('lg-')).sort().join(' ');
+  const withoutOwnVariables=value=>(value||'').split(';').map(part=>part.trim()).filter(part=>part&&!/^--(xm|lg)-/.test(part)).join(';');
+  function ignorable(record){
+    // The library flags the page while it scrolls or hides the cursor; X's own class changes still count.
+    if(record.type==='attributes'&&record.attributeName==='class'&&(record.target===root||record.target===document.body))return withoutLibraryClasses(record.oldValue)===withoutLibraryClasses(record.target.getAttribute('class'));
+    // The variables this script writes on <html> (theme colours, reading tone) do not need another pass.
+    if(record.type==='attributes'&&record.attributeName==='style'&&record.target===root)return withoutOwnVariables(record.oldValue)===withoutOwnVariables(root.getAttribute('style'));
+    const target=record.target.nodeType===1?record.target:record.target.parentElement;
+    if(target===host||target?.closest(OWN))return true;
+    if(record.type!=='childList')return false;
+    const nodes=[...record.addedNodes,...record.removedNodes];
+    return nodes.length>0&&nodes.every(inert);
   }
-  // Observe X's changing content, not the attributes this script writes itself.
-  new MutationObserver(records=>{
-    if(records.some(record=>record.attributeName==='aria-expanded'&&record.target.matches('article [aria-haspopup="menu"]')))updateShareMenu();
-    // Apply popup material in the mutation microtask, before its first paint.
-    if(records.some(record=>record.type==='attributes'?record.target.matches(INTERFACE_GLASS):[...record.addedNodes].some(node=>node instanceof Element&&(node.matches(INTERFACE_GLASS)||node.querySelector(INTERFACE_GLASS))))){
-      updateShareMenu();updateInterfaceGlass();
-    }
-    schedule(records);
-  }).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['data-open','hidden','aria-hidden','aria-expanded']});
+  function schedule(records=[]) {
+    if(!booted)return;
+    if(Array.isArray(records)&&records.length){records=records.filter(record=>!quietText(record)&&!ignorable(record));if(!records.length)return;}
+    const pageAdded=Array.isArray(records)&&records.some(record=>record.type==='childList'&&[...record.addedNodes].some(node=>node instanceof Element&&!node.closest(CELL)&&(node.matches('main,[data-testid="primaryColumn"],[data-testid="xchatEmbedRoute"],[data-page-header],[role="tablist"],[data-testid="tweetTextarea_0"],form[role="search"],input[role="combobox"],[data-testid="sidebarColumn"]')||node.querySelector('main,[data-testid="primaryColumn"],[data-testid="xchatEmbedRoute"],[data-page-header],[role="tablist"],[data-testid="tweetTextarea_0"],form[role="search"],input[role="combobox"],[data-testid="sidebarColumn"]'))));
+    if(location.pathname!==lastRoute||pageAdded){refresh();return;}
+    const cells=timelineCells(records);
+    if(cells){queueCells(cells);return;}
+    if(scheduled)return;scheduled=true;
+    // Before the next paint, so new parts of X never show a frame without their markers; under steady churn at most every 100ms.
+    const run=()=>{scheduled=false;refresh();},wait=lastFullRefresh+100-performance.now();
+    if(wait>0)setTimeout(()=>requestAnimationFrame(run),wait);else requestAnimationFrame(run);
+  }
+  // Starts once <body> exists: X's content, <body> and <head> changes.
+  function observePage(){
+    // Observe X's changing content, not the attributes this script writes itself.
+    new MutationObserver(records=>{
+      if(records.some(record=>record.attributeName==='aria-expanded'&&record.target.matches('article [aria-haspopup="menu"]')))updateShareMenu();
+      // Apply popup material in the mutation microtask, before its first paint.
+      if(records.some(record=>record.type==='attributes'?record.target.matches(INTERFACE_GLASS):[...record.addedNodes].some(node=>node instanceof Element&&(node.matches(INTERFACE_GLASS)||node.querySelector(INTERFACE_GLASS))))){
+        updateShareMenu();updateInterfaceGlass();
+      }
+      schedule(records);
+    }).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['data-open','hidden','aria-hidden','aria-expanded']});
+    new MutationObserver(schedule).observe(document.body,{attributes:true,attributeOldValue:true,attributeFilter:['style','class']});
+    if(document.head)new MutationObserver(schedule).observe(document.head,{childList:true,characterData:true,subtree:true});
+  }
   new MutationObserver(records=>{
     // X hydration replaces the root attributes after document-end.
     if(root.dataset.xmEnabled!==String(settings.enabled)||root.style.getPropertyValue('--xm-width')!==`${settings.width}px`)apply();
     schedule(records);
-  }).observe(root,{attributes:true,attributeFilter:['data-theme','class','style','data-xm-enabled']});
-  new MutationObserver(schedule).observe(document.body,{attributes:true,attributeFilter:['style','class']});
-  new MutationObserver(schedule).observe(document.head,{childList:true,characterData:true,subtree:true});
+  }).observe(root,{attributes:true,attributeOldValue:true,attributeFilter:['data-theme','class','style','data-xm-enabled']});
   window.addEventListener('popstate',schedule);
   window.addEventListener('pageshow',schedule);
   window.addEventListener('resize',schedule);
-  document.addEventListener('load',event=>{if(event.target instanceof HTMLImageElement&&event.target.src.includes('pbs.twimg.com/'))schedule();},true);
+  document.addEventListener('load',event=>{
+    if(!(event.target instanceof HTMLImageElement&&event.target.src.includes('pbs.twimg.com/')))return;
+    const cell=event.target.closest(CELL);
+    if(cell&&location.pathname===lastRoute&&document.querySelector('[data-xm-primary]')?.contains(cell))queueCells([cell]);else schedule();
+  },true);
   if(typeof GM_registerMenuCommand==='function')GM_registerMenuCommand('X 極簡設定',openSettings);
   if(typeof GM_addValueChangeListener==='function'){
     GM_addValueChangeListener(KEY,(_key,_old,value,remote)=>{if(remote){imageRequest++;const next=normalize(value),reset=next.liquidTier!==settings.liquidTier,resetSidebar=next.sidebarTier!==settings.sidebarTier;settings=next;if(reset)liquid?.resetPerformance();if(resetSidebar){for(const effect of sidebarLiquids)effect.controller.resetPerformance();for(const record of interfaceGlass.values())record.controller.resetPerformance();}apply();refresh();updateVideoAudio();syncUI();}});

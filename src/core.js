@@ -1,4 +1,4 @@
-  if (document.getElementById('xm-settings')) return;
+  if (document.getElementById('xm-settings') || document.getElementById('xm-style')) return;
 
   const KEY = 'x-minimal-settings';
   const AUDIO_KEY = 'x-minimal-video-volume';
@@ -111,7 +111,8 @@
   let syncMeta=loadSyncMeta(),syncConfig=loadSyncConfig(),syncMessage='';
   const knownVideos=new WeakSet(),videoWrites=new WeakMap(),videoGestures=new WeakMap();
   const root = document.documentElement;
-  const initialBackground = getComputedStyle(document.body).backgroundColor;
+  // The script starts at document-start: the stylesheet and wallpaper go in before X paints, the rest waits for <body>.
+  let initialBackground = '', booted = false;
   let navImage=null,navImageSource='',wallpaperImage=null;
   const style = document.createElement('style');
   style.id = 'xm-style';
@@ -120,6 +121,6 @@
   const wallpaper = document.createElement('div');
   wallpaper.id = 'xm-wallpaper';
   wallpaper.setAttribute('aria-hidden', 'true');
-  document.head.append(style, customStyle);
-  document.body.prepend(wallpaper);
+  (document.head || root).append(style, customStyle);
+  if (document.body) document.body.prepend(wallpaper); else root.append(wallpaper);
 

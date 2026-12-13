@@ -131,4 +131,16 @@
   if(typeof matchMedia==='function')magneticCursor=createMagneticCursor(()=>settings.enabled&&settings.magneticCursor);
   mediaDownloader=createMediaDownloader(()=>settings.enabled&&settings.mediaDownloadEnabled);
   syncController=createStorageSync();
-  apply();refresh();syncUI();
+  apply();
+  // <body> appears while the page is still parsing: start then, so X's first render is already watched and marked.
+  function boot(){
+    if(booted||!document.body)return;
+    booted=true;initialBackground=document.body.style.backgroundColor||getComputedStyle(document.body).backgroundColor;
+    if(document.head)document.head.append(style,customStyle);
+    observePage();refresh();syncUI();
+  }
+  if(document.body)boot();
+  else{
+    const bodyWatch=new MutationObserver(()=>{if(document.body){bodyWatch.disconnect();boot();}});
+    bodyWatch.observe(root,{childList:true});
+  }

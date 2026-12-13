@@ -3,7 +3,7 @@
   host.dataset.placement = 'menu';
   // Closed, so page scripts cannot read sync keys or WebDAV passwords typed into the settings form.
   const shadow = host.attachShadow({mode:'closed'});
-  document.body.append(host);
+  if (document.body) document.body.append(host);
   shadow.innerHTML = `
     <style>
       :host{font:14px/1.5 system-ui,sans-serif;color:var(--xm-text,#101214);color-scheme:var(--xm-scheme,light)}

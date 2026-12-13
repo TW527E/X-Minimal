@@ -240,9 +240,9 @@
       const text=done?'✓':`${count}/${saved.total}`;
       if(output.textContent!==text)output.textContent=text;
     }
-    function update(){
-      if(!getEnabled()){for(const button of document.querySelectorAll(ACTION))button.remove();return;}
-      for(const article of document.querySelectorAll('article')){
+    function update(scope=document){
+      if(!getEnabled()){for(const button of scope.querySelectorAll(ACTION))button.remove();return;}
+      for(const article of scope.querySelectorAll('article')){
         const post=postMedia(article);
         const buttons=[...article.querySelectorAll(ACTION)].filter(button=>button.closest('article')===article);
         let button=buttons.find(button=>post&&button.dataset.xmDownload===post.id);

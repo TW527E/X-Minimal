@@ -19,7 +19,7 @@
 // @connect      script.googleusercontent.com
 // @connect      cdn.syndication.twimg.com
 // @sandbox      DOM
-// @run-at       document-end
+// @run-at       document-start
 // @noframes
 // @license      MIT
 // ==/UserScript==

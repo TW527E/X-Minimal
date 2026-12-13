@@ -19,7 +19,7 @@
 // @connect      script.googleusercontent.com
 // @connect      cdn.syndication.twimg.com
 // @sandbox      DOM
-// @run-at       document-end
+// @run-at       document-start
 // @noframes
 // @license      MIT
 // ==/UserScript==
@@ -5607,7 +5607,7 @@ void main() {
 
 (() => {
   'use strict';
-  if (document.getElementById('xm-settings')) return;
+  if (document.getElementById('xm-settings') || document.getElementById('xm-style')) return;
 
   const KEY = 'x-minimal-settings';
   const AUDIO_KEY = 'x-minimal-video-volume';
@@ -5720,7 +5720,8 @@ void main() {
   let syncMeta=loadSyncMeta(),syncConfig=loadSyncConfig(),syncMessage='';
   const knownVideos=new WeakSet(),videoWrites=new WeakMap(),videoGestures=new WeakMap();
   const root = document.documentElement;
-  const initialBackground = getComputedStyle(document.body).backgroundColor;
+  // The script starts at document-start: the stylesheet and wallpaper go in before X paints, the rest waits for <body>.
+  let initialBackground = '', booted = false;
   let navImage=null,navImageSource='',wallpaperImage=null;
   const style = document.createElement('style');
   style.id = 'xm-style';
@@ -5729,15 +5730,15 @@ void main() {
   const wallpaper = document.createElement('div');
   wallpaper.id = 'xm-wallpaper';
   wallpaper.setAttribute('aria-hidden', 'true');
-  document.head.append(style, customStyle);
-  document.body.prepend(wallpaper);
+  (document.head || root).append(style, customStyle);
+  if (document.body) document.body.prepend(wallpaper); else root.append(wallpaper);
 
   const host = document.createElement('div');
   host.id = 'xm-settings';
   host.dataset.placement = 'menu';
   // Closed, so page scripts cannot read sync keys or WebDAV passwords typed into the settings form.
   const shadow = host.attachShadow({mode:'closed'});
-  document.body.append(host);
+  if (document.body) document.body.append(host);
   shadow.innerHTML = `
     <style>
       :host{font:14px/1.5 system-ui,sans-serif;color:var(--xm-text,#101214);color-scheme:var(--xm-scheme,light)}
@@ -6128,8 +6129,8 @@ void main() {
     for(const video of document.querySelectorAll('video'))restoreVideoVolume(video);
     syncVideoVolume();return true;
   }
-  function scanVideos(){
-    for(const video of document.querySelectorAll('video')){
+  function scanVideos(scope=document){
+    for(const video of scope.querySelectorAll('video')){
       mark(video.closest('[data-testid="videoPlayer"],[data-testid="videoComponent"]')||video.parentElement,'video-frame');
       audioBalance?.attach(video);
       if(knownVideos.has(video))continue;
@@ -6469,7 +6470,7 @@ void main() {
   let paths=new Set(),surfaces=new Set();
   let chatRoot=null,chatObserver=null,chatStyle=null,chatProbe=0;
   let followedPrimary=null;
-  let lastRoute='';
+  let lastRoute='',lastFullRefresh=0;
   let originalTitle='',cleanTitle='';
   let activeNav=null,activeNavPanel=null,navPointerInside=false,navHoverReady=false,navHoverTimer=0;
   const boundNavs=new WeakSet();
@@ -6646,10 +6647,38 @@ void main() {
   function contrastRatio(a,b){const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);}
   let readingColors=new Set(),readingPreserves=new Set();
   const readingRoles=new WeakMap();
+  const READING_KNOWN={'0 0 0':'primary','15 20 25':'primary','20 23 26':'primary','255 255 255':'primary','239 243 244':'primary','231 233 234':'primary','83 100 113':'secondary','101 119 134':'secondary','102 102 102':'secondary','113 118 123':'secondary','139 152 165':'secondary','153 153 153':'secondary','160 166 172':'secondary','110 118 125':'tertiary','178 178 178':'tertiary'};
+  let readingContext=null;
+  // Marks the text colours and the media to keep inside one subtree: the whole timeline on a full pass, or a few new cells.
+  function scanReading(scope,nextColors=readingColors,nextPreserves=readingPreserves,stalePreserves=null){
+    if(!readingContext)return;
+    const {primaryRGB,secondaryRGB,legacy,themeKey}=readingContext,known=READING_KNOWN;
+    for(const element of scope.querySelectorAll('[data-testid="tweetPhoto"],[data-testid="videoPlayer"],[data-testid="card.wrapper"],[role="dialog"],[role="menu"],[role="listbox"],[role="tooltip"],[data-slot="xds-popover-content"],.bg-primary,[class~="bg-primary/80"],[style*="background-color"]')){
+      if(element.style.backgroundColor&&!colorRGB(getComputedStyle(element).backgroundColor)&&!element.matches('.bg-primary,[class~="bg-primary/80"],[data-testid="tweetPhoto"],[data-testid="videoPlayer"],[data-testid="card.wrapper"],[role="dialog"],[role="menu"],[role="listbox"],[role="tooltip"],[data-slot="xds-popover-content"]'))continue;
+      if(!isReadingSurface(element)){nextPreserves.add(element);mark(element,'reading-preserve');}
+    }
+    if(stalePreserves)for(const previous of stalePreserves)if(!nextPreserves.has(previous))unmark(previous,'reading-preserve');
+    const candidates=scope.querySelectorAll(legacy?'span,a,div,svg,button,[role="button"]':'[style*="color"],.text-primary,.text-secondary,.text-tertiary');
+    for(const element of candidates){
+      if(element.closest('[data-xm-reading-preserve],[data-xm-download]'))continue;
+      if(!element.style.color&&!element.matches('svg,button,[role="button"],.text-primary,.text-secondary,.text-tertiary')&&![...element.childNodes].some(node=>node.nodeType===3&&node.textContent.trim()))continue;
+      const control=element.closest('button,[role="button"],a');
+      const signature=themeKey+element.getAttribute('class')+element.getAttribute('style')+control?.getAttribute('class')+control?.getAttribute('style')+control?.getAttribute('aria-pressed')+control?.getAttribute('aria-selected');
+      let cached=readingRoles.get(element);
+      if(!cached||cached.signature!==signature){
+        unmark(element,'reading-color');
+        const rgb=colorRGB(element.style.color||getComputedStyle(element).color);
+        const key=rgb?.map(Math.round).join(' ');
+        const role=key===primaryRGB.map(Math.round).join(' ')?'primary':key===secondaryRGB.map(Math.round).join(' ')?'secondary':known[key];
+        cached={signature,role};readingRoles.set(element,cached);
+      }
+      if(cached.role){nextColors.add(element);mark(element,'reading-color',cached.role);}
+    }
+  }
   function updateReadingTheme(primary){
     const nextColors=new Set(),nextPreserves=new Set();
     const transparent=settings.enabled&&settings.background&&settings.timelineMode!=='solid'&&primary;
-    let tone='';
+    let tone='';readingContext=null;
     if(transparent){
       const nativeDark=luminance(themeRGB)<.179;
       const body=getComputedStyle(document.body);
@@ -6666,29 +6695,8 @@ void main() {
         const ink=light?'#fff':'#000',readable=color=>contrastRatio(colorRGB(color),background)<4.5?ink:color;
         const vars={'--xm-reading-text':ink,'--xm-reading-muted':readable(light?'#e6edf2':'#1b242c'),'--xm-reading-tertiary':readable(light?'#d4dfe7':'#202830'),'--xm-native-fg-primary':nativePrimary,'--xm-native-fg-secondary':nativeSecondary,'--xm-native-fg-tertiary':nativeTertiary};
         for(const [key,value] of Object.entries(vars))if(root.style.getPropertyValue(key)!==value)root.style.setProperty(key,value);
-        for(const element of primary.querySelectorAll('[data-testid="tweetPhoto"],[data-testid="videoPlayer"],[data-testid="card.wrapper"],[role="dialog"],[role="menu"],[role="listbox"],[role="tooltip"],[data-slot="xds-popover-content"],.bg-primary,[class~="bg-primary/80"],[style*="background-color"]')){
-        if(element.style.backgroundColor&&!colorRGB(getComputedStyle(element).backgroundColor)&&!element.matches('.bg-primary,[class~="bg-primary/80"],[data-testid="tweetPhoto"],[data-testid="videoPlayer"],[data-testid="card.wrapper"],[role="dialog"],[role="menu"],[role="listbox"],[role="tooltip"],[data-slot="xds-popover-content"]'))continue;
-          if(!isReadingSurface(element)){nextPreserves.add(element);mark(element,'reading-preserve');}
-        }
-        for(const previous of readingPreserves)if(!nextPreserves.has(previous))unmark(previous,'reading-preserve');
-        const known={'0 0 0':'primary','15 20 25':'primary','20 23 26':'primary','255 255 255':'primary','239 243 244':'primary','231 233 234':'primary','83 100 113':'secondary','101 119 134':'secondary','102 102 102':'secondary','113 118 123':'secondary','139 152 165':'secondary','153 153 153':'secondary','160 166 172':'secondary','110 118 125':'tertiary','178 178 178':'tertiary'};
-      const candidates=primary.querySelectorAll(legacy?'span,a,div,svg,button,[role="button"]':'[style*="color"],.text-primary,.text-secondary,.text-tertiary');
-        const themeKey=themeRGB.join(' ')+nativePrimary+nativeSecondary;
-        for(const element of candidates){
-          if(element.closest('[data-xm-reading-preserve],[data-xm-download]'))continue;
-        if(!element.style.color&&!element.matches('svg,button,[role="button"],.text-primary,.text-secondary,.text-tertiary')&&![...element.childNodes].some(node=>node.nodeType===3&&node.textContent.trim()))continue;
-        const control=element.closest('button,[role="button"],a');
-        const signature=themeKey+element.getAttribute('class')+element.getAttribute('style')+control?.getAttribute('class')+control?.getAttribute('style')+control?.getAttribute('aria-pressed')+control?.getAttribute('aria-selected');
-          let cached=readingRoles.get(element);
-          if(!cached||cached.signature!==signature){
-            unmark(element,'reading-color');
-            const rgb=colorRGB(element.style.color||getComputedStyle(element).color);
-            const key=rgb?.map(Math.round).join(' ');
-            const role=key===primaryRGB.map(Math.round).join(' ')?'primary':key===secondaryRGB.map(Math.round).join(' ')?'secondary':known[key];
-            cached={signature,role};readingRoles.set(element,cached);
-          }
-          if(cached.role){nextColors.add(element);mark(element,'reading-color',cached.role);}
-        }
+        readingContext={primaryRGB,secondaryRGB,legacy,themeKey:themeRGB.join(' ')+nativePrimary+nativeSecondary};
+        scanReading(primary,nextColors,nextPreserves,readingPreserves);
       }
     }
     for(const previous of readingColors)if(!nextColors.has(previous))unmark(previous,'reading-color');
@@ -6858,8 +6866,89 @@ void main() {
     for(const [key,value] of Object.entries(vars))if(root.style.getPropertyValue(key)!==`${value}px`)root.style.setProperty(key,`${value}px`);
     if(legacy&&header){mark(main.parentElement,'old-shell');mark(header,'old-header');mark(primary.parentElement,'old-columns');}
   }
+  const SURFACE='[data-testid="cellInnerDiv"], [data-testid="tweet"], [data-testid="primaryColumn"] > div, .bg-primary, [class~="bg-primary/80"]';
+  function collectSurfaces(scope,into){
+    if(scope.matches(SURFACE)&&isReadingSurface(scope))into.add(scope);
+    for(const element of scope.querySelectorAll(SURFACE))if(isReadingSurface(element))into.add(element);
+    // Legacy React Native wrappers paint the page background inline; media and cards keep theirs.
+    for(const element of scope.querySelectorAll('div[style*="background-color"]')){
+      if(!isReadingSurface(element))continue;
+      // The inline colour, not the computed one: once marked, the surface computes as transparent and would flip back.
+      const inline=element.style.backgroundColor,bg=inline&&!inline.includes('var(')?inline:getComputedStyle(element).backgroundColor;
+      if(bg.replace(/\s/g,'')===`rgb(${themeRGB.join(',')})`)into.add(element);
+    }
+  }
+  function postRow(article,primary){
+    const row=article.closest('[data-testid="cellInnerDiv"]')||article.closest('[data-href]')||article;
+    let divider=null;
+    for(let edge=article;edge&&edge!==primary;edge=edge.parentElement){
+      if(edge!==article&&edge.matches('article'))break;
+      const css=getComputedStyle(edge);
+      if(parseFloat(css.borderRadius)===0&&(parseFloat(css.borderBottomWidth)>0||parseFloat(css.borderTopWidth)>0)){divider=edge;break;}
+      if(edge!==article&&[...edge.children].filter(child=>child.matches('article')||child.querySelector('article')).length>1)break;
+    }
+    const ad=!!(article.closest('[data-testid="placementTracking"]')||article.querySelector('[data-ad-disclosure],[class*="data-ad-disclosure"],a[href*="twclid="]'));
+    return [row,divider,ad];
+  }
+  // Hides follow and topic suggestions in the whole page, or only inside new timeline cells.
+  function markSuggestions(scope,{home,peoplePage,primary,sidebar}){
+    for(const suggestion of scope.querySelectorAll('[data-testid="topicsToFollow"],a[href^="/i/connect_people"],a[href^="/i/topics/suggested"],a[href*="/i/flow/topics_selector"],a[href*="/i/topics/picker/home"]')){
+      if(suggestion.closest('article'))continue;
+      const cell=suggestion.closest('[data-testid="cellInnerDiv"]');
+      const module=suggestion.closest('aside section,aside [class*="rounded"], [data-testid="sidebarColumn"] aside');
+      if(module||home&&!peoplePage)mark(cell||module||suggestion.closest('li[data-index]')||suggestion,'suggestion');
+    }
+    if(home&&primary)for(const user of (scope===document?primary:scope).querySelectorAll('[data-testid="UserCell"]')){
+      if(!user.closest('article'))mark(user.closest('[data-testid="cellInnerDiv"]')||user,'suggestion');
+    }
+    for(const heading of scope.querySelectorAll('h2,h3')){
+      if(!/^(who to follow|topics to follow|you might like|推薦跟隨|推薦追蹤|你可能喜歡|你可能會喜歡|你可能感興趣|推荐关注|感兴趣的话题|おすすめユーザー|おすすめトピック)$/i.test(heading.textContent.trim()))continue;
+      const module=sidebar?.contains(heading)?sidebarModule(heading,sidebar)||heading.closest('[data-testid="cellInnerDiv"],aside section,aside [class*="rounded"],li[data-index]'):heading.closest('[data-testid="cellInnerDiv"],aside section,aside [class*="rounded"],li[data-index]');
+      if(module&&(home||sidebar?.contains(module)))mark(module,'suggestion');
+    }
+  }
+  function markGrok(scope,nav){
+    for(const icon of scope.querySelectorAll('[data-icon*="grok"],use[href*="grok"],path[d^="M12.745 20.54"]')){
+      const control=icon.closest('button,a,[role="button"]');if(control&&!nav?.contains(control))markControl(control,'grok');
+    }
+    for(const control of scope.querySelectorAll('[data-testid="GrokButton"],[data-testid="grokButton"],[data-testid="grokImgGen"],button[aria-label*="Grok"],button[aria-label="Explain this post"],button[aria-label="解釋這則貼文"]'))if(!nav?.contains(control))markControl(control,'grok');
+    for(const link of scope.querySelectorAll(scope===document?'article a[href],[data-testid="tweet"] a[href]':'a[href]'))if(['/i/grok','/i/ai'].includes(xPath(link)))markControl(link,'grok');
+  }
+  let pendingCells=new Set(),cellFrame=0;
+  // New timeline cells only need their own markers; the full refresh is for changes to the page layout.
+  function queueCells(cells){
+    for(const cell of cells)pendingCells.add(cell);
+    if(cellFrame||!pendingCells.size)return;
+    cellFrame=requestAnimationFrame(()=>{
+      cellFrame=0;const cells=[...pendingCells];pendingCells.clear();
+      if(location.pathname!==lastRoute){refresh();return;}
+      refreshCells(cells);
+    });
+  }
+  function refreshCells(cells){
+    const primary=document.querySelector('[data-xm-primary]');
+    cells=primary?cells.filter(cell=>cell.isConnected&&primary.contains(cell)):[];
+    if(!cells.length)return;
+    const route=location.pathname,home=root.dataset.xmHome==='true',peoplePage=isPeoplePage(route);
+    const sidebar=document.querySelector('[data-xm-sidebar]'),nav=document.querySelector('[data-xm-nav]');
+    // Read every computed style first and write the markers afterwards, as the full pass does.
+    const found=new Set(),posts=[];
+    for(const cell of cells){collectSurfaces(cell,found);for(const article of cell.querySelectorAll('article'))posts.push(postRow(article,primary));}
+    for(const element of found){surfaces.add(element);mark(element,'surface');}
+    for(const [row,divider,ad] of posts){
+      mark(row,'post');if(divider)mark(divider,'post-divider');
+      if(ad)mark(row,'ad');else unmark(row,'ad');
+    }
+    for(const cell of cells){
+      markSuggestions(cell,{home,peoplePage,primary,sidebar});markGrok(cell,nav);
+      scanReading(cell);scanVideos(cell);mediaDownloader?.update(cell);
+    }
+  }
+  const isPeoplePage=route=>/\/(followers|following|verified_followers)(\/|$)/.test(route)||route==='/search'||route.startsWith('/i/connect_people');
   function refresh() {
-    if(!wallpaper.isConnected)document.body.prepend(wallpaper);
+    if(!booted)return;
+    lastFullRefresh=performance.now();
+    if(wallpaper.parentElement!==document.body)document.body.prepend(wallpaper);
     for(const sheet of [style,customStyle])if(!sheet.isConnected)document.head.append(sheet);
     updateTheme();
     const route=location.pathname;
@@ -6901,15 +6990,7 @@ void main() {
       if(old){const main=primary.closest('main');mark(main,'layout','old-main');}
       let parent=primary.parentElement;
       while(parent&&parent!==document.body){nextPaths.add(parent);parent=parent.parentElement;}
-      for(const element of primary.querySelectorAll('[data-testid="cellInnerDiv"], [data-testid="tweet"], [data-testid="primaryColumn"] > div, .bg-primary, [class~="bg-primary/80"]')){
-        if(isReadingSurface(element))nextSurfaces.add(element);
-      }
-      // Legacy React Native wrappers paint the page background inline; media and cards keep theirs.
-      for(const element of primary.querySelectorAll('div[style*="background-color"]')){
-        if(!isReadingSurface(element))continue;
-        const bg=getComputedStyle(element).backgroundColor;
-        if(bg.replace(/\s/g,'')===`rgb(${themeRGB.join(',')})`)nextSurfaces.add(element);
-      }
+      collectSurfaces(primary,nextSurfaces);
       for(const previous of primary.querySelectorAll('[data-xm-header]'))unmark(previous,'header');
       const header=primary.querySelector('[data-page-header]');
       mark(header,'header');
@@ -6942,19 +7023,7 @@ void main() {
         const height=element.getBoundingClientRect().height;
         if(height>0&&height<=180)stickyHeaders.push(element);
       }
-      const posts=[];
-      for(const article of primary.querySelectorAll('article')){
-        const row=article.closest('[data-testid="cellInnerDiv"]')||article.closest('[data-href]')||article;
-        let divider=null;
-        for(let edge=article;edge&&edge!==primary;edge=edge.parentElement){
-          if(edge!==article&&edge.matches('article'))break;
-          const css=getComputedStyle(edge);
-          if(parseFloat(css.borderRadius)===0&&(parseFloat(css.borderBottomWidth)>0||parseFloat(css.borderTopWidth)>0)){divider=edge;break;}
-          if(edge!==article&&[...edge.children].filter(child=>child.matches('article')||child.querySelector('article')).length>1)break;
-        }
-        const ad=!!(article.closest('[data-testid="placementTracking"]')||article.querySelector('[data-ad-disclosure],[class*="data-ad-disclosure"],a[href*="twclid="]'));
-        posts.push([row,divider,ad]);
-      }
+      const posts=[...primary.querySelectorAll('article')].map(article=>postRow(article,primary));
       for(const element of stickyHeaders)mark(element,'header');
       for(const [row,divider,ad] of posts){
         mark(row,'post');if(divider)nextDividers.add(divider);
@@ -7003,21 +7072,8 @@ void main() {
       const card=sidebarModule(item,sidebar)||item.closest('[data-xm-sidebar-card]');
       if(card&&card!==sidebar)mark(card,'premium-upsell');
     }
-    const peoplePage=/\/(followers|following|verified_followers)(\/|$)/.test(route)||route==='/search'||route.startsWith('/i/connect_people');
-    for(const suggestion of document.querySelectorAll('[data-testid="topicsToFollow"],a[href^="/i/connect_people"],a[href^="/i/topics/suggested"],a[href*="/i/flow/topics_selector"],a[href*="/i/topics/picker/home"]')){
-      if(suggestion.closest('article'))continue;
-      const cell=suggestion.closest('[data-testid="cellInnerDiv"]');
-      const module=suggestion.closest('aside section,aside [class*="rounded"], [data-testid="sidebarColumn"] aside');
-      if(module||home&&!peoplePage)mark(cell||module||suggestion.closest('li[data-index]')||suggestion,'suggestion');
-    }
-    if(home&&primary)for(const user of primary.querySelectorAll('[data-testid="UserCell"]')){
-      if(!user.closest('article'))mark(user.closest('[data-testid="cellInnerDiv"]')||user,'suggestion');
-    }
-    for(const heading of document.querySelectorAll('h2,h3')){
-      if(!/^(who to follow|topics to follow|you might like|推薦跟隨|推薦追蹤|你可能喜歡|你可能會喜歡|你可能感興趣|推荐关注|感兴趣的话题|おすすめユーザー|おすすめトピック)$/i.test(heading.textContent.trim()))continue;
-      const module=sidebar?.contains(heading)?sidebarModule(heading,sidebar)||heading.closest('[data-testid="cellInnerDiv"],aside section,aside [class*="rounded"],li[data-index]'):heading.closest('[data-testid="cellInnerDiv"],aside section,aside [class*="rounded"],li[data-index]');
-      if(module&&(home||sidebar?.contains(module)))mark(module,'suggestion');
-    }
+    const peoplePage=isPeoplePage(route);
+    markSuggestions(document,{home,peoplePage,primary,sidebar});
     for(const link of document.querySelectorAll('a[href$="/followers"],a[href$="/verified_followers"],a[href$="/following"]')){
       const count=[...link.querySelectorAll('span,div')].find(e=>/^\s*[\d,.]+\s*[KMB萬万億亿]?\s*$/.test(e.textContent)&&e.children.length===0);mark(count,'follow-count');
     }
@@ -7057,11 +7113,7 @@ void main() {
     }
     for(const logo of document.querySelectorAll('a:has(svg[data-icon="icon-logo-x"]),header[role="banner"] a[href="/home"]:not([data-testid="AppTabBar_Home_Link"])'))if(!nav?.contains(logo))mark(logo,'logo');
     for(const previous of document.querySelectorAll('[data-xm-grok],[data-xm-chat-dock]')){unmark(previous,'grok');unmark(previous,'chat-dock');}
-    for(const icon of document.querySelectorAll('[data-icon*="grok"],use[href*="grok"],path[d^="M12.745 20.54"]')){
-      const control=icon.closest('button,a,[role="button"]');if(control&&!nav?.contains(control))markControl(control,'grok');
-    }
-    for(const control of document.querySelectorAll('[data-testid="GrokButton"],[data-testid="grokButton"],[data-testid="grokImgGen"],button[aria-label*="Grok"],button[aria-label="Explain this post"],button[aria-label="解釋這則貼文"]'))if(!nav?.contains(control))markControl(control,'grok');
-    for(const link of document.querySelectorAll('article a[href],[data-testid="tweet"] a[href]'))if(['/i/grok','/i/ai'].includes(xPath(link)))markControl(link,'grok');
+    markGrok(document,nav);
     for(const dock of document.querySelectorAll('[data-slot="xds-dock-window"],[data-slot="xds-dock-item"]')){
       const launcher=dock.querySelector('[data-slot="xds-dock-launcher"]');if(!launcher)continue;
       const label=launcher.getAttribute('aria-label')||'';
@@ -7101,36 +7153,80 @@ void main() {
     for(const [key,value] of Object.entries(vars))if(root.style.getPropertyValue(key)!==value)root.style.setProperty(key,value);
   }
   let scheduled=false;
+  const CELL='[data-testid="cellInnerDiv"]';
+  // The timeline cells a batch touches, or null when anything outside them changed and the layout needs a full refresh.
+  function timelineCells(records){
+    if(!Array.isArray(records)||!records.length)return null;
+    const primary=document.querySelector('[data-xm-primary]');if(!primary)return null;
+    const cells=new Set();
+    for(const record of records){
+      const target=record.target instanceof Element?record.target:record.target.parentElement;
+      const cell=target?.closest(CELL);
+      if(cell){if(!primary.contains(cell))return null;cells.add(cell);continue;}
+      if(record.type!=='childList'||!primary.contains(target))return null;
+      const nodes=[...record.addedNodes,...record.removedNodes];
+      if(!nodes.length||!nodes.every(node=>node instanceof Element&&node.matches(CELL)))return null;
+      for(const node of record.addedNodes)cells.add(node);
+    }
+    return cells;
+  }
   // Text that changes inside posts (relative times, counters, video clocks) never changes the layout this script manages.
   const quietText=record=>record.type==='characterData'&&!!record.target.parentElement?.closest('article,time,[data-testid="videoPlayer"],[data-testid="videoComponent"],[role="slider"]');
-  function schedule(records=[]) {
-    if(Array.isArray(records)&&records.length){records=records.filter(record=>!quietText(record));if(!records.length)return;}
-    if(records.length&&records.every(record=>record.target===host||record.target===wallpaper||record.target===style||record.target===customStyle))return;
-    const pageAdded=Array.isArray(records)&&records.some(record=>record.type==='childList'&&[...record.addedNodes].some(node=>node instanceof Element&&(node.matches('main,[data-testid="primaryColumn"],[data-testid="xchatEmbedRoute"],[data-page-header],[role="tablist"],[data-testid="tweetTextarea_0"],form[role="search"],input[role="combobox"],[data-testid="sidebarColumn"]')||node.querySelector('main,[data-testid="primaryColumn"],[data-testid="xchatEmbedRoute"],[data-page-header],[role="tablist"],[data-testid="tweetTextarea_0"],form[role="search"],input[role="combobox"],[data-testid="sidebarColumn"]'))));
-    if(location.pathname!==lastRoute||pageAdded){refresh();return;}
-    if(scheduled)return;scheduled=true;
-    setTimeout(()=>{scheduled=false;refresh();},80);
+  // Nodes this script and the glass library add, and nodes that never change the layout (X's script chunks, tracking frames).
+  const OWN='.lg-surface,.lg-defs,.lg-cursor,[data-xm-download],#xm-wallpaper,#xm-style,#xm-custom-style';
+  const inert=node=>node.nodeType!==1?node.nodeType===8:node.matches(OWN)||/^(SCRIPT|IFRAME|NOSCRIPT)$/.test(node.tagName)||node.matches('link[rel~="preload"],link[rel~="modulepreload"],link[rel~="prefetch"]');
+  const withoutLibraryClasses=value=>(value||'').split(/\s+/).filter(name=>name&&!name.startsWith('lg-')).sort().join(' ');
+  const withoutOwnVariables=value=>(value||'').split(';').map(part=>part.trim()).filter(part=>part&&!/^--(xm|lg)-/.test(part)).join(';');
+  function ignorable(record){
+    // The library flags the page while it scrolls or hides the cursor; X's own class changes still count.
+    if(record.type==='attributes'&&record.attributeName==='class'&&(record.target===root||record.target===document.body))return withoutLibraryClasses(record.oldValue)===withoutLibraryClasses(record.target.getAttribute('class'));
+    // The variables this script writes on <html> (theme colours, reading tone) do not need another pass.
+    if(record.type==='attributes'&&record.attributeName==='style'&&record.target===root)return withoutOwnVariables(record.oldValue)===withoutOwnVariables(root.getAttribute('style'));
+    const target=record.target.nodeType===1?record.target:record.target.parentElement;
+    if(target===host||target?.closest(OWN))return true;
+    if(record.type!=='childList')return false;
+    const nodes=[...record.addedNodes,...record.removedNodes];
+    return nodes.length>0&&nodes.every(inert);
   }
-  // Observe X's changing content, not the attributes this script writes itself.
-  new MutationObserver(records=>{
-    if(records.some(record=>record.attributeName==='aria-expanded'&&record.target.matches('article [aria-haspopup="menu"]')))updateShareMenu();
-    // Apply popup material in the mutation microtask, before its first paint.
-    if(records.some(record=>record.type==='attributes'?record.target.matches(INTERFACE_GLASS):[...record.addedNodes].some(node=>node instanceof Element&&(node.matches(INTERFACE_GLASS)||node.querySelector(INTERFACE_GLASS))))){
-      updateShareMenu();updateInterfaceGlass();
-    }
-    schedule(records);
-  }).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['data-open','hidden','aria-hidden','aria-expanded']});
+  function schedule(records=[]) {
+    if(!booted)return;
+    if(Array.isArray(records)&&records.length){records=records.filter(record=>!quietText(record)&&!ignorable(record));if(!records.length)return;}
+    const pageAdded=Array.isArray(records)&&records.some(record=>record.type==='childList'&&[...record.addedNodes].some(node=>node instanceof Element&&!node.closest(CELL)&&(node.matches('main,[data-testid="primaryColumn"],[data-testid="xchatEmbedRoute"],[data-page-header],[role="tablist"],[data-testid="tweetTextarea_0"],form[role="search"],input[role="combobox"],[data-testid="sidebarColumn"]')||node.querySelector('main,[data-testid="primaryColumn"],[data-testid="xchatEmbedRoute"],[data-page-header],[role="tablist"],[data-testid="tweetTextarea_0"],form[role="search"],input[role="combobox"],[data-testid="sidebarColumn"]'))));
+    if(location.pathname!==lastRoute||pageAdded){refresh();return;}
+    const cells=timelineCells(records);
+    if(cells){queueCells(cells);return;}
+    if(scheduled)return;scheduled=true;
+    // Before the next paint, so new parts of X never show a frame without their markers; under steady churn at most every 100ms.
+    const run=()=>{scheduled=false;refresh();},wait=lastFullRefresh+100-performance.now();
+    if(wait>0)setTimeout(()=>requestAnimationFrame(run),wait);else requestAnimationFrame(run);
+  }
+  // Starts once <body> exists: X's content, <body> and <head> changes.
+  function observePage(){
+    // Observe X's changing content, not the attributes this script writes itself.
+    new MutationObserver(records=>{
+      if(records.some(record=>record.attributeName==='aria-expanded'&&record.target.matches('article [aria-haspopup="menu"]')))updateShareMenu();
+      // Apply popup material in the mutation microtask, before its first paint.
+      if(records.some(record=>record.type==='attributes'?record.target.matches(INTERFACE_GLASS):[...record.addedNodes].some(node=>node instanceof Element&&(node.matches(INTERFACE_GLASS)||node.querySelector(INTERFACE_GLASS))))){
+        updateShareMenu();updateInterfaceGlass();
+      }
+      schedule(records);
+    }).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['data-open','hidden','aria-hidden','aria-expanded']});
+    new MutationObserver(schedule).observe(document.body,{attributes:true,attributeOldValue:true,attributeFilter:['style','class']});
+    if(document.head)new MutationObserver(schedule).observe(document.head,{childList:true,characterData:true,subtree:true});
+  }
   new MutationObserver(records=>{
     // X hydration replaces the root attributes after document-end.
     if(root.dataset.xmEnabled!==String(settings.enabled)||root.style.getPropertyValue('--xm-width')!==`${settings.width}px`)apply();
     schedule(records);
-  }).observe(root,{attributes:true,attributeFilter:['data-theme','class','style','data-xm-enabled']});
-  new MutationObserver(schedule).observe(document.body,{attributes:true,attributeFilter:['style','class']});
-  new MutationObserver(schedule).observe(document.head,{childList:true,characterData:true,subtree:true});
+  }).observe(root,{attributes:true,attributeOldValue:true,attributeFilter:['data-theme','class','style','data-xm-enabled']});
   window.addEventListener('popstate',schedule);
   window.addEventListener('pageshow',schedule);
   window.addEventListener('resize',schedule);
-  document.addEventListener('load',event=>{if(event.target instanceof HTMLImageElement&&event.target.src.includes('pbs.twimg.com/'))schedule();},true);
+  document.addEventListener('load',event=>{
+    if(!(event.target instanceof HTMLImageElement&&event.target.src.includes('pbs.twimg.com/')))return;
+    const cell=event.target.closest(CELL);
+    if(cell&&location.pathname===lastRoute&&document.querySelector('[data-xm-primary]')?.contains(cell))queueCells([cell]);else schedule();
+  },true);
   if(typeof GM_registerMenuCommand==='function')GM_registerMenuCommand('X 極簡設定',openSettings);
   if(typeof GM_addValueChangeListener==='function'){
     GM_addValueChangeListener(KEY,(_key,_old,value,remote)=>{if(remote){imageRequest++;const next=normalize(value),reset=next.liquidTier!==settings.liquidTier,resetSidebar=next.sidebarTier!==settings.sidebarTier;settings=next;if(reset)liquid?.resetPerformance();if(resetSidebar){for(const effect of sidebarLiquids)effect.controller.resetPerformance();for(const record of interfaceGlass.values())record.controller.resetPerformance();}apply();refresh();updateVideoAudio();syncUI();}});
@@ -8314,9 +8410,9 @@ void main() {
       const text=done?'✓':`${count}/${saved.total}`;
       if(output.textContent!==text)output.textContent=text;
     }
-    function update(){
-      if(!getEnabled()){for(const button of document.querySelectorAll(ACTION))button.remove();return;}
-      for(const article of document.querySelectorAll('article')){
+    function update(scope=document){
+      if(!getEnabled()){for(const button of scope.querySelectorAll(ACTION))button.remove();return;}
+      for(const article of scope.querySelectorAll('article')){
         const post=postMedia(article);
         const buttons=[...article.querySelectorAll(ACTION)].filter(button=>button.closest('article')===article);
         let button=buttons.find(button=>post&&button.dataset.xmDownload===post.id);
@@ -8472,5 +8568,17 @@ void main() {
   if(typeof matchMedia==='function')magneticCursor=createMagneticCursor(()=>settings.enabled&&settings.magneticCursor);
   mediaDownloader=createMediaDownloader(()=>settings.enabled&&settings.mediaDownloadEnabled);
   syncController=createStorageSync();
-  apply();refresh();syncUI();
+  apply();
+  // <body> appears while the page is still parsing: start then, so X's first render is already watched and marked.
+  function boot(){
+    if(booted||!document.body)return;
+    booted=true;initialBackground=document.body.style.backgroundColor||getComputedStyle(document.body).backgroundColor;
+    if(document.head)document.head.append(style,customStyle);
+    observePage();refresh();syncUI();
+  }
+  if(document.body)boot();
+  else{
+    const bodyWatch=new MutationObserver(()=>{if(document.body){bodyWatch.disconnect();boot();}});
+    bodyWatch.observe(root,{childList:true});
+  }
 })();

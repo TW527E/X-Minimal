@@ -17,8 +17,8 @@
     for(const video of document.querySelectorAll('video'))restoreVideoVolume(video);
     syncVideoVolume();return true;
   }
-  function scanVideos(){
-    for(const video of document.querySelectorAll('video')){
+  function scanVideos(scope=document){
+    for(const video of scope.querySelectorAll('video')){
       mark(video.closest('[data-testid="videoPlayer"],[data-testid="videoComponent"]')||video.parentElement,'video-frame');
       audioBalance?.attach(video);
       if(knownVideos.has(video))continue;
