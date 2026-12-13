@@ -30,9 +30,9 @@
 
 ## Liquid Glass 的做法
 
-WebGL 折射改編自 [tw527e.zip](https://github.com/TW527E/tw527e.zip)，包含折射邊緣、色散和高光。時間線的畫布只涵蓋可見區域，側欄、頂列、浮窗、發文與回覆區使用各自合適的材質範圍。發文和回覆的輸入區、工具列共用同一塊玻璃。
+玻璃由 [@tw527e/liquid-glass](https://github.com/TW527E/liquid-glass) 繪製，腳本內嵌它未壓縮的版本，包含折射邊緣、色散和高光。瀏覽器支援時先用合成器折射，捲動時不跑腳本；沒有合成器時改用 WebGL。時間線只處理可見區域，側欄、頂列、浮窗、發文與回覆區使用各自合適的材質範圍。發文和回覆的輸入區、工具列共用同一塊玻璃。設定頁會顯示目前是「完整折射（合成器）」還是「完整折射（WebGL）」。
 
-效能不足、WebGL 失敗或背景圖片無法取樣時會退回毛玻璃。瀏覽器不支援模糊，或系統偏好減少透明度與高對比時，會使用實色。Windows 關閉「設定 → 個人化 → 色彩 → 透明效果」也算減少透明度；系統開著這項偏好時，「顯示效果」會出現「忽略系統的『減少透明度』」，開啟後仍照你選的效果顯示。時間線與兩側各有「效能」選項：自動依流暢度先降到第一層（玻璃移動時暫時隱藏折射邊），再降到第二層（只保留模糊）；也可選永不降級，或固定在其中一層。設定頁會顯示目前的層級和原因。
+合成器無法處理某塊玻璃（太大或超過上限）時，這塊改用 WebGL。效能不足、WebGL 失敗或背景圖片無法取樣時會退回毛玻璃。瀏覽器不支援模糊，或系統偏好減少透明度與高對比時，會使用實色。Windows 關閉「設定 → 個人化 → 色彩 → 透明效果」也算減少透明度；系統開著這項偏好時，「顯示效果」會出現「忽略系統的『減少透明度』」，開啟後仍照你選的效果顯示。時間線與兩側各有「效能」選項：自動依流暢度先降到第一層（玻璃移動時暫時隱藏折射邊），再降到第二層（只保留模糊）；合成器捲動時不需重繪，所以直接降到第二層，第一層對它沒有作用；也可選永不降級，或固定在其中一層。設定頁會顯示目前的層級和原因。
 
 ## 儲存、下載與同步
 
@@ -58,7 +58,8 @@ GitHub 的 `main` 分支是發佈來源。推送更新過版號的 `x-minimal.us
 
 ## 來源與授權
 
-- Liquid Glass shader 與磁吸游標改編自 [TW527E/tw527e.zip](https://github.com/TW527E/tw527e.zip)。
+- Liquid Glass 使用 [TW527E/liquid-glass](https://github.com/TW527E/liquid-glass)（MIT），以 `node scripts/vendor-liquid-glass.mjs <tag>` 內嵌指定版本。
+- 磁吸游標改編自 [TW527E/tw527e.zip](https://github.com/TW527E/tw527e.zip)。
 - 音量曲線與平衡算法改編自 [TW527E/bilibili-youtube-volume](https://github.com/TW527E/bilibili-youtube-volume)。
 - 媒體解析改編自 [Twitter/X Media Downloader](https://greasyfork.org/zh-TW/scripts/529453-twitter-x-media-downloader)。
 - 設定視窗與側欄動態參考 [Motion Prompt](https://github.com/showheyohtaki/motion-prompt)。
