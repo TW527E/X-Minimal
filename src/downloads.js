@@ -1,3 +1,32 @@
+  const FILENAME_BAD=/[\\/:*?"<>|\u0000-\u001f]/g;
+  function sanitizeFilenamePart(value,fallback=''){
+    const text=String(value??'').replace(FILENAME_BAD,'_').replace(/[.\s]+$/,'');
+    return text||fallback;
+  }
+  function padDownloadIndex(value){const n=Math.max(1,Number.parseInt(value,10)||1);return String(n).padStart(2,'0');}
+  function formatDownloadFilename(template,ctx){
+    const date=ctx.date instanceof Date?ctx.date:new Date();
+    const time=ctx.time instanceof Date?ctx.time:date;
+    const pad=n=>String(n).padStart(2,'0');
+    const tokens={
+      handle:sanitizeFilenamePart(ctx.handle,'user'),
+      name:sanitizeFilenamePart(ctx.name,''),
+      id:sanitizeFilenamePart(ctx.id,'0'),
+      date:sanitizeFilenamePart(`${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}`,'date'),
+      time:sanitizeFilenamePart(`${pad(time.getHours())}${pad(time.getMinutes())}${pad(time.getSeconds())}`,'time'),
+      index:padDownloadIndex(ctx.index),
+      ext:sanitizeFilenamePart((ctx.ext||'bin').replace(/^\./,''),'bin').toLowerCase()
+    };
+    let name=String(template||'{handle}_{id}_{index}.{ext}');
+    for(const [key,value] of Object.entries(tokens))name=name.replaceAll(`{${key}}`,value);
+    name=sanitizeFilenamePart(name,'download').slice(0,180);
+    if(!/\./.test(name))name+=`.${tokens.ext}`;
+    return name;
+  }
+  function downloadFilenamePreview(template){
+    const now=new Date();
+    return formatDownloadFilename(template,{handle:'elonmusk',name:'',id:'1234567890123456789',date:now,time:now,index:1,ext:'jpg'});
+  }
   function canonicalMedia(value) {
     if(typeof value!=='string'||value.length>4096)return '';
     try {
@@ -164,6 +193,40 @@
       }
       return hasVideo||photos.length?{...identity,photos,hasVideo}:null;
     }
+    function pickVideoVariant(variants,anchor){
+      return new Promise(resolve=>{
+        if(!variants?.length||variants.length<2){resolve(variants?.[0]||null);return;}
+        const menu=document.createElement('div');
+        menu.className='xm-quality-menu';
+        menu.setAttribute('role','menu');
+        menu.innerHTML=variants.map((variant,i)=>{
+          const kb=variant.bitrate?`${Math.round(variant.bitrate/1000)} kbps`:'MP4';
+          return `<button type="button" role="menuitem" data-index="${i}">${kb}</button>`;
+        }).join('');
+        const rect=anchor.getBoundingClientRect();
+        menu.style.cssText=`position:fixed;left:${Math.round(rect.left)}px;top:${Math.round(rect.bottom+4)}px;z-index:100000;`;
+        const finish=choice=>{
+          menu.remove();document.removeEventListener('keydown',onKey,true);document.removeEventListener('pointerdown',onOutside,true);
+          resolve(choice);
+        };
+        const onKey=event=>{if(event.key==='Escape')finish(null);};
+        const onOutside=event=>{if(!menu.contains(event.target))finish(null);};
+        menu.addEventListener('click',event=>{
+          const button=event.target.closest('button[data-index]');
+          if(!button)return;
+          event.preventDefault();event.stopPropagation();
+          finish(variants[Number(button.dataset.index)]||null);
+        });
+        document.body.append(menu);document.addEventListener('keydown',onKey,true);document.addEventListener('pointerdown',onOutside,true);
+        menu.querySelector('button')?.focus();
+      });
+    }
+    async function resolveVideoItem(item,event){
+      if(!event.altKey||!item.variants?.length||item.variants.length<2)return item;
+      const picked=await pickVideoVariant(item.variants,event.currentTarget);
+      if(!picked)return null;
+      return {...item,url:picked.url};
+    }
     function downloadFile(media,name){
       return new Promise((resolve,reject)=>{
         if(typeof GM_download!=='function'){reject(new Error('請更新並啟用 Tampermonkey 的下載功能。'));return;}
@@ -200,11 +263,13 @@
         try {
           const media=await resolver.resolve(current.id);
           for(const item of media){
-            const name=`${current.author}_${current.id}_${String(item.index).padStart(2,'0')}.${item.extension}`;
+            let chosen=await resolveVideoItem(item,event);
+            if(!chosen)continue;
+            const name=formatDownloadFilename(settings.downloadFilenameTemplate,{handle:current.author,name:'',id:current.id,date:new Date(),time:new Date(),index:chosen.index,ext:chosen.extension});
             button.title=`正在下載 ${completed+1}/${media.length}`;
             output.textContent=`${completed}/${media.length}`;
-            if(!event.shiftKey&&downloadHistory[current.id]?.files[canonicalMedia(item.url)]){completed++;continue;}
-            await downloadFile(item,name);completed++;rememberDownload(current,item,name,media.length);
+            if(!event.shiftKey&&downloadHistory[current.id]?.files[canonicalMedia(chosen.url)]){completed++;continue;}
+            await downloadFile(chosen,name);completed++;rememberDownload(current,chosen,name,media.length);
           }
           output.textContent='✓';
         }catch(error){
@@ -235,7 +300,7 @@
       setIcon(button,done?ICON_DONE:ICON_DOWNLOAD);
       button.toggleAttribute('data-xm-downloaded',done);
       button.toggleAttribute('data-xm-download-partial',!done);
-      button.title=done?`已下載 ${count} 個媒體；按住 Shift 再按可重新下載。`:`已下載 ${count}/${saved.total} 個媒體；點擊繼續下載。`;
+      button.title=done?`已下載 ${count} 個媒體；按住 Shift 再按可重新下載，按住 Alt 可選畫質。`:`已下載 ${count}/${saved.total} 個媒體；點擊繼續下載，按住 Alt 可選畫質。`;
       button.setAttribute('aria-label',button.title);
       const text=done?'✓':`${count}/${saved.total}`;
       if(output.textContent!==text)output.textContent=text;

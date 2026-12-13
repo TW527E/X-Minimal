@@ -28,6 +28,7 @@ export const PARTS = [
   "media",        // media resolution for downloads
   "sync",         // cross-device storage sync
   "downloads",    // download history and the download buttons
+  "reading",      // post times, image grid, t.co skip, orig-image save
   "startup",      // interface glass, rails and start-up
 ];
 

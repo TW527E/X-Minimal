@@ -156,7 +156,7 @@
           <h3 class="group-label">浮窗與其他</h3><div class="fields" id="hiding-other"></div>
         </div></section>
         <section data-toc="貼文計數" data-icon="M5 20V10M12 20V4M19 20v-7"><h2>貼文計數</h2><p class="description">隱藏數字時，保留按讚、回覆與轉發操作。</p><div class="fields" id="posts"></div></section>
-        <section data-toc="媒體下載與分享" data-icon="M12 3v12M7 10l5 5 5-5M4 20h16"><h2>媒體下載與分享</h2><p class="description">一般點擊略過已下載的媒體；按住 Shift 再點可重新下載全部。</p><div class="fields" id="media">
+        <section data-toc="媒體下載與分享" data-icon="M12 3v12M7 10l5 5 5-5M4 20h16"><h2>媒體下載與分享</h2><p class="description">一般點擊略過已下載的媒體；按住 Shift 再點可重新下載全部。按住 Alt 再點可挑選影片畫質（預設最高）。</p><div class="fields" id="media">
           <div class="fields" id="media-download"></div>
           <h3 class="group-label">分享選單</h3><div class="fields" id="media-share"></div>
           <h3 class="group-label">紀錄</h3>
@@ -226,14 +226,39 @@
     ['removeBorders','隱藏時間線兩側框線'],['removePostBorders','隱藏貼文分隔線'],['stickyHeader','固定頂部標頭'],
     ['transparentSearch','透明搜尋列'],['systemFont','使用系統字體']
   ]);
-  toggles('#reading-behavior', [['defaultFollowing','進入首頁時選擇「正在跟隨」'],['zen','專注寫作模式','只保留發文框']]);
+  toggles('#reading-behavior', [
+    ['defaultFollowing','進入首頁時選擇「正在跟隨」'],['zen','專注寫作模式','只保留發文框'],
+    ['imageGrid','多圖以格狀排列','2～4 張沿用 X 舊版格線；超過 4 張顯示 +N'],
+    ['skipTco','連結略過 t.co','僅在頁面上已顯示真實網址時改為直連，保留新分頁開啟'],
+  ]);
+  {
+    const fieldset=document.createElement('fieldset');
+    fieldset.className='choice';
+    fieldset.innerHTML='<legend>貼文時間</legend><label class="option"><span>X 預設（相對時間）</span><input type="radio" name="postTimeMode" data-key="postTimeMode" value="relative"></label><label class="option"><span>絕對時間</span><input type="radio" name="postTimeMode" data-key="postTimeMode" value="absolute"></label><label class="option"><span><span>混合</span><small>未滿 24 小時顯示相對時間，之後改為絕對時間</small></span><input type="radio" name="postTimeMode" data-key="postTimeMode" value="mixed"></label>';
+    $('#reading-behavior').append(fieldset);
+  }
   toggles('#hiding-timeline', [['hideAds','隱藏廣告貼文'],['hideSuggestions','隱藏推薦追蹤與主題'],['hideTopTabs','隱藏首頁時間線分頁'],['hideComposer','隱藏首頁發文框']]);
   toggles('#hiding-side', [['hideSidebar','隱藏右側趨勢與推薦欄'],['hideSearch','隱藏右欄搜尋列'],['hidePremiumUpsell','隱藏 Subscribe to Premium'],['hidePostButton','隱藏側邊發文按鈕']]);
   toggles('#hiding-other', [['hideGrok','隱藏 Grok','浮窗與貼文上的 AI 按鈕'],['hideChatDrawer','隱藏右下角聊天浮窗','含按鈕'],['hideTitleCount','隱藏分頁標題的未讀數']]);
   toggles('#posts', [
     ['hideViewCount','隱藏瀏覽次數'],['hideReplyCount','隱藏回覆數'],['hideRepostCount','隱藏轉發數'],['hideLikeCount','隱藏喜歡數'],['hideFollowCount','隱藏追蹤與粉絲數']
   ]);
-  toggles('#media-download', [['mediaDownloadEnabled','在貼文操作列顯示下載按鈕']]);
+  toggles('#media-download', [
+    ['mediaDownloadEnabled','在貼文操作列顯示下載按鈕'],
+    ['rightClickSaveOrig','右鍵存原圖','按住 Alt 再右鍵點擊時間線或檢視器中的圖片；一般右鍵仍為瀏覽器選單'],
+  ]);
+  {
+    const label=document.createElement('label');
+    label.className='field';
+    label.innerHTML='<span>下載檔名樣板<small>可用 {handle} {name} {id} {date} {time} {index} {ext}</small></span><input type="text" data-key="downloadFilenameTemplate" spellcheck="false" autocomplete="off">';
+    const preview=document.createElement('p');
+    preview.className='note';preview.id='download-template-preview';preview.setAttribute('role','status');
+    $('#media-download').append(label,preview);
+    shadow.querySelector('[data-key="downloadFilenameTemplate"]')?.addEventListener('input',()=>{
+      const value=shadow.querySelector('[data-key="downloadFilenameTemplate"]').value;
+      $('#download-template-preview').textContent=`預覽：${downloadFilenamePreview(value)}`;
+    });
+  }
   toggles('#media-share', [['fixupCopy','加入「複製 FixupX 連結」'],['hideNativeCopyLink','隱藏原本的「複製連結」']]);
   toggles('#navigation', [['centerNav','垂直置中導覽'],['hideLogo','隱藏 X 標誌'],['hideUnread','隱藏導覽未讀徽章']]);
   for (const [key, title] of NAV) {
@@ -333,6 +358,7 @@
     const reducedTransparency=systemReducedTransparency.matches,honorReduced=reducedTransparency&&!settings.ignoreReducedTransparency;
     $('#reduced-transparency-row').hidden=!reducedTransparency;
     $('#timeline-reduced-note').hidden=!honorReduced||settings.timelineMode==='solid'||!settings.background;
+    if($('#download-template-preview'))$('#download-template-preview').textContent=`預覽：${downloadFilenamePreview(settings.downloadFilenameTemplate)}`;
     const timelineGlass=settings.timelineMode!=='solid'&&!honorReduced;
     preview.querySelector('article').style.cssText = `background:rgb(var(--xm-rgb) / ${timelineGlass ? settings.opacity/100 : 1});backdrop-filter:blur(${timelineGlass ? settings.blur : 0}px);-webkit-backdrop-filter:blur(${timelineGlass ? settings.blur : 0}px)`;
     renderPanel();

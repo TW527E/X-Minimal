@@ -137,7 +137,7 @@
     if(booted||!document.body)return;
     booted=true;initialBackground=document.body.style.backgroundColor||getComputedStyle(document.body).backgroundColor;
     if(document.head)document.head.append(style,customStyle);
-    observePage();refresh();syncUI();
+    installReadingFeatures();observePage();refresh();syncUI();
   }
   if(document.body)boot();
   else{

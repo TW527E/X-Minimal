@@ -66,7 +66,8 @@
       const playable = variants.filter(variant => variant.content_type === 'video/mp4' && mediaURL(variant.url, 'video.twimg.com'));
       playable.sort((a, b) => (Number(b.bitrate) || 0) - (Number(a.bitrate) || 0));
       if (!playable.length) throw new Error('找不到可下載的 MP4 影片。');
-      return {url: mediaURL(playable[0].url, 'video.twimg.com').href, extension: 'mp4', index};
+      const mapped = playable.map(variant => ({url: mediaURL(variant.url, 'video.twimg.com').href, bitrate: Number(variant.bitrate) || 0}));
+      return {url: mapped[0].url, extension: 'mp4', index, variants: mapped};
     }
 
     function mediaItems(media) {

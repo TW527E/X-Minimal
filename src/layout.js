@@ -475,7 +475,7 @@
     }
     for(const cell of cells){
       markSuggestions(cell,{home,peoplePage,primary,sidebar});markGrok(cell,nav);
-      scanReading(cell);scanVideos(cell);mediaDownloader?.update(cell);
+      scanReading(cell);scanVideos(cell);scanPostTimes(cell);scanMediaGrid(cell);mediaDownloader?.update(cell);
     }
   }
   const isPeoplePage=route=>/\/(followers|following|verified_followers)(\/|$)/.test(route)||route==='/search'||route.startsWith('/i/connect_people');
@@ -664,7 +664,7 @@
     }else if(originalTitle){if(document.title===cleanTitle)document.title=originalTitle;originalTitle='';cleanTitle='';}
     if(alignSidebarEdges(primary,nav))updateNavTheme(nav);
     updateSidebarTheme(sidebar);
-    updateReadingTheme(primary);scanVideos();mediaDownloader?.update();liquid?.update(primary);
+    updateReadingTheme(primary);scanVideos();scanPostTimes(document);scanMediaGrid(document);ensurePostTimeTick();mediaDownloader?.update();liquid?.update(primary);
     for(const effect of sidebarLiquids){
       const panel=document.querySelector(effect.selector);
       // With only the floating search left of the sidebar, the search box draws its own glass instead of the panel.
