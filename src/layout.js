@@ -2,7 +2,6 @@
   function unmark(element,name) { if(element?.hasAttribute(`data-xm-${name}`))element.removeAttribute(`data-xm-${name}`); }
   let paths=new Set(),surfaces=new Set();
   let chatRoot=null,chatObserver=null,chatStyle=null,chatProbe=0;
-  let followedPrimary=null;
   let lastRoute='',lastFullRefresh=0;
   let originalTitle='',cleanTitle='';
   let activeNav=null,activeNavPanel=null,navPointerInside=false,navHoverReady=false,navHoverTimer=0;
@@ -504,6 +503,254 @@
       scanReading(cell);scanVideos(cell);scanPostTimes(cell);scanMediaGrid(cell);mediaDownloader?.update(cell);
     }
   }
+  // Home, Following sort, search and reply order. Remembered choices last for this document only.
+  // A trusted pointerdown, click or Enter/Space is the user's choice; clicks this script fires are not.
+  // A missing control is left alone, and a switch that does not take is not retried in a loop.
+  let preferClick=false;
+  const prefer={home:null,sort:null,search:new Map(),reply:new Map()};
+  const replyDone=new Set();
+  let sortPhase=null,sortDeadline=0,sortVerified=null,replyPhase=null,replyDeadline=0;
+  const preferTries={home:{key:'',n:0,until:0},search:{key:'',n:0,until:0}};
+  let sortOpens=[];
+  const onHome=()=>location.pathname==='/home'||location.pathname==='/';
+  const primaryColumn=()=>document.querySelector('[data-testid="primaryColumn"]')||document.querySelector('main');
+  function controlText(el){
+    if(!el)return '';
+    const span=[...el.querySelectorAll('span')].find(node=>!node.closest('svg')&&node.textContent.trim()&&!node.querySelector('span'));
+    return (span?.textContent||el.textContent||el.getAttribute('aria-label')||'').replace(/\s+/g,' ').trim();
+  }
+  const isRecent=text=>/^(recent|most recent|latest|最新|最近|新しい順|最新順)$/i.test(text);
+  const isPopular=text=>/^(popular|熱門|最熱門|热门|最热门|人気|人氣)$/i.test(text);
+  const isRelevant=text=>/^(relevant|most relevant|相關|最相關|相关|最相关|関連|関連性が高い)$/i.test(text);
+  const isLikes=text=>/^(likes|喜歡|喜欢|いいね|喜歡的內容)$/i.test(text);
+  const isSortByTitle=text=>/^(sort by|排序方式|排序|並べ替え|並び替え)$/i.test(text);
+  const isSortRepliesTitle=text=>/^(sort replies|將回覆排序|對回覆排序|对回复排序|返信を並べ替え|返信の並べ替え)$/i.test(text);
+  function homeTabKind(tab){
+    const pin=(tab.getAttribute('data-pinned-timeline')||'').toLowerCase();
+    if(pin==='following')return 'following';
+    if(pin==='for-you'||pin==='foryou'||pin==='for_you')return 'foryou';
+    const href=tab.getAttribute('href')||'';
+    if(/\/home\/following\/?$/.test(href))return 'following';
+    if(/\/home\/for-you\/?$/.test(href))return 'foryou';
+    const text=controlText(tab);
+    if(/^(following|正在跟隨|跟隨中|关注|正在关注|フォロー中|フォロー)$/i.test(text))return 'following';
+    if(/^(for you|為你推薦|为你推荐|推薦|推荐|おすすめ)$/i.test(text))return 'foryou';
+    return '';
+  }
+  function homeTablist(){
+    if(!onHome())return null;
+    const primary=primaryColumn();
+    if(!primary)return null;
+    return [...primary.querySelectorAll('[role="tablist"]')].find(list=>[...list.querySelectorAll('[role="tab"]')].some(homeTabKind))||null;
+  }
+  function followingTab(){
+    const list=homeTablist();
+    return list?[...list.querySelectorAll('[role="tab"]')].find(tab=>homeTabKind(tab)==='following')||null:null;
+  }
+  function searchTabKind(tab){
+    const href=tab.getAttribute('href')||'';
+    if(href){
+      try{
+        const url=new URL(href,location.origin);
+        if(!url.pathname.startsWith('/search'))return '';
+        const filter=url.searchParams.get('f');
+        if(filter==='live')return 'latest';
+        if(filter===null||filter===''||filter==='top')return 'top';
+        return '';
+      }catch{return '';}
+    }
+    if(location.pathname!=='/search')return '';
+    const text=controlText(tab);
+    if(/^(latest|最新|最新帖子|最新のポスト|最新ポスト)$/i.test(text))return 'latest';
+    if(/^(top|熱門|热门|トップ|話題)$/i.test(text))return 'top';
+    return '';
+  }
+  function menuTitle(menu){
+    const span=[...menu.querySelectorAll('span')].find(node=>!node.closest('[role="menuitem"]')&&node.textContent.trim());
+    return (span?.textContent||'').replace(/\s+/g,' ').trim();
+  }
+  function menuKind(menu){
+    if(!menu)return '';
+    const title=menuTitle(menu);
+    if(isSortByTitle(title))return 'following';
+    if(isSortRepliesTitle(title))return 'reply';
+    const labels=[...menu.querySelectorAll('[role="menuitem"]')].map(controlText);
+    const recent=labels.some(isRecent),popular=labels.some(isPopular),relevant=labels.some(isRelevant),likes=labels.some(isLikes);
+    if(recent&&popular&&!relevant&&!likes)return 'following';
+    if(recent&&(relevant||likes))return 'reply';
+    return '';
+  }
+  function openMenus(){
+    return [...document.querySelectorAll(SHARE_MENU)].filter(menu=>menu.querySelector('[role="menuitem"]')&&menu.getClientRects().length);
+  }
+  function itemChecked(item){return !!item?.lastElementChild?.querySelector('svg');}
+  function menuChoice(menu,kind,family){
+    const items=[...menu.querySelectorAll('[role="menuitem"]')];
+    const test=kind==='recent'?isRecent:isPopular;
+    const found=items.find(item=>test(controlText(item)));
+    if(found)return found;
+    if(menuKind(menu)!==family)return null;
+    if(family==='following'&&items.length>=2)return kind==='recent'?items[1]:items[0];
+    if(family==='reply'&&kind==='recent'&&items.length>=2)return items[1];
+    return null;
+  }
+  function replySortButton(){
+    const primary=primaryColumn();
+    if(!primary)return null;
+    return [...primary.querySelectorAll('button[aria-haspopup="menu"],[role="button"][aria-haspopup="menu"]')].find(btn=>{
+      if(btn.getAttribute('data-testid')==='caret'||btn.closest('[data-testid="caret"],[data-testid="retweet"],[role="menu"]'))return false;
+      const text=controlText(btn);
+      return isRecent(text)||isRelevant(text)||isLikes(text);
+    })||null;
+  }
+  function activate(el){
+    if(!el?.isConnected)return false;
+    preferClick=true;
+    try{el.click();return true;}catch{return false;}finally{preferClick=false;}
+  }
+  function attempt(slot,key){
+    const row=preferTries[slot],now=performance.now();
+    if(row.key!==key){row.key=key;row.n=0;}
+    if(row.until>now||row.n>=2)return false;
+    row.n++;row.until=now+1000;return true;
+  }
+  function settle(slot){const row=preferTries[slot];row.key='';row.n=0;row.until=0;}
+  function closeExpanded(el){if(el?.getAttribute('aria-expanded')==='true')activate(el);}
+  function abortSort(){if(!sortPhase)return;closeExpanded(followingTab());sortPhase=null;}
+  function abortReply(){if(!replyPhase)return;closeExpanded(replySortButton());replyPhase=null;}
+  function intentMenuKind(menu){
+    const kind=menuKind(menu);
+    if(kind)return kind;
+    if(replySortButton()?.getAttribute('aria-expanded')==='true')return 'reply';
+    if(followingTab()?.getAttribute('aria-expanded')==='true')return 'following';
+    return '';
+  }
+  function preferIntent(event){
+    if(!event.isTrusted||preferClick)return;
+    if(event.type==='pointerdown'&&event.button!==0)return;
+    if(event.type==='keydown'&&event.key!=='Enter'&&event.key!==' '&&event.key!=='Spacebar')return;
+    const node=event.target instanceof Element?event.target:event.target?.parentElement;
+    if(!node)return;
+    const item=node.closest('[role="menuitem"]');
+    if(item){
+      const menu=item.closest(SHARE_MENU);
+      const kind=intentMenuKind(menu);
+      const label=controlText(item);
+      if(kind==='following'){
+        const items=[...menu.querySelectorAll('[role="menuitem"]')];
+        const index=items.indexOf(item);
+        const choice=isRecent(label)?'recent':isPopular(label)?'popular':index===0?'popular':index===1?'recent':'';
+        if(choice){prefer.sort=choice;sortVerified=choice==='recent'?homeTablist():null;sortPhase=null;}
+      }else if(kind==='reply'){
+        const id=location.pathname.match(/\/status\/(\d+)/)?.[1];
+        if(id){
+          const items=[...menu.querySelectorAll('[role="menuitem"]')];
+          const recent=isRecent(label)||(!isRelevant(label)&&!isLikes(label)&&items.indexOf(item)===1);
+          prefer.reply.set(id,recent?'recent':'other');replyDone.add(id);replyPhase=null;
+        }
+      }
+      return;
+    }
+    const tab=node.closest('[role="tab"]')||node.closest('[role="tablist"] a[href*="/search"]');
+    if(!tab)return;
+    const list=homeTablist();
+    if(list?.contains(tab)){
+      prefer.home=homeTabKind(tab)||'other';
+      if(prefer.home==='following')settle('home');
+      return;
+    }
+    const search=searchTabKind(tab);
+    const href=tab.getAttribute('href')||'';
+    if(!search||(location.pathname!=='/search'&&!href.includes('/search')))return;
+    let query=new URL(location.href).searchParams.get('q')??'';
+    if(href){try{const url=new URL(href,location.origin);if(url.pathname.startsWith('/search')&&url.searchParams.has('q'))query=url.searchParams.get('q')??query;}catch{}}
+    prefer.search.set(query,search);
+    if(search==='latest')settle('search');
+  }
+  for(const type of ['pointerdown','click','keydown'])document.addEventListener(type,preferIntent,true);
+  function enforceHome(){
+    if(!settings.enabled||!settings.defaultFollowing){settle('home');return false;}
+    if(!onHome()){settle('home');return false;}
+    const list=homeTablist();
+    const selected=list?.querySelector('[role="tab"][aria-selected="true"]');
+    const kind=selected?homeTabKind(selected)||'other':'';
+    // Re-arm only after Following has stuck past the cooldown, so a revert on the next frame cannot loop.
+    if(kind==='following'){const row=preferTries.home;if(row.n&&performance.now()>row.until)settle('home');return false;}
+    if(kind!=='foryou'||prefer.home==='foryou')return false;
+    const tab=followingTab();
+    if(!tab||tab.getAttribute('aria-selected')==='true'||!attempt('home','foryou'))return false;
+    return activate(tab);
+  }
+  function finishSort(tab,list){
+    if(prefer.sort==='popular'){abortSort();return;}
+    const menu=openMenus().find(candidate=>menuKind(candidate)==='following')||(tab.getAttribute('aria-expanded')==='true'&&openMenus().length===1?openMenus()[0]:null);
+    if(!menu){
+      if(sortPhase==='pick')sortVerified=list;
+      if(sortPhase==='pick'||performance.now()>sortDeadline)sortPhase=null;
+      return;
+    }
+    const recent=menuChoice(menu,'recent','following');
+    if(!recent){closeExpanded(tab);sortPhase=null;return;}
+    if(itemChecked(recent)){closeExpanded(tab);sortVerified=list;sortPhase=null;return;}
+    if(sortPhase==='pick'){if(performance.now()>sortDeadline){closeExpanded(tab);sortPhase=null;}return;}
+    if(!activate(recent)){sortPhase=null;return;}
+    sortPhase='pick';sortDeadline=performance.now()+1500;
+  }
+  function enforceSort(){
+    if(!settings.enabled||!settings.followingRecent){abortSort();return;}
+    const tab=followingTab(),list=tab?.closest('[role="tablist"]');
+    if(!onHome()||!tab||!list||tab.getAttribute('aria-selected')!=='true'||!tab.hasAttribute('aria-haspopup')){if(sortPhase)abortSort();return;}
+    if(prefer.sort==='popular'){abortSort();return;}
+    if(sortPhase){finishSort(tab,list);return;}
+    if(sortVerified===list||tab.getAttribute('aria-expanded')==='true'||openMenus().length)return;
+    const now=performance.now();
+    sortOpens=sortOpens.filter(time=>now-time<10000);
+    if(sortOpens.length>=3)return;
+    sortOpens.push(now);
+    if(!activate(tab))return;
+    sortPhase='open';sortDeadline=now+1500;
+  }
+  function enforceSearch(){
+    if(!settings.enabled||!settings.searchLatest){settle('search');return;}
+    if(location.pathname!=='/search'){settle('search');return;}
+    const params=new URL(location.href).searchParams,query=params.get('q')??'',filter=params.get('f');
+    // A typed search arrives as f=top. That is X's default, same as a missing filter, until the user picks Top.
+    if(filter&&filter!=='top'){
+      const row=preferTries.search;
+      if(row.key===query&&row.n&&performance.now()>row.until)settle('search');
+      return;
+    }
+    if(prefer.search.get(query)==='top')return;
+    const primary=primaryColumn();
+    const tab=[...primary?.querySelectorAll('[role="tablist"] [role="tab"],[role="tablist"] a[href*="/search"]')||[]].find(item=>searchTabKind(item)==='latest');
+    if(!tab||tab.getAttribute('aria-selected')==='true'||!attempt('search',query))return;
+    activate(tab);
+  }
+  function enforceReplies(){
+    if(!settings.enabled||!settings.repliesLatest){abortReply();return;}
+    const id=location.pathname.match(/\/status\/(\d+)/)?.[1]||'';
+    if(!id){abortReply();return;}
+    if(prefer.reply.get(id)==='other'||replyDone.has(id)){abortReply();return;}
+    const btn=replySortButton();
+    if(!btn){if(replyPhase&&performance.now()>replyDeadline){replyPhase=null;replyDone.add(id);}return;}
+    if(isRecent(controlText(btn))){replyDone.add(id);abortReply();return;}
+    if(replyPhase){
+      const menu=openMenus().find(candidate=>menuKind(candidate)==='reply')||(btn.getAttribute('aria-expanded')==='true'&&openMenus().length===1?openMenus()[0]:null);
+      if(!menu){if(performance.now()>replyDeadline){replyPhase=null;replyDone.add(id);}return;}
+      const recent=menuChoice(menu,'recent','reply');
+      if(recent&&!itemChecked(recent))activate(recent);
+      else closeExpanded(btn);
+      replyDone.add(id);replyPhase=null;return;
+    }
+    if(openMenus().length||!activate(btn))return;
+    replyPhase='open';replyDeadline=performance.now()+1500;
+  }
+  function enforceTabPreferences(){
+    if(!settings.enabled||!(settings.defaultFollowing||settings.followingRecent||settings.searchLatest||settings.repliesLatest)){abortSort();abortReply();return;}
+    if(!enforceHome())enforceSort();
+    enforceSearch();
+    enforceReplies();
+  }
   const isPeoplePage=route=>/\/(followers|following|verified_followers)(\/|$)/.test(route)||route==='/search'||route.startsWith('/i/connect_people');
   function refresh() {
     if(!booted)return;
@@ -570,10 +817,6 @@
       }
       if(home){
         for(const feed of primary.querySelectorAll('[id^="urt:"],section[role="region"]:has([data-testid="cellInnerDiv"])'))mark(feed,'feed');
-        if(settings.enabled&&settings.defaultFollowing&&tabs&&(followedPrimary!==primary||lastRoute!==route)){
-          const following=[...tabs.querySelectorAll('[role="tab"]')].find(tab=>tab.dataset.pinnedTimeline==='following'||/^(following|正在跟隨|跟隨中|关注|正在关注|フォロー中)$/i.test(tab.textContent.trim()));
-          if(following){followedPrimary=primary;if(following.getAttribute('aria-selected')!=='true')following.click();}
-        }
       }
       // Read every computed style first and write the markers afterwards, so the browser lays out once per pass.
       const stickyHeaders=[],walker=document.createTreeWalker(primary,NodeFilter.SHOW_ELEMENT,{acceptNode:node=>
@@ -698,6 +941,6 @@
       effect.controller.update(panel?.getClientRects().length&&!(effect.kind==='right'&&root.getAttribute('data-xm-floating-search')==='true')?panel:null);
       mark(panel,'rail-renderer',sidebarStates.get(effect.kind)?.renderer||'off');
     }
-    updateShareMenu();updateInterfaceGlass();magneticCursor?.update();lastRoute=route;
+    updateShareMenu();updateInterfaceGlass();magneticCursor?.update();enforceTabPreferences();lastRoute=route;
   }
 

@@ -50,7 +50,7 @@
   };
   const DEFAULTS = {
     enabled: true, width: 680, centerTimeline: false, hideSidebar: true, removeBorders: false, removePostBorders: false,
-    stickyHeader: true, hideTopTabs: false, defaultFollowing: false, hideComposer: false, zen: false,
+    stickyHeader: true, hideTopTabs: false, defaultFollowing: false, followingRecent: false, searchLatest: false, repliesLatest: false, hideComposer: false, zen: false,
     hideAds: true, hideSuggestions: true, hideViewCount: true, hideReplyCount: false,
     hideRepostCount: false, hideLikeCount: false, hideFollowCount: false,
     hideReposts: false, hideQuotes: false, hideReplies: false, hideTimelineModules: false,
