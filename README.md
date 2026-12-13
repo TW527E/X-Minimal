@@ -40,6 +40,21 @@
 
 跨裝置同步預設關閉。啟用時資料會送到你填入的 WebDAV 或你自行部署的 Google Apps Script，詳見 [跨裝置同步設定](x-minimal-sync-guide.md)。GitHub 和 Greasy Fork 之間的同步只負責發佈腳本，不涉及個人設定或下載紀錄。
 
+## 開發
+
+`x-minimal.user.js` 由建置產生，不要直接修改：
+
+- `src/header.js` 是 userscript 標頭，`src/*.js` 是腳本本體，依 `scripts/build.mjs` 的 `PARTS` 順序串接在同一個函式作用域裡。
+- `vendor/liquid-glass.iife.js` 是釘選的 [@tw527e/liquid-glass](https://github.com/TW527E/liquid-glass) 未壓縮版本。
+
+```sh
+node scripts/build.mjs                       # 重新產生 x-minimal.user.js
+node scripts/build.mjs --check               # 確認 x-minimal.user.js 與原始碼一致
+node scripts/vendor-liquid-glass.mjs v0.3.0  # 換成函式庫的另一個版本並重新建置
+```
+
+只需要 Node.js，沒有其他相依套件。
+
 ## 發佈紀錄
 
 GitHub 的 `main` 分支是發佈來源。推送更新過版號的 `x-minimal.user.js` 後，GitHub 的 push Webhook 會通知 Greasy Fork 匯入腳本。Greasy Fork 的功能說明來自同一分支的 `greasyfork.md`。

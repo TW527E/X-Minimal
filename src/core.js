@@ -1,0 +1,125 @@
+  if (document.getElementById('xm-settings')) return;
+
+  const KEY = 'x-minimal-settings';
+  const AUDIO_KEY = 'x-minimal-video-volume';
+  const DOWNLOAD_KEY = 'x-minimal-download-history';
+  const DOWNLOAD_DELETED_KEY = 'x-minimal-download-deleted';
+  const SYNC_CONFIG_KEY = 'x-minimal-sync-config';
+  const SYNC_META_KEY = 'x-minimal-sync-meta';
+  const MAX_BACKUP = 32 * 1024 * 1024;
+  let downloadHistory=Object.create(null),downloadDeleted=Object.create(null),syncController=null;
+  try{downloadDeleted=normalizeDownloadDeleted(GM_getValue(DOWNLOAD_DELETED_KEY,{}));}catch{}
+  try{
+    const stored=normalizeDownloadHistory(GM_getValue(DOWNLOAD_KEY,{}));
+    downloadHistory=pruneDownloadHistory(stored,downloadDeleted);
+    if(Object.keys(stored).length!==Object.keys(downloadHistory).length)GM_setValue(DOWNLOAD_KEY,downloadHistory);
+  }catch{}
+  const INTERFACE_GLASS = '[data-xm-composer],[data-xm-page-glass],[data-xm-header],[data-xm-home-tabs],[role="tablist"]:has([role="tab"]),[data-slot="xds-menu-content"],[data-slot="xds-popover-content"],[data-slot="xds-hover-card-content"],[data-slot="xds-hovercard-content"],[data-testid="HoverCard"],[data-base-ui-focusable][data-open][data-side],[data-rootownerid][data-open]:not(button):not([role="tab"]),[role="tooltip"]:has(img),[role="menu"],[role="dialog"]';
+  const MAX_IMAGE = 6 * 1024 * 1024;
+  const NAV = [
+    ['home', '首頁', ['/home']], ['explore', '探索', ['/explore']],
+    ['notifications', '通知', ['/notifications']], ['messages', '訊息／Chat', ['/messages', '/i/chat']],
+    ['calls', '通話', ['/i/calls']], ['grok', 'Grok', ['/i/grok', '/i/ai']],
+    ['premium', 'Premium／訂閱', ['/i/premium', '/i/premium_sign_up', '/i/verified-choose']],
+    ['history', '歷史紀錄', ['/i/history']], ['creator', '創作者工作室', ['/i/jf/creators', '/i/monetization']],
+    ['lists', '列表', ['/i/lists']], ['bookmarks', '書籤', ['/i/bookmarks']],
+    ['jobs', '工作', ['/jobs']], ['communities', '社群', ['/i/communities']],
+    ['articles', '文章', ['/compose/articles', '/i/articles']], ['topics', '主題', ['/i/topics']],
+    ['verified', '認證組織', ['/i/verified-orgs', '/i/verified-orgs-signup']],
+    ['profile', '個人檔案', []], ['more', '更多', []]
+  ];
+  const ICONS = {
+    home:'<path d="m3 10 9-7 9 7M5 9v11h14V9M9 20v-7h6v7"/>',
+    explore:'<circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>',
+    notifications:'<path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5zM10 21h4"/>',
+    messages:'<path d="M21 11a9 9 0 0 1-9 9H4l-2 2v-10a9 9 0 1 1 19-1Z"/>',
+    calls:'<path d="m7 3 3 5-3 3a15 15 0 0 0 6 6l3-3 5 3-1 4C10 23 1 14 3 4z"/>',
+    grok:'<ellipse cx="12" cy="12" rx="9" ry="6" transform="rotate(-38 12 12)"/><path d="M3 22 21 2"/>',
+    premium:'<path d="m12 2 3 2 4 1 1 4 2 3-2 3-1 4-4 1-3 2-3-2-4-1-1-4-2-3 2-3 1-4 4-1zM8 12l3 3 5-6"/>',
+    history:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
+    creator:'<path d="M9 15 5 19M8 10l-4 1-2 5 6-1M14 16l-1 6 5-2 1-4M8 16C9 8 14 3 22 2c-1 8-6 13-14 14Z"/><circle cx="16" cy="8" r="2"/>',
+    lists:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+    bookmarks:'<path d="M5 3h14v19l-7-5-7 5z"/>',
+    jobs:'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V3h8v4M3 13h18M10 12v3h4v-3"/>',
+    communities:'<circle cx="9" cy="7" r="3"/><circle cx="18" cy="8" r="2"/><path d="M2 21v-4a7 7 0 0 1 14 0v4zM17 14c3 0 5 2 5 5v2h-3"/>',
+    articles:'<path d="M13 3H4v18h16v-9M8 8h3M8 12h2m3 4-3 1 1-3L20 5l2 2z"/>',
+    topics:'<path d="M20 11a8 8 0 0 1-8 8H8l-4 3v-6A8 8 0 1 1 20 11ZM8 8h8M8 12h5"/>',
+    verified:'<path d="m12 2 9 4v6c0 5-5 8-9 10-4-2-9-5-9-10V6zM8 12l3 3 5-6"/>',
+    profile:'<circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3z"/>',
+    more:'<circle cx="12" cy="12" r="9"/><circle cx="7.5" cy="12" r=".8"/><circle cx="12" cy="12" r=".8"/><circle cx="16.5" cy="12" r=".8"/>'
+  };
+  const DEFAULTS = {
+    enabled: true, width: 680, centerTimeline: false, hideSidebar: true, removeBorders: false, removePostBorders: false,
+    stickyHeader: true, hideTopTabs: false, defaultFollowing: false, hideComposer: false, zen: false,
+    hideAds: true, hideSuggestions: true, hideViewCount: true, hideReplyCount: false,
+    hideRepostCount: false, hideLikeCount: false, hideFollowCount: false,
+    navLabels: 'always', centerNav: false, hideLogo: false, hideUnread: false,
+    navHidden: ['calls', 'grok', 'premium', 'history', 'creator', 'jobs', 'verified'],
+    hideGrok: true, hideChatDrawer: false, hideSearch: false, hidePremiumUpsell: false, transparentSearch: false,
+    hidePostButton: false, hideTitleCount: false, systemFont: false,
+    background: '', backgroundFit: 'cover', backgroundPosition: 'center', backgroundDim: 12,
+    timelineMode: 'solid', liquidLite: false, liquidTier: 'auto', opacity: 78, blur: 20, customCSS: '',
+    rememberVideoVolume: true, balanceVideoAudio: true, mediaDownloadEnabled: true,
+    fixupCopy: true, hideNativeCopyLink: false,
+    navAlignLeft: false, rightAlignSidebar: false, readingTextTone: 'auto',
+    sidebarMode: 'liquid', sidebarOpacity: 42, sidebarBlur: 20, sidebarLite: false, sidebarTier: 'auto', magneticCursor: false,
+    ignoreReducedTransparency: false
+  };
+
+  function imageValue(value) {
+    if (typeof value !== 'string' || value.length > MAX_IMAGE * 1.4) return '';
+    if (!value) return '';
+    if (/^data:image\/(png|jpeg|webp|gif|avif);base64,[a-z0-9+/=\s]+$/i.test(value)) return value;
+    try {
+      const url = new URL(value);
+      return url.protocol === 'https:' && !url.username && !url.password ? url.href : '';
+    } catch { return ''; }
+  }
+
+  function normalize(value) {
+    const result = { ...DEFAULTS, navHidden: [...DEFAULTS.navHidden] };
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return result;
+    for (const [key, fallback] of Object.entries(DEFAULTS)) {
+      if (typeof fallback === 'boolean' && typeof value[key] === 'boolean') result[key] = value[key];
+    }
+    for (const [key, min, max] of [['width', 480, 1100], ['blur', 0, 60], ['opacity', 15, 100], ['backgroundDim', 0, 80], ['sidebarBlur', 0, 60], ['sidebarOpacity', 15, 100]]) {
+      if (typeof value[key] === 'number' && Number.isFinite(value[key])) result[key] = Math.min(max, Math.max(min, value[key]));
+    }
+    for (const [key, allowed] of Object.entries({navLabels:['always','hover','hidden'], timelineMode:['solid','glass','liquid'], sidebarMode:['solid','glass','liquid'], backgroundFit:['cover','contain','repeat'], backgroundPosition:['center','top','bottom'],readingTextTone:['auto','light','dark']})) {
+      if (allowed.includes(value[key])) result[key] = value[key];
+    }
+    // 輕量模式 is the second tier; older versions only know the boolean, so a change there wins.
+    for (const [tier, lite] of [['liquidTier', 'liquidLite'], ['sidebarTier', 'sidebarLite']]) {
+      if (['auto','full','move','lite'].includes(value[tier])) result[tier] = value[tier];
+      if (result[lite] !== (result[tier] === 'lite')) result[tier] = result[lite] ? 'lite' : result[tier] === 'lite' ? 'auto' : result[tier];
+      result[lite] = result[tier] === 'lite';
+    }
+    if (Array.isArray(value.navHidden)) result.navHidden = NAV.map(n => n[0]).filter(key => key !== 'more' && value.navHidden.includes(key));
+    result.background = imageValue(value.background);
+    if (typeof value.customCSS === 'string') result.customCSS = value.customCSS.slice(0, 50000);
+    return result;
+  }
+
+  let settings;
+  let storageError = '';
+  try { settings = normalize(GM_getValue(KEY, DEFAULTS)); }
+  catch { settings = normalize(DEFAULTS); storageError = '讀取 Tampermonkey storage 失敗，暫用預設值。'; }
+  const validVolume=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=1;
+  let videoVolume=null,audioBalance=null,mediaDownloader=null;
+  try { const value=GM_getValue(AUDIO_KEY,null);if(validVolume(value))videoVolume=value; }
+  catch { storageError='讀取影片音量失敗，暫用播放器原始音量。'; }
+  let syncMeta=loadSyncMeta(),syncConfig=loadSyncConfig(),syncMessage='';
+  const knownVideos=new WeakSet(),videoWrites=new WeakMap(),videoGestures=new WeakMap();
+  const root = document.documentElement;
+  const initialBackground = getComputedStyle(document.body).backgroundColor;
+  let navImage=null,navImageSource='',wallpaperImage=null;
+  const style = document.createElement('style');
+  style.id = 'xm-style';
+  const customStyle = document.createElement('style');
+  customStyle.id = 'xm-custom-style';
+  const wallpaper = document.createElement('div');
+  wallpaper.id = 'xm-wallpaper';
+  wallpaper.setAttribute('aria-hidden', 'true');
+  document.head.append(style, customStyle);
+  document.body.prepend(wallpaper);
+
