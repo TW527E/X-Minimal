@@ -1,0 +1,267 @@
+  function canonicalMedia(value) {
+    if(typeof value!=='string'||value.length>4096)return '';
+    try {
+      const url=new URL(value);
+      if(url.protocol!=='https:'||url.username||url.password||url.port)return '';
+      if(url.hostname==='pbs.twimg.com'&&url.pathname.startsWith('/media/')){
+        const format=(url.searchParams.get('format')||url.pathname.match(/\.([a-z]+)$/i)?.[1]||'jpg').toLowerCase();
+        if(!['jpg','jpeg','png','webp','gif','avif'].includes(format))return '';
+        url.pathname=url.pathname.replace(/\.(jpg|jpeg|png|webp|gif|avif)$/i,'');
+        url.search=new URLSearchParams({format}).toString();
+      }else if(url.hostname==='video.twimg.com'&&/\.mp4$/i.test(url.pathname))url.search='';
+      else return '';
+      url.hash='';return url.href;
+    }catch{return '';}
+  }
+  function normalizeDownloadHistory(value,strict=false) {
+    const out=Object.create(null);
+    if(!value||typeof value!=='object'||Array.isArray(value)){if(strict)throw Error('下載紀錄格式錯誤。');return out;}
+    for(const id of Object.keys(value).sort()){
+      const post=value[id];
+      if(!/^\d{1,25}$/.test(id)||!post||!/^\w{1,30}$/.test(post.author)||!Number.isInteger(post.total)||post.total<1||post.total>1000||!post.files||typeof post.files!=='object'||Array.isArray(post.files)){if(strict)throw Error('下載紀錄格式錯誤。');continue;}
+      const files=Object.create(null);
+      for(const key of Object.keys(post.files).sort()){
+        const file=post.files[key],url=canonicalMedia(key);
+        if(!url||!file||!Number.isInteger(file.index)||file.index<1||file.index>post.total||typeof file.name!=='string'||!/^[\w.-]{1,180}$/.test(file.name)||!Number.isSafeInteger(file.downloadedAt)||file.downloadedAt<1){if(strict)throw Error('下載紀錄包含無效媒體。');continue;}
+        if(!files[url]||file.downloadedAt>files[url].downloadedAt)files[url]={index:file.index,name:file.name,downloadedAt:file.downloadedAt};
+      }
+      if(Object.keys(files).length)out[id]={author:post.author,total:post.total,files};
+    }
+    return out;
+  }
+  function mergeDownloadHistory(a,b,deleted=downloadDeleted) {
+    const out=normalizeDownloadHistory(a);
+    for(const [id,post] of Object.entries(normalizeDownloadHistory(b))){
+      const previous=out[id];
+      if(!previous){out[id]=post;continue;}
+      for(const [url,file] of Object.entries(post.files))if(!previous.files[url]||file.downloadedAt>previous.files[url].downloadedAt)previous.files[url]=file;
+      previous.total=Math.max(previous.total,post.total);
+    }
+    return pruneDownloadHistory(normalizeDownloadHistory(out),deleted);
+  }
+  // Removal markers: "*" clears everything recorded before it, a post ID clears that post.
+  function normalizeDownloadDeleted(value) {
+    const entries=[];
+    if(value&&typeof value==='object'&&!Array.isArray(value))for(const [id,at] of Object.entries(value))if((id==='*'||/^\d{1,25}$/.test(id))&&Number.isSafeInteger(at)&&at>0)entries.push([id,at]);
+    const all=entries.find(([id])=>id==='*')?.[1]||0;
+    const posts=entries.filter(([id,at])=>id!=='*'&&at>all).sort((x,y)=>y[1]-x[1]||x[0].localeCompare(y[0])).slice(0,5000);
+    const out=Object.create(null);
+    if(all)out['*']=all;
+    for(const [id,at] of posts.sort((x,y)=>x[0].localeCompare(y[0])))out[id]=at;
+    return out;
+  }
+  function mergeDownloadDeleted(a,b) {
+    const out={...normalizeDownloadDeleted(a)};
+    for(const [id,at] of Object.entries(normalizeDownloadDeleted(b)))out[id]=Math.max(out[id]||0,at);
+    return normalizeDownloadDeleted(out);
+  }
+  function pruneDownloadHistory(history,deleted) {
+    const all=deleted['*']||0,out=Object.create(null);
+    for(const [id,post] of Object.entries(history)){
+      const limit=Math.max(all,deleted[id]||0);
+      if(!limit){out[id]=post;continue;}
+      const files=Object.create(null);
+      for(const [url,file] of Object.entries(post.files))if(file.downloadedAt>limit)files[url]=file;
+      if(Object.keys(files).length)out[id]={...post,files};
+    }
+    return out;
+  }
+  let historyLimit=50,renderedHistory=null,renderedLimit=0;
+  function syncDownloadHistoryUI(){
+    if(renderedHistory===downloadHistory&&renderedLimit===historyLimit)return;
+    renderedHistory=downloadHistory;renderedLimit=historyLimit;
+    const posts=Object.entries(downloadHistory).map(([id,post])=>({id,...post,count:Object.keys(post.files).length,at:Math.max(...Object.values(post.files).map(file=>file.downloadedAt))})).sort((a,b)=>b.at-a.at||a.id.localeCompare(b.id));
+    $('#history-count').textContent=posts.length?`${posts.length} 則`:'';
+    $('#download-summary').textContent=posts.length?`已記錄 ${posts.length} 則貼文、${posts.reduce((sum,post)=>sum+post.count,0)} 個媒體。`:'尚無下載紀錄。';
+    const list=$('#download-history'),fragment=document.createDocumentFragment();
+    for(const post of posts.slice(0,historyLimit)){
+      const row=document.createElement('li'),link=document.createElement('a'),detail=document.createElement('span');
+      link.href=`https://x.com/${post.author}/status/${post.id}`;link.target='_blank';link.rel='noopener noreferrer';link.textContent=`@${post.author} · ${post.id}`;
+      detail.textContent=`${post.count} 個媒體 · ${new Date(post.at).toLocaleString()}`;
+      const files=document.createElement('details'),summary=document.createElement('summary'),names=document.createElement('ul');
+      summary.textContent='檔案紀錄';files.append(summary,names);
+      for(const file of Object.values(post.files).sort((a,b)=>a.index-b.index)){
+        const item=document.createElement('li');item.textContent=`${file.name} · ${new Date(file.downloadedAt).toLocaleString()}`;names.append(item);
+      }
+      const remove=document.createElement('button');remove.type='button';remove.className='history-remove';remove.textContent='移除這筆紀錄';
+      remove.setAttribute('aria-label',`移除 @${post.author} 貼文 ${post.id} 的下載紀錄`);
+      remove.addEventListener('click',event=>{if(event.isTrusted)removeDownloads(post.id);});
+      row.append(link,detail,files,remove);fragment.append(row);
+    }
+    list.replaceChildren(fragment);$('#history-more').hidden=posts.length<=historyLimit;$('#history-clear').hidden=!posts.length;
+  }
+  function saveDownloadDeleted(next){
+    downloadDeleted=mergeDownloadDeleted(mergeDownloadDeleted(downloadDeleted,GM_getValue(DOWNLOAD_DELETED_KEY,{})),next);
+    try{GM_setValue(DOWNLOAD_DELETED_KEY,downloadDeleted);}catch{throw Error('下載紀錄的移除標記儲存失敗；請檢查 Tampermonkey storage 空間。');}
+    const pruned=pruneDownloadHistory(downloadHistory,downloadDeleted);
+    if(JSON.stringify(pruned)!==JSON.stringify(downloadHistory)){
+      downloadHistory=pruned;
+      try{GM_setValue(DOWNLOAD_KEY,downloadHistory);}catch{throw Error('下載紀錄儲存失敗；請檢查 Tampermonkey storage 空間。');}
+    }
+  }
+  // An explicit restore must survive an earlier "clear history": entries older than the
+  // deletion marker would be pruned on merge, so they are stamped as restored now.
+  function restoredDownloadHistory(history){
+    const all=downloadDeleted['*']||0,now=Date.now(),out=Object.create(null);
+    for(const [id,post] of Object.entries(history)){
+      const limit=Math.max(all,downloadDeleted[id]||0),files=Object.create(null);
+      for(const [url,file] of Object.entries(post.files))files[url]=file.downloadedAt>limit?file:{...file,downloadedAt:now};
+      out[id]={...post,files};
+    }
+    return out;
+  }
+  function saveDownloadHistory(next,notify=true){
+    const merged=mergeDownloadHistory(mergeDownloadHistory(downloadHistory,GM_getValue(DOWNLOAD_KEY,{})),next);
+    downloadHistory=merged;
+    try{GM_setValue(DOWNLOAD_KEY,merged);}catch{syncDownloadHistoryUI();throw Error('媒體已下載，但紀錄儲存失敗；請檢查 Tampermonkey storage 空間。');}
+    syncDownloadHistoryUI();if(notify)syncController?.changed();return merged;
+  }
+  function removeDownloads(id){
+    const posts=id==='*'?Object.values(downloadHistory):[downloadHistory[id]].filter(Boolean);
+    const newest=Math.max(0,...posts.flatMap(post=>Object.values(post.files).map(file=>file.downloadedAt)));
+    try{
+      saveDownloadDeleted({[id]:Math.max(Date.now(),newest+1)});
+      status(id==='*'?'已清空下載紀錄。':'已移除這筆下載紀錄。');
+    }catch(error){status(error.message||'移除下載紀錄失敗。',true);}
+    syncDownloadHistoryUI();mediaDownloader?.update();syncController?.changed();
+  }
+  $('#history-clear').addEventListener('click',event=>{
+    if(event.isTrusted&&confirm(`清空全部下載紀錄？已下載的檔案不受影響，之後再按下載會重新下載。${syncConfig.auto?'\n\n已開啟自動同步，其他裝置的紀錄也會一併清空。':''}`))removeDownloads('*');
+  });
+  function rememberDownload(post,item,name,total){
+    const url=canonicalMedia(item.url);
+    if(!url)throw Error('媒體已下載，但無法記錄這個媒體網址。');
+    saveDownloadHistory({[post.id]:{author:post.author,total,files:{[url]:{index:item.index,name,downloadedAt:Date.now()}}}});
+  }
+
+  function createMediaDownloader(getEnabled) {
+    const resolver=createMediaResolver();
+    const ACTION='[data-xm-download]';
+    function postMedia(article){
+      const links=[...article.querySelectorAll('a[href*="/status/"]')].filter(link=>ownsPostContent(article,link));
+      let identity;
+      for(const link of links){
+        try {
+          const url=new URL(link.href,location.href);
+          if(!/^(www\.)?(x\.com|twitter\.com)$/.test(url.hostname)||url.protocol!=='https:')continue;
+          const match=url.pathname.match(/^\/([a-z0-9_]+)\/status\/(\d+)(?:\/|$)/i);
+          if(match){identity={author:match[1],id:match[2]};break;}
+        }catch{}
+      }
+      if(!identity)return null;
+      const photos=[],seen=new Set();let hasVideo=false;
+      for(const element of article.querySelectorAll('img,video,[data-testid="videoPlayer"]')){
+        if(!ownsPostContent(article,element))continue;
+        if(element.matches('video,[data-testid="videoPlayer"]')){hasVideo=true;continue;}
+        try {
+          const url=new URL(element.currentSrc||element.src,location.href);
+          if(url.protocol!=='https:'||url.hostname!=='pbs.twimg.com')continue;
+          if(/^\/(ext_tw_video_thumb|amplify_video_thumb|tweet_video_thumb)\//.test(url.pathname)){hasVideo=true;continue;}
+          if(!url.pathname.startsWith('/media/'))continue;
+          const photo=resolver.photo({media_url_https:url.href},photos.length+1);
+          if(!seen.has(photo.url)){seen.add(photo.url);photos.push(photo);}
+        }catch{}
+      }
+      return hasVideo||photos.length?{...identity,photos,hasVideo}:null;
+    }
+    function downloadFile(media,name){
+      return new Promise((resolve,reject)=>{
+        if(typeof GM_download!=='function'){reject(new Error('請更新並啟用 Tampermonkey 的下載功能。'));return;}
+        try {
+          GM_download({url:media.url,name,saveAs:false,conflictAction:'uniquify',
+            onload:resolve,
+            onerror:error=>{
+              const message={not_enabled:'請在 Tampermonkey 設定啟用下載功能。',not_whitelisted:'請在 Tampermonkey 允許下載此副檔名。',not_permitted:'請允許 Tampermonkey 的下載權限。',not_supported:'目前瀏覽器不支援 Tampermonkey 下載。'}[error?.error];
+              reject(new Error(message||'下載失敗，請檢查網路連線後重試。'));
+            },
+            ontimeout:()=>reject(new Error('下載逾時，請重試。'))
+          });
+        }catch(error){reject(new Error(error.message||'無法啟動下載，請檢查 Tampermonkey 的下載設定。'));}
+      });
+    }
+    function makeButton(article,post,native){
+      const button=document.createElement('button');button.type='button';button.dataset.xmDownload=post.id;
+      button.className='xm-media-download';button.title='下載這則貼文的所有媒體';button.setAttribute('aria-label','下載媒體');
+      const pill=native?.querySelector('.x-engagement-pill');
+      if(pill){button.className=`${native.className} xm-media-download`;button.setAttribute('data-xm-native-action','');}
+      button.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 3h2v10.17l3.59-3.58L18 11l-6 6-6-6 1.41-1.41L11 13.17V3ZM4 16h2v4h12v-4h2v6H4v-6Z"/></svg><span class="xm-media-result" role="status" aria-live="polite"></span>';
+      if(pill){const frame=document.createElement('span');frame.className=pill.className;frame.append(button.firstElementChild);button.prepend(frame);}
+      let busy=false;
+      const output=button.querySelector('.xm-media-result');
+      decorate(button,post);
+      button.addEventListener('click',async event=>{
+        event.preventDefault();event.stopPropagation();
+        if(busy||!getEnabled())return;
+        const current=postMedia(article);if(!current)return;
+        button.removeAttribute('data-xm-download-error');setIcon(button,ICON_DOWNLOAD);
+        busy=true;button.disabled=true;button.setAttribute('aria-busy','true');
+        output.textContent='…';button.title='正在讀取媒體…';
+        let completed=0;
+        try {
+          const media=await resolver.resolve(current.id);
+          for(const item of media){
+            const name=`${current.author}_${current.id}_${String(item.index).padStart(2,'0')}.${item.extension}`;
+            button.title=`正在下載 ${completed+1}/${media.length}`;
+            output.textContent=`${completed}/${media.length}`;
+            if(!event.shiftKey&&downloadHistory[current.id]?.files[canonicalMedia(item.url)]){completed++;continue;}
+            await downloadFile(item,name);completed++;rememberDownload(current,item,name,media.length);
+          }
+          output.textContent='✓';
+        }catch(error){
+          button.setAttribute('data-xm-download-error','');
+          output.textContent='!';button.title=`${completed?`已下載 ${completed} 個；`:''}${error.message}按一下重試。`;
+          button.setAttribute('aria-label',`下載失敗：${button.title}`);
+        }finally{busy=false;button.disabled=false;button.removeAttribute('aria-busy');decorate(button,current);}
+      });
+      return button;
+    }
+    const ICON_DOWNLOAD='M11 3h2v10.17l3.59-3.58L18 11l-6 6-6-6 1.41-1.41L11 13.17V3ZM4 16h2v4h12v-4h2v6H4v-6Z';
+    const ICON_DONE='m9.5 18.5-6-6L5 11l4.5 4.5L20 5l1.5 1.5z';
+    const ICON_ERROR='M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm-1 3h2v7h-2V7Zm0 9h2v2h-2v-2Z';
+    function setIcon(button,shape){const path=button.querySelector('svg path');if(path&&path.getAttribute('d')!==shape)path.setAttribute('d',shape);}
+    function decorate(button,post){
+      if(button.disabled)return;
+      const output=button.querySelector('.xm-media-result');
+      if(button.hasAttribute('data-xm-download-error')){setIcon(button,ICON_ERROR);return;}
+      const saved=downloadHistory[post.id];
+      if(!saved){
+        setIcon(button,ICON_DOWNLOAD);button.removeAttribute('data-xm-downloaded');button.removeAttribute('data-xm-download-partial');
+        button.title='下載這則貼文的所有媒體';button.setAttribute('aria-label','下載媒體');
+        if(output.textContent)output.textContent='';
+        return;
+      }
+      const count=new Set(Object.values(saved.files).map(file=>file.index)).size;
+      const done=count>=saved.total;
+      setIcon(button,done?ICON_DONE:ICON_DOWNLOAD);
+      button.toggleAttribute('data-xm-downloaded',done);
+      button.toggleAttribute('data-xm-download-partial',!done);
+      button.title=done?`已下載 ${count} 個媒體；按住 Shift 再按可重新下載。`:`已下載 ${count}/${saved.total} 個媒體；點擊繼續下載。`;
+      button.setAttribute('aria-label',button.title);
+      const text=done?'✓':`${count}/${saved.total}`;
+      if(output.textContent!==text)output.textContent=text;
+    }
+    function update(scope=document){
+      if(!getEnabled()){for(const button of scope.querySelectorAll(ACTION))button.remove();return;}
+      for(const article of scope.querySelectorAll('article')){
+        const post=postMedia(article);
+        const buttons=[...article.querySelectorAll(ACTION)].filter(button=>button.closest('article')===article);
+        let button=buttons.find(button=>post&&button.dataset.xmDownload===post.id);
+        for(const previous of buttons)if(previous!==button)previous.remove();
+        if(!post){button?.remove();continue;}
+        const groups=[...article.querySelectorAll('[role="group"]')].filter(group=>ownsPostContent(article,group)&&!group.querySelector('[role="slider"]'));
+        const actions=groups.find(group=>group.querySelector('[data-engagement-action],[data-testid="reply"],[data-testid="like"]'))||groups.at(-1);
+        const native=actions&&[...actions.querySelectorAll('button:not([data-xm-download])')].filter(element=>ownsPostContent(article,element)).at(-1);
+        if(button){
+          decorate(button,post);
+          if(native&&!button.hasAttribute('data-xm-native-action')&&!native.matches(':hover'))button.style.setProperty('--xm-action-muted',getComputedStyle(native.querySelector('svg')||native).color);
+          continue;
+        }
+        button=makeButton(article,post,native);
+        if(native&&!button.hasAttribute('data-xm-native-action'))button.style.setProperty('--xm-action-muted',getComputedStyle(native.querySelector('svg')||native).color);
+        const tail=native?.parentElement;
+        const destination=button.hasAttribute('data-xm-native-action')&&tail!==actions&&getComputedStyle(tail).display.includes('flex')?tail:actions||article;
+        destination.append(button);
+      }
+    }
+    return {update};
+  }

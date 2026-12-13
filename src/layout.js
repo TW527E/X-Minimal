@@ -1,0 +1,676 @@
+  function mark(element,name,value='') { if(element&&element.getAttribute(`data-xm-${name}`)!==value)element.setAttribute(`data-xm-${name}`,value); }
+  function unmark(element,name) { if(element?.hasAttribute(`data-xm-${name}`))element.removeAttribute(`data-xm-${name}`); }
+  let paths=new Set(),surfaces=new Set();
+  let chatRoot=null,chatObserver=null,chatStyle=null,chatProbe=0;
+  let followedPrimary=null;
+  let lastRoute='',lastFullRefresh=0;
+  let originalTitle='',cleanTitle='';
+  let activeNav=null,activeNavPanel=null,navPointerInside=false,navHoverReady=false,navHoverTimer=0;
+  const boundNavs=new WeakSet();
+  function compactNavigation(){return settings.enabled&&(settings.navLabels!=='always'||innerWidth<Math.max(1280,settings.width+256+(settings.hideSidebar?0:380)));}
+  function updateLauncherState(nav){
+    const compact=compactNavigation();
+    const keyboard=!!nav?.querySelector(':focus-visible')||(shadow.activeElement===$('#launcher')&&$('#launcher').matches(':focus-visible'));
+    const expanded=!compact||settings.navLabels!=='hidden'&&(navHoverReady||keyboard);
+    root.dataset.xmNavCompact=String(compact);root.dataset.xmNavExpanded=String(expanded);
+    host.dataset.labels=settings.enabled?(compact?(settings.navLabels==='hidden'?'hidden':'hover'):settings.navLabels):'always';
+    host.toggleAttribute('data-nav-expanded',expanded);
+  }
+  function navigationPointer(inside){
+    if(inside===navPointerInside)return;
+    navPointerInside=inside;clearTimeout(navHoverTimer);navHoverTimer=0;
+    if(!inside){navHoverReady=false;updateLauncherState(activeNav);schedule();return;}
+    if(root.dataset.xmNavExpanded==='true'&&settings.navLabels!=='hidden'){navHoverReady=true;updateLauncherState(activeNav);return;}
+    navHoverTimer=setTimeout(()=>{navHoverTimer=0;if(navPointerInside&&settings.navLabels!=='hidden'){navHoverReady=true;updateLauncherState(activeNav);schedule();}},240);
+  }
+  function bindNavigation(nav){
+    const panel=document.querySelector('[data-xm-nav-panel]')||nav;
+    if(activeNavPanel!==panel){clearTimeout(navHoverTimer);navHoverTimer=0;navPointerInside=navHoverReady=false;}
+    activeNav=nav;activeNavPanel=panel;
+    for(const previous of document.querySelectorAll('[data-xm-nav-rail]'))if(previous!==panel?.parentElement)unmark(previous,'nav-rail');
+    mark(panel?.parentElement,'nav-rail');
+    for(const target of new Set([panel,nav]))if(target&&!boundNavs.has(target)){
+      boundNavs.add(target);
+      target.addEventListener('mouseenter',()=>navigationPointer(true));
+      target.addEventListener('mouseleave',event=>{if(event.relatedTarget instanceof Node&&activeNavPanel?.contains(event.relatedTarget))return;navigationPointer(false);});
+      for(const event of ['focusin','focusout'])target.addEventListener(event,()=>queueMicrotask(()=>{updateLauncherState(activeNav);schedule();}));
+    }
+    updateLauncherState(nav);
+  }
+  for(const event of ['focus','blur'])$('#launcher').addEventListener(event,()=>queueMicrotask(()=>updateLauncherState(activeNav)));
+  function xPath(element){
+    const href=element.getAttribute('href');if(!href)return '';
+    try{const url=new URL(href,location.origin);return url.origin===location.origin||['x.com','www.x.com','twitter.com','www.twitter.com'].includes(url.hostname)?url.pathname.replace(/\/+$/,'')||'/':'';}catch{return '';}
+  }
+  function ownsPostContent(article,element){
+    if(element.closest('article')!==article)return false;
+    const quote=element.closest('[data-slot="embedded-tweet-frame"],[data-testid="quoteTweet"]');
+    return !quote||!article.contains(quote);
+  }
+  const SHARE_MENU='[role="menu"],[data-slot="xds-menu-content"]';
+  const LOGO_ICON='svg[data-icon="icon-logo-x"],use[href$="icon-logo-x"]';
+  const COPY_LINK=/^(copy (?:post )?link|copy link to (?:post|tweet)|複製(?:貼文)?連[結接]|复制(?:帖子)?链接|リンクをコピー|ポストのリンクをコピー)$/i;
+  const SHARE_TRIGGER='[data-testid="share"],[data-engagement-action="share"]';
+  let shareCopy=null;
+  function updateShareMenu(){
+    const trigger=settings.enabled&&settings.fixupCopy?[...document.querySelectorAll('article [aria-expanded="true"][aria-haspopup="menu"]')].find(button=>
+      button.closest(SHARE_TRIGGER)||button.querySelector(SHARE_TRIGGER)||/^(share(?: post| tweet)?|分享(?:貼文|推文|帖子)?|(?:ポスト|ツイート)を共有)$/i.test(button.getAttribute('aria-label')||'')
+    ):null;
+    const article=trigger?.closest('article');
+    const links=article&&ownsPostContent(article,trigger)?[...article.querySelectorAll('a[href*="/status/"]')].filter(link=>ownsPostContent(article,link)):[];
+    const paths=links.map(link=>({link,path:xPath(link)})).filter(({path})=>/^\/(?:[a-z0-9_]+|i\/web)\/status\/\d+$/i.test(path));
+    const path=(paths.find(({link})=>link.querySelector('time'))||paths[0])?.path;
+    const url=path&&`https://fixupx.com${path.replace(/^\/i\/web\//i,'/i/')}`;
+    const controlled=trigger&&document.getElementById(trigger.getAttribute('aria-controls'));
+    const native=url&&[...(controlled||document).querySelectorAll('[role="menuitem"]')].find(item=>{
+      if(item.hasAttribute('data-xm-fixup-row')||!item.closest(SHARE_MENU)?.getClientRects().length)return false;
+      if(item!==shareCopy?.native&&!item.getClientRects().length)return false;
+      return item.matches('[data-testid="copyLink"]')||COPY_LINK.test(item.getAttribute('aria-label')||'')||COPY_LINK.test(item.textContent.trim());
+    });
+    if(shareCopy&&shareCopy.native===native&&shareCopy.url===url&&shareCopy.row.isConnected)return;
+    if(shareCopy){
+      unmark(shareCopy.native,'share-native');
+      shareCopy.row.remove();
+      shareCopy=null;
+    }
+    if(!native)return;
+    const row=native.cloneNode(true);
+    for(const element of [row,...row.querySelectorAll('[id]')])element.removeAttribute('id');
+    for(const attribute of ['data-testid','href','aria-label','aria-labelledby','data-highlighted'])row.removeAttribute(attribute);
+    row.tabIndex=-1;
+    mark(row,'fixup-row');
+    const label=[...row.querySelectorAll('span,div')].find(element=>!element.childElementCount&&element.textContent.trim()===native.textContent.trim())||row;
+    label.textContent='複製 FixupX 連結';
+    label.setAttribute('aria-live','polite');
+    const copy=async event=>{
+      if(!event.isTrusted)return;
+      event.preventDefault();
+      event.stopPropagation();
+      try{
+        await navigator.clipboard.writeText(url);
+        label.textContent='已複製連結';
+        // Close the menu the way the native item does, after the confirmation is announced.
+        setTimeout(()=>closeShareMenu(row,trigger),450);
+      }catch{
+        label.textContent='複製失敗，點擊重試';
+        unmark(native,'share-native');
+      }
+    };
+    row.addEventListener('click',copy);
+    row.addEventListener('pointermove',()=>{if(row.isConnected&&document.activeElement!==row)row.focus({preventScroll:true});});
+    // The new UI paints the hover/keyboard highlight from data-highlighted, which X only sets on its own items.
+    row.addEventListener('focus',()=>row.setAttribute('data-highlighted',''));
+    row.addEventListener('blur',()=>row.removeAttribute('data-highlighted'));
+    // X's menus move focus between the items they registered; the copied row joins that order here.
+    const items=()=>[...row.closest(SHARE_MENU)?.querySelectorAll('[role="menuitem"]')||[]].filter(item=>item.getClientRects().length);
+    row.addEventListener('keydown',event=>{
+      if(event.key==='Enter'||event.key===' '){copy(event);return;}
+      if(event.key!=='ArrowDown'&&event.key!=='ArrowUp')return;
+      const list=items(),index=list.indexOf(row),next=list[(index+(event.key==='ArrowDown'?1:-1)+list.length)%list.length];
+      if(next&&next!==row){event.preventDefault();event.stopPropagation();next.focus();}
+    });
+    const enter=event=>{
+      if(!row.isConnected||!event.isTrusted)return;
+      const list=items(),index=list.indexOf(event.currentTarget);
+      if(index<0)return;
+      const step=event.key==='ArrowDown'?1:event.key==='ArrowUp'?-1:0;
+      if(step&&list[(index+step+list.length)%list.length]===row){event.preventDefault();event.stopPropagation();row.focus();}
+    };
+    native.after(row);
+    for(const item of items()){if(item!==row&&!item.hasAttribute('data-xm-fixup-keys')){item.setAttribute('data-xm-fixup-keys','');item.addEventListener('keydown',enter);}}
+    mark(native,'share-native');
+    shareCopy={row,native,url};
+  }
+  function closeShareMenu(row,trigger){
+    if(!row.isConnected)return;
+    const options={key:'Escape',code:'Escape',keyCode:27,which:27,bubbles:true,cancelable:true,composed:true};
+    // The new UI closes on keydown; the old React Native Web dropdown closes on keyup.
+    const escape=target=>{for(const type of ['keydown','keyup'])target.dispatchEvent(new KeyboardEvent(type,options));};
+    escape(row);
+    setTimeout(()=>{
+      if(!row.isConnected||!row.getClientRects().length)return;
+      escape(document);
+      if(row.isConnected&&trigger?.getAttribute('aria-expanded')==='true')trigger.focus();
+    },60);
+  }
+  function markControl(control,name){
+    const dock=control.closest('[data-slot="xds-dock-window"],[data-slot="xds-dock-item"]');
+    mark(control.closest('[data-slot="xds-dock-panel"]')?control:dock||control,name);
+  }
+  function isReadingSurface(element){
+    // Liquid Glass layers paint the theme colour themselves when solid; clearing them would let the page show through.
+    if(element.closest('.lg-surface,button,a,[role="button"],[role="slider"],[role="dialog"],[role="menu"],[role="listbox"],[role="tooltip"],[data-slot="xds-popover-content"],[data-testid="tweetPhoto"],[data-testid="videoPlayer"],[data-testid="card.wrapper"]'))return false;
+    if(element.querySelector(':scope > img,:scope > video')||element.children.length===1&&element.firstElementChild.matches('button,[role="button"]'))return false;
+    return true;
+  }
+  function sampleWallpaper(rect){
+    let rgb=themeRGB;
+    if(settings.enabled&&settings.background&&navImage?.naturalWidth&&rect){
+      try{
+        const scale=96/innerWidth,canvas=document.createElement('canvas');
+        canvas.width=96;canvas.height=Math.max(1,Math.round(innerHeight*scale));
+        const context=canvas.getContext('2d',{willReadFrequently:true});
+        const size=settings.backgroundFit==='repeat'?1:settings.backgroundFit==='contain'?Math.min(innerWidth/navImage.naturalWidth,innerHeight/navImage.naturalHeight):Math.max(innerWidth/navImage.naturalWidth,innerHeight/navImage.naturalHeight);
+        const width=navImage.naturalWidth*size,height=navImage.naturalHeight*size;
+        const x=(innerWidth-width)/2,y=settings.backgroundPosition==='top'?0:settings.backgroundPosition==='bottom'?innerHeight-height:(innerHeight-height)/2;
+        if(settings.backgroundFit==='repeat'){
+          context.save();context.scale(scale,scale);context.translate(x,y);
+          context.fillStyle=context.createPattern(navImage,'repeat');context.fillRect(-x,-y,innerWidth,innerHeight);context.restore();
+        }else context.drawImage(navImage,x*scale,y*scale,width*scale,height*scale);
+        const left=Math.max(0,Math.min(95,Math.floor(rect.left*scale))),top=Math.max(0,Math.min(canvas.height-1,Math.floor(rect.top*scale)));
+        const pixels=context.getImageData(left,top,Math.max(1,Math.min(96-left,Math.ceil(rect.width*scale))),Math.max(1,Math.min(canvas.height-top,Math.ceil(rect.height*scale)))).data;
+        const sum=[0,0,0],dim=1-settings.backgroundDim/100;
+        for(let i=0;i<pixels.length;i+=4)for(let c=0;c<3;c++)sum[c]+=pixels[i+c]*dim*pixels[i+3]/255+themeRGB[c]*(1-pixels[i+3]/255);
+        rgb=sum.map(value=>value/(pixels.length/4));
+      }catch{ /* Unreadable remote images can use the manual text tone. */ }
+    }
+    return rgb;
+  }
+  function colorRGB(value){
+    if(typeof value!=='string')return null;
+    value=value.trim();
+    if(/^#[\da-f]{3}$/i.test(value))value='#'+[...value.slice(1)].map(c=>c+c).join('');
+    if(/^#[\da-f]{6}$/i.test(value))return [1,3,5].map(i=>parseInt(value.slice(i,i+2),16));
+    if(/^rgba?\(/.test(value)){
+      const channels=value.match(/[\d.]+/g)?.map(Number);
+      return channels?.length>=3&&channels[3]!==0?channels.slice(0,3):null;
+    }
+    return null;
+  }
+  function luminance(rgb){return rgb.map(c=>c/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4).reduce((sum,c,i)=>sum+c*[.2126,.7152,.0722][i],0);}
+  function contrastRatio(a,b){const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);}
+  let readingColors=new Set(),readingPreserves=new Set();
+  const readingRoles=new WeakMap();
+  const READING_KNOWN={'0 0 0':'primary','15 20 25':'primary','20 23 26':'primary','255 255 255':'primary','239 243 244':'primary','231 233 234':'primary','83 100 113':'secondary','101 119 134':'secondary','102 102 102':'secondary','113 118 123':'secondary','139 152 165':'secondary','153 153 153':'secondary','160 166 172':'secondary','110 118 125':'tertiary','178 178 178':'tertiary'};
+  let readingContext=null;
+  // Marks the text colours and the media to keep inside one subtree: the whole timeline on a full pass, or a few new cells.
+  function scanReading(scope,nextColors=readingColors,nextPreserves=readingPreserves,stalePreserves=null){
+    if(!readingContext)return;
+    const {primaryRGB,secondaryRGB,legacy,themeKey}=readingContext,known=READING_KNOWN;
+    for(const element of scope.querySelectorAll('[data-testid="tweetPhoto"],[data-testid="videoPlayer"],[data-testid="card.wrapper"],[role="dialog"],[role="menu"],[role="listbox"],[role="tooltip"],[data-slot="xds-popover-content"],.bg-primary,[class~="bg-primary/80"],[style*="background-color"]')){
+      if(element.style.backgroundColor&&!colorRGB(getComputedStyle(element).backgroundColor)&&!element.matches('.bg-primary,[class~="bg-primary/80"],[data-testid="tweetPhoto"],[data-testid="videoPlayer"],[data-testid="card.wrapper"],[role="dialog"],[role="menu"],[role="listbox"],[role="tooltip"],[data-slot="xds-popover-content"]'))continue;
+      if(!isReadingSurface(element)){nextPreserves.add(element);mark(element,'reading-preserve');}
+    }
+    if(stalePreserves)for(const previous of stalePreserves)if(!nextPreserves.has(previous))unmark(previous,'reading-preserve');
+    const candidates=scope.querySelectorAll(legacy?'span,a,div,svg,button,[role="button"]':'[style*="color"],.text-primary,.text-secondary,.text-tertiary');
+    for(const element of candidates){
+      if(element.closest('[data-xm-reading-preserve],[data-xm-download]'))continue;
+      if(!element.style.color&&!element.matches('svg,button,[role="button"],.text-primary,.text-secondary,.text-tertiary')&&![...element.childNodes].some(node=>node.nodeType===3&&node.textContent.trim()))continue;
+      const control=element.closest('button,[role="button"],a');
+      const signature=themeKey+element.getAttribute('class')+element.getAttribute('style')+control?.getAttribute('class')+control?.getAttribute('style')+control?.getAttribute('aria-pressed')+control?.getAttribute('aria-selected');
+      let cached=readingRoles.get(element);
+      if(!cached||cached.signature!==signature){
+        unmark(element,'reading-color');
+        const rgb=colorRGB(element.style.color||getComputedStyle(element).color);
+        const key=rgb?.map(Math.round).join(' ');
+        const role=key===primaryRGB.map(Math.round).join(' ')?'primary':key===secondaryRGB.map(Math.round).join(' ')?'secondary':known[key];
+        cached={signature,role};readingRoles.set(element,cached);
+      }
+      if(cached.role){nextColors.add(element);mark(element,'reading-color',cached.role);}
+    }
+  }
+  function updateReadingTheme(primary){
+    const nextColors=new Set(),nextPreserves=new Set();
+    const transparent=settings.enabled&&settings.background&&settings.timelineMode!=='solid'&&primary;
+    let tone='';readingContext=null;
+    if(transparent){
+      const nativeDark=luminance(themeRGB)<.179;
+      const body=getComputedStyle(document.body);
+      const nativePrimary=body.getPropertyValue('--x-fg-primary').trim()||(nativeDark?'#eff3f4':'#0f1419');
+      const nativeSecondary=body.getPropertyValue('--x-fg-secondary').trim()||(nativeDark?'#71767b':'#536471');
+      const nativeTertiary=body.getPropertyValue('--x-fg-tertiary').trim()||nativeSecondary;
+      const primaryRGB=colorRGB(nativePrimary)||[...themeRGB].map(()=>nativeDark?255:0);
+      const legacy=primary.matches('[data-testid="primaryColumn"]');
+      const secondaryRGB=colorRGB(legacy?(nativeDark?'#71767b':'#536471'):nativeSecondary)||primaryRGB;
+      const background=sampleWallpaper(primary.getBoundingClientRect()).map((c,i)=>c*(1-settings.opacity/100)+themeRGB[i]*settings.opacity/100);
+      if(settings.readingTextTone!=='auto'||contrastRatio(primaryRGB,background)<4.5||contrastRatio(secondaryRGB,background)<7){
+        tone=settings.readingTextTone==='auto'?(luminance(background)<.179?'light':'dark'):settings.readingTextTone;
+        const light=tone==='light';
+        const ink=light?'#fff':'#000',readable=color=>contrastRatio(colorRGB(color),background)<4.5?ink:color;
+        const vars={'--xm-reading-text':ink,'--xm-reading-muted':readable(light?'#e6edf2':'#1b242c'),'--xm-reading-tertiary':readable(light?'#d4dfe7':'#202830'),'--xm-native-fg-primary':nativePrimary,'--xm-native-fg-secondary':nativeSecondary,'--xm-native-fg-tertiary':nativeTertiary};
+        for(const [key,value] of Object.entries(vars))if(root.style.getPropertyValue(key)!==value)root.style.setProperty(key,value);
+        readingContext={primaryRGB,secondaryRGB,legacy,themeKey:themeRGB.join(' ')+nativePrimary+nativeSecondary};
+        scanReading(primary,nextColors,nextPreserves,readingPreserves);
+      }
+    }
+    for(const previous of readingColors)if(!nextColors.has(previous))unmark(previous,'reading-color');
+    for(const previous of readingPreserves)if(!nextPreserves.has(previous))unmark(previous,'reading-preserve');
+    readingColors=nextColors;readingPreserves=nextPreserves;
+    if(tone){if(root.dataset.xmReading!==tone)root.dataset.xmReading=tone;}
+    else {
+      if(root.hasAttribute('data-xm-reading'))root.removeAttribute('data-xm-reading');
+      for(const key of ['--xm-reading-text','--xm-reading-muted','--xm-reading-tertiary'])if(root.style.getPropertyValue(key))root.style.removeProperty(key);
+    }
+  }
+  function updateNavTheme(nav){
+    // The bottom tab bar keeps X's own background; the glass rail is only for the side navigation.
+    let panel=nav?.hasAttribute('data-xm-tabbar')?null:nav?.closest('header[role="banner"]')?.firstElementChild||nav;
+    for(let parent=panel&&nav?.parentElement;parent&&parent!==document.body;parent=parent.parentElement){
+      if(parent.matches('header[role="banner"]'))break;
+      if(['sticky','fixed'].includes(getComputedStyle(parent).position)){panel=parent;break;}
+    }
+    for(const previous of document.querySelectorAll('[data-xm-nav-panel]'))if(previous!==panel)unmark(previous,'nav-panel');
+    mark(panel,'nav-panel');
+    for(const account of panel?.querySelectorAll('[data-testid="SideNav_AccountSwitcher_Button"],button[aria-label="Account menu"]')||[]){
+      mark(account,'nav-account');mark(account.parentElement,'account-wrap');
+      const accountHost=account.parentElement.parentElement;
+      if(accountHost!==panel&&panel.contains(accountHost)&&!accountHost.contains(nav))mark(accountHost,'account-host');
+      const image=account.querySelector('img'),avatar=image?.closest('.x-avatar,[data-testid^="UserAvatar-Container"]')||image?.parentElement;
+      mark(avatar,'account-avatar');
+      for(let branch=avatar;branch&&branch!==account;branch=branch.parentElement){
+        for(const sibling of branch.parentElement.children)if(sibling!==branch&&(sibling.textContent.trim()||sibling.querySelector('svg')))mark(sibling,'account-detail');
+      }
+    }
+    for(const previous of document.querySelectorAll('[data-xm-nav-stack]'))unmark(previous,'nav-stack');
+    for(let parent=panel&&nav?.parentElement;parent&&parent!==panel&&!parent.querySelector('[data-xm-nav-account]');parent=parent.parentElement)mark(parent,'nav-stack');
+    const rgb=sampleWallpaper(panel?.getBoundingClientRect());
+    const luminance=rgb.map(c=>{const value=c/255;return value<=.04045?value/12.92:((value+.055)/1.055)**2.4;}).reduce((sum,c,i)=>sum+c*[.2126,.7152,.0722][i],0);
+    const dark=luminance<.179;
+    const fill=dark?'15 20 25':'255 255 255';
+    const vars={'--xm-nav-rgb':fill,'--xm-nav-fill':`rgb(${fill})`,'--xm-nav-text':dark?'#eff3f4':'#0f1419','--xm-nav-muted':dark?'#b1b8bd':'#4e5962','--xm-nav-hover':dark?'rgb(255 255 255 / .12)':'rgb(0 0 0 / .08)','--xm-nav-opacity':String(settings.sidebarOpacity/100)};
+    for(const [key,value] of Object.entries(vars))if(root.style.getPropertyValue(key)!==value)root.style.setProperty(key,value);
+  }
+  function navMoreButton(nav){
+    return nav.querySelector('[data-testid="AppTabBar_More_Menu"]')||[...nav.querySelectorAll('button[aria-haspopup="menu"],[role="button"][aria-haspopup="menu"]')].find(button=>!button.closest('[data-testid="SideNav_AccountSwitcher_Button"]')&&!button.querySelector('img'));
+  }
+  const MENU_LAUNCHER_ICON='<path d="M4 7h2M12 7h8M4 17h8M18 17h2"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/>';
+  // Adds 「介面設定」 under X's own "Settings and privacy" item by cloning it, so the entry inherits X's menu styling in both UIs.
+  function injectMenuLauncher(){
+    for(const menu of document.querySelectorAll('[role="menu"]')){
+      if(menu.querySelector('[data-xm-menu-launcher]'))continue;
+      const link=menu.querySelector('a[href="/settings"],a[href^="/settings/"]');
+      const source=link?.closest('[role="menuitem"]')||link;
+      if(!source||!menu.contains(source))continue;
+      // The old UI wraps the link in its own row; copy that wrapper so the entry becomes a new row instead of sitting beside it.
+      let anchor=source;
+      while(anchor.parentElement&&anchor.parentElement!==menu&&anchor.parentElement.querySelectorAll('a[href],[role="menuitem"]').length===1)anchor=anchor.parentElement;
+      const copy=anchor.cloneNode(true);
+      const item=anchor===source?copy:copy.querySelector('a[href="/settings"],a[href^="/settings/"]')?.closest('[role="menuitem"]')||copy.querySelector('a[href="/settings"],a[href^="/settings/"]');
+      if(!item)continue;
+      for(const element of [copy,...copy.querySelectorAll('*')])for(const name of ['href','id','data-testid','data-highlighted','aria-current','aria-selected'])element.removeAttribute(name);
+      item.setAttribute('role','menuitem');item.tabIndex=-1;item.dataset.xmMenuLauncher='';
+      const svg=item.querySelector('svg');
+      if(svg){
+        const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
+        for(const name of ['class','style','width','height'])if(svg.hasAttribute(name))icon.setAttribute(name,svg.getAttribute(name));
+        for(const [name,value] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','aria-hidden':'true'}))icon.setAttribute(name,value);
+        icon.innerHTML=MENU_LAUNCHER_ICON;svg.replaceWith(icon);
+      }
+      const texts=[];const walker=document.createTreeWalker(item,NodeFilter.SHOW_TEXT);
+      while(walker.nextNode())if(walker.currentNode.data.trim())texts.push(walker.currentNode);
+      if(!texts.length)continue;
+      texts[0].data='介面設定';for(const text of texts.slice(1))text.data='';
+      const highlight=on=>{if(on){for(const other of menu.querySelectorAll('[data-highlighted]'))other.removeAttribute('data-highlighted');item.setAttribute('data-highlighted','');}else item.removeAttribute('data-highlighted');};
+      const activate=event=>{
+        event.preventDefault();event.stopPropagation();
+        menu.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',keyCode:27,bubbles:true,cancelable:true}));
+        // The new UI closes on Escape; the old UI's dropdown ignores synthetic keys but closes when its trigger is pressed again.
+        setTimeout(()=>{if(menu.isConnected)document.querySelector('[aria-haspopup="menu"][aria-expanded="true"]')?.click();openSettings();});
+      };
+      item.addEventListener('click',activate);
+      item.addEventListener('keydown',event=>{
+        if(event.key==='Enter'||event.key===' ')activate(event);
+        else if(event.key==='ArrowUp'||event.key==='ArrowDown'){
+          event.preventDefault();event.stopPropagation();
+          const items=[...menu.querySelectorAll('[role="menuitem"]')];
+          (event.key==='ArrowUp'?source:items[0])?.focus();
+        }
+      });
+      item.addEventListener('pointerenter',()=>highlight(true));item.addEventListener('pointerleave',()=>highlight(false));
+      item.addEventListener('focus',()=>highlight(true));item.addEventListener('blur',()=>highlight(false));
+      menu.addEventListener('keydown',event=>{
+        if(event.key==='ArrowDown'&&event.target===source&&item.isConnected){event.preventDefault();event.stopPropagation();item.focus();}
+      },true);
+      anchor.after(copy);
+    }
+  }
+  function moveSettings(target,placement){
+    const reopen=dialog.open;
+    if(reopen)dialog.close();
+    target.append(host);host.dataset.placement=placement;
+    if(reopen)dialog.showModal();
+  }
+  function sidebarModule(heading,sidebar){
+    for(let parent=heading.parentElement;parent&&parent!==sidebar;parent=parent.parentElement){
+      if(parent.hasAttribute('data-xm-sidebar-module'))return parent;
+      const css=getComputedStyle(parent);
+      if(parseFloat(css.borderRadius)>=8&&colorRGB(css.backgroundColor)){mark(parent,'sidebar-module');return parent;}
+    }
+    return null;
+  }
+  function updateSidebarTheme(sidebar){
+    const native=sidebar&&[...sidebar.querySelectorAll('div,section')].filter(e=>!e.closest('.lg-surface'));
+    const panel=native?.find(e=>['sticky','fixed'].includes(getComputedStyle(e).position))||native?.find(e=>e.parentElement===sidebar)||null;
+    for(const previous of document.querySelectorAll('[data-xm-sidebar-surface]'))if(previous!==panel)unmark(previous,'sidebar-surface');
+    mark(panel,'sidebar-surface');
+    if(!sidebar)return;
+    const dark=luminance(sampleWallpaper(sidebar.getBoundingClientRect()))<.179;
+    const vars={'--xm-rail-rgb':dark?'15 20 25':'255 255 255','--xm-rail-text':dark?'#eff3f4':'#0f1419','--xm-rail-muted':dark?'#b1b8bd':'#4e5962','--xm-rail-opacity':String(settings.sidebarOpacity/100)};
+    for(const [key,value] of Object.entries(vars))if(sidebar.style.getPropertyValue(key)!==value)sidebar.style.setProperty(key,value);
+    const cards=new Set(sidebar.querySelectorAll('section,aside,[style*="background-color"],[data-xm-sidebar-card]'));
+    for(const heading of sidebar.querySelectorAll('h2,h3,aside[role="complementary"][aria-label]')){const module=sidebarModule(heading,sidebar);if(module)cards.add(module);}
+    for(const element of cards){
+      if(!element.closest('button,a,[role="dialog"],[role="menu"],[role="listbox"],[data-slot="xds-popover-content"]')&&(element.matches('aside[role="complementary"][aria-label]')||element.querySelector('h2,h3,aside[role="complementary"][aria-label]')))mark(element,'sidebar-card');else unmark(element,'sidebar-card');
+    }
+    for(const element of sidebar.querySelectorAll('[style*="color"],[data-xm-rail-color]')){
+      if(element.closest('button,[role="button"],[role="dialog"],[role="menu"],[role="listbox"],[data-slot="xds-popover-content"]')){unmark(element,'rail-color');continue;}
+      const rgb=colorRGB(element.style.color),key=rgb?.map(Math.round).join(' ');
+      const role=['0 0 0','15 20 25','20 23 26','255 255 255','239 243 244','231 233 234'].includes(key)?'primary':['83 100 113','101 119 134','102 102 102','113 118 123','139 152 165','153 153 153','160 166 172','110 118 125','178 178 178'].includes(key)?'secondary':'';
+      if(role)mark(element,'rail-color',role);else unmark(element,'rail-color');
+    }
+  }
+  function alignSidebarEdges(primary,nav){
+    const panel=nav?.closest('[data-xm-nav-panel]')||document.querySelector('[data-xm-nav-panel]');
+    const sidebar=primary?.matches('[data-testid="primaryColumn"]')?document.querySelector('[data-testid="sidebarColumn"]'):primary?.parentElement.querySelector(':scope > aside');
+    let moved=false;
+    for(const [element,name,active,direction] of [[panel,'edge-nav',settings.enabled&&settings.navAlignLeft&&nav?.getClientRects().length,'left'],[sidebar,'edge-sidebar',settings.enabled&&settings.rightAlignSidebar,'right']]){
+      for(const previous of document.querySelectorAll(`[data-xm-${name}]`))if(previous!==element){unmark(previous,name);previous.style.removeProperty('--xm-edge-x');}
+      if(!element)continue;
+      const previous=parseFloat(element.style.getPropertyValue('--xm-edge-x'))||0;
+      if(!active||!element.getClientRects().length){
+        if(previous)moved=true;
+        unmark(element,name);element.style.removeProperty('--xm-edge-x');continue;
+      }
+      mark(element,name);
+      const rect=element.getBoundingClientRect();
+      const shift=direction==='left'?Math.min(0,previous-rect.left):Math.max(0,(document.documentElement.clientWidth||innerWidth)-rect.right+previous);
+      const value=Math.round(shift*1000)/1000;
+      if(value!==previous){element.style.setProperty('--xm-edge-x',`${value}px`);moved=true;}
+    }
+    return moved;
+  }
+  function measureCentering(primary,nav){
+    if(!primary)return;
+    const legacy=primary.matches('[data-testid="primaryColumn"]');
+    const main=primary.closest('main');
+    const header=legacy?main?.parentElement.querySelector(':scope > header[role="banner"]'):null;
+    const sidebar=legacy?document.querySelector('[data-testid="sidebarColumn"]'):primary.parentElement.querySelector(':scope > aside');
+    const navBox=legacy?header?.firstElementChild:primary.parentElement.parentElement.firstElementChild;
+    let navWidth=nav?.getClientRects().length?navBox?.getBoundingClientRect().width||nav.getBoundingClientRect().width:0;
+    if(navWidth&&header){const css=getComputedStyle(header);navWidth+=['paddingInlineStart','paddingInlineEnd','borderInlineStartWidth','borderInlineEndWidth'].reduce((sum,key)=>sum+(parseFloat(css[key])||0),0);}
+    if(navWidth&&compactNavigation())navWidth=72;
+    let sideWidth=0;
+    if(sidebar&&!settings.hideSidebar&&getComputedStyle(sidebar).display!=='none'){
+      const css=getComputedStyle(sidebar);
+      sideWidth=legacy?sidebar.getBoundingClientRect().width+(parseFloat(css.marginInlineStart)||0)+(parseFloat(css.marginInlineEnd)||0)+(parseFloat(getComputedStyle(sidebar.parentElement).columnGap)||0):380;
+    }
+    const rail=Math.max(navWidth,sideWidth);
+    const balanced=(document.documentElement.clientWidth||innerWidth)>=settings.width+2*rail||rail===0;
+    const vars={'--xm-nav-width':navWidth,'--xm-side-width':sideWidth,'--xm-center-max':settings.width+(balanced?2*rail:navWidth+sideWidth),'--xm-center-pad-start':balanced?Math.max(0,sideWidth-navWidth):0,'--xm-center-pad-end':balanced?Math.max(0,navWidth-sideWidth):0};
+    for(const [key,value] of Object.entries(vars))if(root.style.getPropertyValue(key)!==`${value}px`)root.style.setProperty(key,`${value}px`);
+    if(legacy&&header){mark(main.parentElement,'old-shell');mark(header,'old-header');mark(primary.parentElement,'old-columns');}
+  }
+  const SURFACE='[data-testid="cellInnerDiv"], [data-testid="tweet"], [data-testid="primaryColumn"] > div, .bg-primary, [class~="bg-primary/80"]';
+  function collectSurfaces(scope,into){
+    if(scope.matches(SURFACE)&&isReadingSurface(scope))into.add(scope);
+    for(const element of scope.querySelectorAll(SURFACE))if(isReadingSurface(element))into.add(element);
+    // Legacy React Native wrappers paint the page background inline; media and cards keep theirs.
+    for(const element of scope.querySelectorAll('div[style*="background-color"]')){
+      if(!isReadingSurface(element))continue;
+      // The inline colour, not the computed one: once marked, the surface computes as transparent and would flip back.
+      const inline=element.style.backgroundColor,bg=inline&&!inline.includes('var(')?inline:getComputedStyle(element).backgroundColor;
+      if(bg.replace(/\s/g,'')===`rgb(${themeRGB.join(',')})`)into.add(element);
+    }
+  }
+  function postRow(article,primary){
+    const row=article.closest('[data-testid="cellInnerDiv"]')||article.closest('[data-href]')||article;
+    let divider=null;
+    for(let edge=article;edge&&edge!==primary;edge=edge.parentElement){
+      if(edge!==article&&edge.matches('article'))break;
+      const css=getComputedStyle(edge);
+      if(parseFloat(css.borderRadius)===0&&(parseFloat(css.borderBottomWidth)>0||parseFloat(css.borderTopWidth)>0)){divider=edge;break;}
+      if(edge!==article&&[...edge.children].filter(child=>child.matches('article')||child.querySelector('article')).length>1)break;
+    }
+    const ad=!!(article.closest('[data-testid="placementTracking"]')||article.querySelector('[data-ad-disclosure],[class*="data-ad-disclosure"],a[href*="twclid="]'));
+    return [row,divider,ad];
+  }
+  // Hides follow and topic suggestions in the whole page, or only inside new timeline cells.
+  function markSuggestions(scope,{home,peoplePage,primary,sidebar}){
+    for(const suggestion of scope.querySelectorAll('[data-testid="topicsToFollow"],a[href^="/i/connect_people"],a[href^="/i/topics/suggested"],a[href*="/i/flow/topics_selector"],a[href*="/i/topics/picker/home"]')){
+      if(suggestion.closest('article'))continue;
+      const cell=suggestion.closest('[data-testid="cellInnerDiv"]');
+      const module=suggestion.closest('aside section,aside [class*="rounded"], [data-testid="sidebarColumn"] aside');
+      if(module||home&&!peoplePage)mark(cell||module||suggestion.closest('li[data-index]')||suggestion,'suggestion');
+    }
+    if(home&&primary)for(const user of (scope===document?primary:scope).querySelectorAll('[data-testid="UserCell"]')){
+      if(!user.closest('article'))mark(user.closest('[data-testid="cellInnerDiv"]')||user,'suggestion');
+    }
+    for(const heading of scope.querySelectorAll('h2,h3')){
+      if(!/^(who to follow|topics to follow|you might like|推薦跟隨|推薦追蹤|你可能喜歡|你可能會喜歡|你可能感興趣|推荐关注|感兴趣的话题|おすすめユーザー|おすすめトピック)$/i.test(heading.textContent.trim()))continue;
+      const module=sidebar?.contains(heading)?sidebarModule(heading,sidebar)||heading.closest('[data-testid="cellInnerDiv"],aside section,aside [class*="rounded"],li[data-index]'):heading.closest('[data-testid="cellInnerDiv"],aside section,aside [class*="rounded"],li[data-index]');
+      if(module&&(home||sidebar?.contains(module)))mark(module,'suggestion');
+    }
+  }
+  function markGrok(scope,nav){
+    for(const icon of scope.querySelectorAll('[data-icon*="grok"],use[href*="grok"],path[d^="M12.745 20.54"]')){
+      const control=icon.closest('button,a,[role="button"]');if(control&&!nav?.contains(control))markControl(control,'grok');
+    }
+    for(const control of scope.querySelectorAll('[data-testid="GrokButton"],[data-testid="grokButton"],[data-testid="grokImgGen"],button[aria-label*="Grok"],button[aria-label="Explain this post"],button[aria-label="解釋這則貼文"]'))if(!nav?.contains(control))markControl(control,'grok');
+    for(const link of scope.querySelectorAll(scope===document?'article a[href],[data-testid="tweet"] a[href]':'a[href]'))if(['/i/grok','/i/ai'].includes(xPath(link)))markControl(link,'grok');
+  }
+  let pendingCells=new Set(),cellFrame=0;
+  // New timeline cells only need their own markers; the full refresh is for changes to the page layout.
+  function queueCells(cells){
+    for(const cell of cells)pendingCells.add(cell);
+    if(cellFrame||!pendingCells.size)return;
+    cellFrame=requestAnimationFrame(()=>{
+      cellFrame=0;const cells=[...pendingCells];pendingCells.clear();
+      if(location.pathname!==lastRoute){refresh();return;}
+      refreshCells(cells);
+    });
+  }
+  function refreshCells(cells){
+    const primary=document.querySelector('[data-xm-primary]');
+    cells=primary?cells.filter(cell=>cell.isConnected&&primary.contains(cell)):[];
+    if(!cells.length)return;
+    const route=location.pathname,home=root.dataset.xmHome==='true',peoplePage=isPeoplePage(route);
+    const sidebar=document.querySelector('[data-xm-sidebar]'),nav=document.querySelector('[data-xm-nav]');
+    // Read every computed style first and write the markers afterwards, as the full pass does.
+    const found=new Set(),posts=[];
+    for(const cell of cells){collectSurfaces(cell,found);for(const article of cell.querySelectorAll('article'))posts.push(postRow(article,primary));}
+    for(const element of found){surfaces.add(element);mark(element,'surface');}
+    for(const [row,divider,ad] of posts){
+      mark(row,'post');if(divider)mark(divider,'post-divider');
+      if(ad)mark(row,'ad');else unmark(row,'ad');
+    }
+    for(const cell of cells){
+      markSuggestions(cell,{home,peoplePage,primary,sidebar});markGrok(cell,nav);
+      scanReading(cell);scanVideos(cell);mediaDownloader?.update(cell);
+    }
+  }
+  const isPeoplePage=route=>/\/(followers|following|verified_followers)(\/|$)/.test(route)||route==='/search'||route.startsWith('/i/connect_people');
+  function refresh() {
+    if(!booted)return;
+    lastFullRefresh=performance.now();
+    if(wallpaper.parentElement!==document.body)document.body.prepend(wallpaper);
+    for(const sheet of [style,customStyle])if(!sheet.isConnected)document.head.append(sheet);
+    updateTheme();
+    const route=location.pathname;
+    const home=route==='/home'||route==='/';
+    root.dataset.xmHome=String(home);
+    for(const element of document.querySelectorAll('[data-xm-home-tabs],[data-xm-composer],[data-xm-feed],[data-xm-suggestion]')){
+      for(const name of ['home-tabs','composer','feed','suggestion'])unmark(element,name);
+    }
+    const utility=/^\/(settings|messages|i\/chat)(\/|$)/.test(route);
+    const excluded=utility||/^\/i\/(grok|calls)(\/|$)/.test(route);
+    updateUtilityGlass(utility);
+    const nav=document.querySelector('nav:has(a[href="/home"]),nav[aria-label="Primary"],header[role="banner"] nav[role="navigation"]');
+    mark(nav,'nav');
+    const navVisible=nav&&nav.getClientRects().length>0;
+    // Narrow windows turn the side navigation into a bottom tab bar; the launcher then joins it as one more tab.
+    const tabbar=navVisible&&getComputedStyle(nav).flexDirection.startsWith('row');
+    for(const previous of document.querySelectorAll('[data-xm-tabbar]'))if(previous!==nav||!tabbar)unmark(previous,'tabbar');
+    if(tabbar)mark(nav,'tabbar');
+    // The launcher lives in X's More menu (injectMenuLauncher). A tab bar has no More menu, so it keeps its own tab there.
+    // While the navigation is missing (page loading, media viewer) nothing floats over X; the Tampermonkey menu still opens settings.
+    const moreButton=navVisible&&!tabbar?navMoreButton(nav):null;
+    const placement=!navVisible||moreButton?'menu':tabbar?'tabbar':'nav';
+    const parent=placement==='tabbar'||placement==='nav'?nav:document.body;
+    if(host.parentElement!==parent)moveSettings(parent,placement);
+    else if(host.dataset.placement!==placement)host.dataset.placement=placement;
+    injectMenuLauncher();
+    updateNavTheme(nav);bindNavigation(nav);
+    const primary=excluded?null:document.querySelector('[data-testid="primaryColumn"]')||document.querySelector('main');
+    measureCentering(primary,nav);
+    for(const old of document.querySelectorAll('[data-xm-primary]'))if(old!==primary)unmark(old,'primary');
+    for(const old of document.querySelectorAll('[data-xm-layout],[data-xm-shell],[data-xm-old-shell],[data-xm-old-header],[data-xm-old-columns]')){if(excluded)for(const name of ['layout','shell','old-shell','old-header','old-columns'])unmark(old,name);}
+    const nextPaths=new Set(),nextSurfaces=new Set();
+    const nextDividers=new Set();
+    if(primary){
+      mark(primary,'primary');
+      const old=primary.hasAttribute('data-testid');
+      const grid=primary.parentElement;
+      if(!old&&grid.querySelector(':scope > aside')){mark(grid,'layout','new-grid');mark(grid.parentElement,'shell');}
+      if(old){const main=primary.closest('main');mark(main,'layout','old-main');}
+      let parent=primary.parentElement;
+      while(parent&&parent!==document.body){nextPaths.add(parent);parent=parent.parentElement;}
+      collectSurfaces(primary,nextSurfaces);
+      for(const previous of primary.querySelectorAll('[data-xm-header]'))unmark(previous,'header');
+      const header=primary.querySelector('[data-page-header]');
+      mark(header,'header');
+      const tabs=home?primary.querySelector('[role="tablist"]'):null;
+      mark(tabs?.parentElement,'home-tabs');
+      if(home||/\/status\/\d+\/?$/.test(route)){
+        const composer=primary.querySelector(':is([data-testid="tweetTextarea_0"],textarea[aria-multiline="true"]):not(article *,[role="dialog"] *)');
+        let container=composer;
+        while(container?.parentElement&&container.parentElement!==primary){
+          const upper=container.parentElement;
+          if(upper.contains(tabs)||upper.matches('[id^="urt:"]')||upper.querySelector('article,[id^="urt:"],[data-testid="cellInnerDiv"]'))break;
+          container=upper;
+        }
+        if(container&&container!==composer&&(home||container.querySelector('[data-testid="tweetButtonInline"]'))){
+          mark(container,'composer');nextSurfaces.add(container);
+        }
+      }
+      if(home){
+        for(const feed of primary.querySelectorAll('[id^="urt:"],section[role="region"]:has([data-testid="cellInnerDiv"])'))mark(feed,'feed');
+        if(settings.enabled&&settings.defaultFollowing&&tabs&&(followedPrimary!==primary||lastRoute!==route)){
+          const following=[...tabs.querySelectorAll('[role="tab"]')].find(tab=>tab.dataset.pinnedTimeline==='following'||/^(following|正在跟隨|跟隨中|关注|正在关注|フォロー中)$/i.test(tab.textContent.trim()));
+          if(following){followedPrimary=primary;if(following.getAttribute('aria-selected')!=='true')following.click();}
+        }
+      }
+      // Read every computed style first and write the markers afterwards, so the browser lays out once per pass.
+      const stickyHeaders=[],walker=document.createTreeWalker(primary,NodeFilter.SHOW_ELEMENT,{acceptNode:node=>
+        node.matches('article,.lg-surface,[role=dialog],[role=menu],[data-xm-composer],[data-testid="cellInnerDiv"]')?NodeFilter.FILTER_REJECT:node.tagName==='DIV'?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_SKIP});
+      for(let element=walker.nextNode();element;element=walker.nextNode()){
+        if(getComputedStyle(element).position!=='sticky')continue;
+        const height=element.getBoundingClientRect().height;
+        if(height>0&&height<=180)stickyHeaders.push(element);
+      }
+      const posts=[...primary.querySelectorAll('article')].map(article=>postRow(article,primary));
+      for(const element of stickyHeaders)mark(element,'header');
+      for(const [row,divider,ad] of posts){
+        mark(row,'post');if(divider)nextDividers.add(divider);
+        if(ad)mark(row,'ad');else unmark(row,'ad');
+      }
+    }
+    for(const previous of document.querySelectorAll('[data-xm-post-divider]'))if(!nextDividers.has(previous))unmark(previous,'post-divider');
+    for(const element of nextDividers)mark(element,'post-divider');
+    for(const element of paths)if(!nextPaths.has(element))unmark(element,'path');
+    for(const element of nextPaths)mark(element,'path');paths=nextPaths;
+    for(const element of surfaces)if(!nextSurfaces.has(element))unmark(element,'surface');
+    for(const element of nextSurfaces)mark(element,'surface');surfaces=nextSurfaces;
+    const sidebar=document.querySelector('[data-testid="sidebarColumn"]')||document.querySelector('main + aside');mark(sidebar,'sidebar');
+    for(const previous of document.querySelectorAll('[data-xm-search-host],[data-xm-search-path],[data-xm-search-list],[data-xm-search-spacer],[data-xm-search-box]'))for(const name of ['search-host','search-path','search-list','search-spacer','search-box'])unmark(previous,name);
+    for(const search of sidebar?.querySelectorAll('form[role="search"],[data-testid="SearchBox_Search_Input"]')||[]){
+      const form=search.closest('form')||search;
+      for(let parent=form.querySelector('input')?.parentElement;parent&&form.contains(parent);parent=parent.parentElement){
+        if(parseFloat(getComputedStyle(parent).borderRadius)>=8){mark(parent,'search-fill');break;}
+      }
+      mark(form.closest('[class~="bg-primary"]')||form,'search');
+      if(sidebar.matches('[data-testid="sidebarColumn"]'))for(let parent=form.parentElement;parent&&parent!==sidebar;parent=parent.parentElement){
+        if(parent.hasAttribute('data-xm-sidebar-surface'))break;
+        if(['fixed','sticky'].includes(getComputedStyle(parent).position)){
+          mark(parent,'search-host');
+          if(!parent.parentElement.hasAttribute('data-xm-sidebar-surface'))mark(parent.parentElement,'search-list');
+          const spacer=parent.nextElementSibling;
+          if(spacer&&!spacer.childElementCount&&!spacer.textContent.trim())mark(spacer,'search-spacer');
+          break;
+        }
+        mark(parent,'search-path');
+      }
+      // The sticky box around the field (and its suggestions) is what stays on screen when the sidebar is hidden.
+      // It is found after search-host is marked, since that marker is what keeps the legacy box sticky.
+      let box=null;for(let parent=form.parentElement;parent&&parent!==sidebar;parent=parent.parentElement)if(['fixed','sticky'].includes(getComputedStyle(parent).position)){box=parent;break;}
+      if(!box){box=form;while(box.parentElement&&box.parentElement!==sidebar&&!box.parentElement.hasAttribute('data-xm-sidebar-surface'))box=box.parentElement;}
+      mark(box,'search-box');
+    }
+    // A hidden sidebar still leaves its search box in the top-right corner while the timeline leaves room for it.
+    const timelineEdge=document.querySelector('[data-xm-primary]')?.getBoundingClientRect().right||0,searchRoom=timelineEdge?(document.documentElement.clientWidth||innerWidth)-timelineEdge-48:0;
+    const floatingSearch=settings.enabled&&settings.hideSidebar&&!settings.hideSearch&&!!sidebar?.querySelector('[data-xm-search-box]')&&searchRoom>=240;
+    if(root.getAttribute('data-xm-floating-search')!==String(floatingSearch))root.setAttribute('data-xm-floating-search',String(floatingSearch));
+    const searchWidth=`${Math.round(Math.min(350,searchRoom))}px`;if(floatingSearch&&root.style.getPropertyValue('--xm-floating-search-width')!==searchWidth)root.style.setProperty('--xm-floating-search-width',searchWidth);
+    for(const previous of document.querySelectorAll('[data-xm-premium-upsell]'))unmark(previous,'premium-upsell');
+    for(const item of sidebar?.querySelectorAll('h2,h3,aside[role="complementary"][aria-label],a[href]')||[]){
+      if(!(/premium/i.test(item.getAttribute('aria-label')||item.matches('h2,h3')&&item.textContent||'')||/^\/i\/premium(?:_|\/|$)/.test(xPath(item))))continue;
+      const card=sidebarModule(item,sidebar)||item.closest('[data-xm-sidebar-card]');
+      if(card&&card!==sidebar)mark(card,'premium-upsell');
+    }
+    const peoplePage=isPeoplePage(route);
+    markSuggestions(document,{home,peoplePage,primary,sidebar});
+    for(const link of document.querySelectorAll('a[href$="/followers"],a[href$="/verified_followers"],a[href$="/following"]')){
+      const count=[...link.querySelectorAll('span,div')].find(e=>/^\s*[\d,.]+\s*[KMB萬万億亿]?\s*$/.test(e.textContent)&&e.children.length===0);mark(count,'follow-count');
+    }
+    if(nav){
+      for(const link of nav.querySelectorAll('a,button,[role="button"]')){
+        const outer=link.parentElement.closest('a,button,[role="button"]');if(outer&&nav.contains(outer))continue;
+        const href=xPath(link);
+        const known=NAV.find(n=>n[2].some(path=>href===path||href.startsWith(path+'/')));
+        const legacyList=link.matches('[data-testid="AppTabBar_Lists_Link"]')||/^\/[^/]+\/lists$/.test(href);
+        const key=legacyList?'lists':known?.[0]||(link.matches('[data-testid="AppTabBar_Profile_Link"]')||href&&/^\/[^/]+$/.test(href)?'profile':'more');
+        mark(link,'nav-hidden',String(settings.navHidden.includes(key)));
+        if(!link.hasAttribute('aria-label')&&link.textContent.trim())link.setAttribute('aria-label',link.textContent.trim());
+        const inner=link.querySelector(':scope > span,:scope > div');
+        let label=inner&&[...inner.children].find(e=>!e.hasAttribute('data-xm-generated-nav-label')&&e.textContent.trim()&&!e.querySelector('svg'));
+        const generated=inner?.querySelector('[data-xm-generated-nav-label]');
+        if(label)generated?.remove();
+        else if(inner&&settings.enabled){
+          label=generated||document.createElement('span');
+          if(!generated){mark(label,'generated-nav-label');inner.append(label);}
+          const text=NAV.find(n=>n[0]===key)?.[1]||link.getAttribute('aria-label')||key;
+          if(label.textContent!==text)label.textContent=text;
+        }
+        if(!settings.enabled)generated?.remove();
+        mark(label,'nav-label');
+      }
+    }
+    for(const button of document.querySelectorAll('[data-testid="SideNav_NewTweet_Button"],#sidebar-compose-post,[data-compose-fab]')){
+      mark(button,'post-button');
+      const panel=button.closest('[data-xm-nav-panel]');if(!panel)continue;
+      const wrap=button.parentElement;
+      if(wrap!==panel&&!wrap.matches('[data-xm-nav]')&&!wrap.querySelector('[data-xm-nav],[data-xm-nav-account]'))mark(wrap,'post-host');
+      const label=[...button.children].find(e=>e.textContent.trim());
+      mark(button,'post-icon-only',String(!label));
+      if(!button.hasAttribute('aria-label'))button.setAttribute('aria-label',button.textContent.trim()||'發文');
+      const ink=getComputedStyle(label||button).color;
+      if(button.style.getPropertyValue('--xm-post-ink')!==ink)button.style.setProperty('--xm-post-ink',ink);
+    }
+    // The newer layout puts the logo inside <nav>, so a /home link that is the X mark counts there too;
+    // other X-shaped links in the nav (Premium) stay unmarked.
+    for(const logo of document.querySelectorAll(`a:has(${LOGO_ICON}),a[href="/home"][aria-label="X"],header[role="banner"] a[href="/home"]:not([data-testid="AppTabBar_Home_Link"])`))
+      if(!nav?.contains(logo)||logo.matches(`a[href="/home"]:not([data-testid="AppTabBar_Home_Link"]):is([aria-label="X"],:has(${LOGO_ICON}))`))mark(logo,'logo');
+    for(const previous of document.querySelectorAll('[data-xm-grok],[data-xm-chat-dock]')){unmark(previous,'grok');unmark(previous,'chat-dock');}
+    markGrok(document,nav);
+    for(const dock of document.querySelectorAll('[data-slot="xds-dock-window"],[data-slot="xds-dock-item"]')){
+      const launcher=dock.querySelector('[data-slot="xds-dock-launcher"]');if(!launcher)continue;
+      const label=launcher.getAttribute('aria-label')||'';
+      if(launcher.querySelector('[data-icon*="grok"],use[href*="grok"]')||/grok/i.test(label))mark(dock,'grok');
+      else if(launcher.querySelector('[data-icon^="icon-chat"],use[href^="#icon-chat"]')||/chat|messages|聊天|訊息|消息|チャット|メッセージ/i.test(label))mark(dock,'chat-dock');
+    }
+    for(const control of document.querySelectorAll('button[aria-label="Chat"],button[aria-label="聊天"],button[aria-label="訊息"]'))if(!control.closest('nav,main'))markControl(control,'chat-dock');
+    if(settings.enabled&&settings.hideTitleCount){
+      if(document.title!==cleanTitle){originalTitle=document.title;cleanTitle=document.title.replace(/^\(\d+\+?\)\s*/,'');}
+      if(cleanTitle!==document.title)document.title=cleanTitle;
+    }else if(originalTitle){if(document.title===cleanTitle)document.title=originalTitle;originalTitle='';cleanTitle='';}
+    if(alignSidebarEdges(primary,nav))updateNavTheme(nav);
+    updateSidebarTheme(sidebar);
+    updateReadingTheme(primary);scanVideos();mediaDownloader?.update();liquid?.update(primary);
+    for(const effect of sidebarLiquids){
+      const panel=document.querySelector(effect.selector);
+      // With only the floating search left of the sidebar, the search box draws its own glass instead of the panel.
+      effect.controller.update(panel?.getClientRects().length&&!(effect.kind==='right'&&root.getAttribute('data-xm-floating-search')==='true')?panel:null);
+      mark(panel,'rail-renderer',sidebarStates.get(effect.kind)?.renderer||'off');
+    }
+    updateShareMenu();updateInterfaceGlass();magneticCursor?.update();lastRoute=route;
+  }
+
