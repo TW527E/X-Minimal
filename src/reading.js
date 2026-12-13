@@ -133,7 +133,7 @@
     return null;
   }
   function openTcoTarget(url,event){
-    const blank=event.button===1||event.ctrlKey||event.metaKey||event.shiftKey;
+    const blank=event.button===1||event.ctrlKey||event.metaKey;
     if(blank){
       const tab=window.open(url,'_blank','noopener,noreferrer');
       if(tab)tab.opener=null;
