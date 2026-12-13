@@ -5744,6 +5744,7 @@ void main() {
   host.dataset.placement = 'menu';
   // Closed, so page scripts cannot read sync keys or WebDAV passwords typed into the settings form.
   const shadow = host.attachShadow({mode:'closed'});
+  const SYNC_URL_LABEL={drive:'Apps Script 的 /exec 網址',webdav:'同步 JSON 檔案的完整網址（資料夾需已存在）'};
   if (document.body) document.body.append(host);
   shadow.innerHTML = `
     <style>
@@ -5762,7 +5763,8 @@ void main() {
 
       /* The settings dialog follows X's own settings modal: a category list on the left, one page at a time on the right. */
       dialog{width:min(1120px,calc(100vw - 32px));height:min(680px,calc(100dvh - 48px));max-width:none;max-height:none;margin:auto;padding:0;border:1px solid var(--xm-line,#ddd);border-radius:16px;background:var(--xm-panel,#fff);color:var(--xm-text,#111);overscroll-behavior:contain;font:15px/20px TwitterChirp,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,"Noto Sans TC","PingFang TC",sans-serif;--xm-accent:#1d9bf0}
-      dialog[open]{display:flex;overflow:hidden}dialog::backdrop{background:rgb(0 0 0 / .45)}
+      dialog[open]{display:flex;flex-direction:column;overflow:hidden}dialog::backdrop{background:rgb(0 0 0 / .45)}
+      #settings-body{display:flex;flex:1;min-height:0}
       dialog[data-xm-ui-glass]{isolation:isolate;background:rgb(var(--xm-rgb) / max(.92,var(--xm-sidebar-opacity)));backdrop-filter:blur(var(--xm-sidebar-blur))}
       dialog[data-xm-ui-glass]:not([data-xm-glass-renderer="off"]){background:transparent;backdrop-filter:none}
       dialog[data-xm-ui-floating]{border-color:transparent}
@@ -5777,14 +5779,14 @@ void main() {
       #toc-list li[data-divider]::before{content:"";display:block;height:1px;margin:8px 12px;background:var(--xm-line)}
       #toc-list button{width:100%;height:48px;display:flex;align-items:center;gap:16px;padding:0 12px;border:0;border-radius:9999px;background:transparent;text-align:left;font-weight:500}#toc-list button:hover,#toc-list button[aria-current=page]{background:var(--xm-hover)}
       #toc-list svg{width:20px;height:20px;flex:none}#toc-list span{flex:1;min-width:0}#toc-list .chevron{display:none;width:18px;height:18px;color:var(--xm-muted)}
-      #toc-footer{flex:none;padding:8px;border-top:1px solid var(--xm-line)}#status:empty{display:none}
+      #toc-footer{flex:none;padding:8px;border-top:1px solid var(--xm-line)}
+      #status{flex:none;padding:8px 20px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--xm-line);max-height:25dvh;overflow:auto;overflow-wrap:anywhere}#status:empty{display:none}
       #panel{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
       #panel>header{height:56px;flex:none;display:grid;grid-template-columns:52px minmax(0,1fr) 52px;align-items:center;padding:0 8px}#back{grid-column:1}#close{grid-column:3;justify-self:end}
-      #panel-title{grid-column:2;margin:0;text-align:center;font-size:17px;line-height:20px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      #panel-title{grid-column:2;justify-self:center;max-width:100%;margin:0;text-align:center;font-size:17px;line-height:20px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      #panel-title:focus-visible{outline:2px solid var(--xm-accent);outline-offset:4px;border-radius:4px}
       form{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 8px 32px;scrollbar-width:thin}
-      section>h2{margin:0;padding:20px 12px 8px;font-size:13px;line-height:16px;font-weight:500;color:var(--xm-muted)}
-      form:not([data-search]) section>h2,form:not([data-search]) section:not([data-current]),form[data-search] section[data-sub],form[data-search] section:not(:has([data-match])),form[data-search] :is(.description,.group-label){display:none!important}
-      form[data-search] .fields>:not([data-match]):not(:has([data-match])){display:none!important}
+      section>h2,section:not([data-current]),form[data-search] section,form:not([data-search]) #search-results{display:none}
       #search-empty{margin:0;padding:32px 12px;text-align:center;color:var(--xm-muted)}
       .description{margin:0;padding:4px 12px 12px;font-size:13px;line-height:16px;color:var(--xm-muted)}
       .fields{min-width:0;display:flex;flex-direction:column}
@@ -5828,10 +5830,10 @@ void main() {
       [hidden]{display:none!important}
       /* Narrow windows: X shows the category list first and opens each page full screen. */
       @media(max-width:640px){
-        dialog{width:100vw;height:100dvh;border:0;border-radius:0}dialog[open]{flex-direction:column}
+        dialog{width:100vw;height:100dvh;border:0;border-radius:0}#settings-body{flex-direction:column}
         #toc{width:100%;flex:1;border-right:0}#toc-header{display:grid}#search-box{margin-top:4px}
         #toc-list{padding:4px 0}#toc-list li[data-divider]::before{margin:8px 16px}#toc-list button{height:52px;padding:0 16px;border-radius:0}#toc-list button[aria-current=page]{background:transparent}#toc-list button:hover{background:var(--xm-hover)}#toc-list .chevron{display:block}
-        #toc-footer{padding:8px 4px calc(8px + env(safe-area-inset-bottom))}
+        #toc-footer{padding:8px 4px}
         dialog[data-view=list] #panel,dialog[data-view=detail] #toc{display:none}
         dialog[data-view=search] #toc{flex:none}dialog[data-view=search] :is(#toc-list,#toc-footer,#panel>header){display:none}
         #nav-options{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -5847,16 +5849,28 @@ void main() {
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="var(--xm-nav-fill,var(--xm-panel,#fff))"/><circle cx="15" cy="17" r="3" fill="var(--xm-nav-fill,var(--xm-panel,#fff))"/></svg><span id="launcher-label">介面設定</span>
     </button>
     <dialog aria-labelledby="xm-title" data-view="detail">
+      <div id="settings-body">
       <nav id="toc" aria-label="設定分類">
         <header id="toc-header"><h1 id="xm-title">X 極簡設定</h1><button id="toc-close" class="icon-button" type="button" aria-label="關閉設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></header>
         <label id="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0zM16 16l5 5"/></svg><input type="search" id="search" placeholder="搜尋設定" aria-label="搜尋設定" autocomplete="off" spellcheck="false"></label>
         <ul id="toc-list"></ul>
-        <div id="toc-footer"><label class="row"><span><span>啟用 X 極簡</span><small id="status" role="status" aria-live="polite"></small></span><input type="checkbox" data-key="enabled"></label></div>
+        <div id="toc-footer"><label class="row"><span>啟用 X 極簡</span><input type="checkbox" data-key="enabled"></label></div>
       </nav>
       <div id="panel">
-        <header><button id="back" class="icon-button" type="button" aria-label="返回" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4M10 6l-6 6 6 6"/></svg></button><h2 id="panel-title"></h2><button id="close" class="icon-button" type="button" aria-label="關閉設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></header>
+        <header><button id="back" class="icon-button" type="button" aria-label="返回" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4M10 6l-6 6 6 6"/></svg></button><h2 id="panel-title" tabindex="-1"></h2><button id="close" class="icon-button" type="button" aria-label="關閉設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></header>
         <form method="dialog">
-        <p id="search-empty" hidden></p>
+        <div class="fields" id="search-results"><p id="search-empty" hidden></p></div>
+        <section data-toc="快速設定" data-icon="M13 2 4 14h7l-1 8 10-13h-8z"><h2>快速設定</h2><div class="fields">
+          <h3 class="group-label" tabindex="-1">初次使用</h3>
+          <p class="note">預設會隱藏右側推薦欄、廣告、推薦追蹤與主題、瀏覽次數和 Grok，並收起 ${DEFAULTS.navHidden.length} 個導覽項目（${NAV.filter(([key])=>DEFAULTS.navHidden.includes(key)).map(([,name])=>name).join('、')}）。</p>
+          <p class="note">影片音量記憶與音量平衡、媒體下載按鈕和複製 FixupX 連結預設開啟。</p>
+          <h3 class="group-label">選擇預設組合</h3>
+          <p class="note">同一瀏覽器設定檔內的所有 X 帳號共用這些設定。開啟同步後，變更也可能同步到其他裝置。</p>
+          <p class="note">按一下就會套用，只變更下方列出的項目。可復原上一次套用的組合。</p>
+          <button type="button" class="link-row" id="preset-reading"><span><span>閱讀</span><small>開啟時間線水平置中，隱藏右側趨勢與推薦欄。</small></span><span class="value">套用</span></button>
+          <button type="button" class="link-row" id="preset-low"><span><span>低特效</span><small>將時間線和側欄、分頁與浮窗背景改為實色，關閉磁吸與文字游標。</small></span><span class="value">套用</span></button>
+          <div class="buttons"><button type="button" class="action" id="preset-undo" hidden>復原</button></div>
+        </div></section>
         <section data-toc="背景與時間線" data-icon="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM21 16l-5-5-9 9M11 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"><h2>背景與時間線</h2><p class="description">背景留在頁面兩側；中間可保留實色，或透出柔和的背景圖片。</p><div class="fields" id="appearance">
           <div id="preview" aria-label="時間線背景預覽"><article><strong>你的時間線</strong><p>保留清晰文字與原始媒體。</p></article></div>
           <h3 class="group-label">背景圖片</h3>
@@ -5923,14 +5937,14 @@ void main() {
         <section data-toc="跨裝置同步" data-divider data-icon="M7 18a5 5 0 0 1-.6-10A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9zM12 16v-5M9.5 13.5 12 11l2.5 2.5"><h2>跨裝置同步</h2><p class="description">同步外觀、背景、音量與下載紀錄。連線密鑰只保存在此裝置。</p><div class="fields">
           <fieldset class="choice"><legend>同步服務</legend><label class="option"><span><span>Google Drive</span><small>使用配套 Apps Script</small></span><input type="radio" name="sync-provider" value="drive"></label><label class="option"><span><span>WebDAV</span><small>使用既有的同步檔案網址</small></span><input type="radio" name="sync-provider" value="webdav"></label></fieldset>
           <h3 class="group-label">連線</h3>
-          <p class="note" id="sync-connection"></p>
-          <label class="field"><span id="sync-url-label">Apps Script 的 /exec 網址</span><input type="url" id="sync-url" placeholder="https://…" autocomplete="off" spellcheck="false"></label>
+          <label class="field"><span id="sync-url-label">同步網址</span><input type="url" id="sync-url" placeholder="https://…" autocomplete="off" spellcheck="false"></label>
           <label class="field" data-sync-provider="drive">同步密鑰<input type="password" id="sync-key" autocomplete="off" spellcheck="false"></label>
           <label class="field" data-sync-provider="webdav">使用者名稱<input type="text" id="sync-user" autocomplete="off" spellcheck="false"></label>
           <label class="field" data-sync-provider="webdav">應用程式密碼<input type="password" id="sync-password" autocomplete="new-password" spellcheck="false"></label>
-          <div class="buttons"><button type="button" class="action primary" id="sync-now">立即同步</button><button type="button" class="action" id="sync-test">測試連線</button><button type="button" class="action" id="sync-save">儲存連線</button></div>
+          <p class="note" id="sync-connection" role="status"></p>
+          <div class="buttons"><button type="button" class="action primary" id="sync-now" aria-describedby="sync-connection">立即同步</button><button type="button" class="action" id="sync-test">測試連線</button><button type="button" class="action" id="sync-save">儲存連線</button><button type="button" class="action" id="sync-discard" hidden>捨棄草稿</button></div>
           <p class="note" id="sync-state" role="status" aria-live="polite"></p>
-          <label class="row"><span><span>自動同步</span><small>開頁、變更後與每分鐘</small></span><input type="checkbox" id="sync-auto"></label>
+          <label class="row"><span><span>自動同步</span><small>開頁、變更後與每分鐘</small></span><input type="checkbox" id="sync-auto" aria-describedby="sync-connection"></label>
           <p class="note">啟用後會將上述資料傳送至你設定的服務；X 分頁關閉時停止同步。修改連線或切換服務會先關閉自動同步。來自其他裝置的自訂 CSS 需要你確認後才會套用。</p>
         </div></section>
         <section data-toc="進階與備份" data-icon="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"><h2>進階與備份</h2><p class="description">匯出的檔案包含本機背景圖，可在其他電腦匯入。</p><div class="fields">
@@ -5944,6 +5958,8 @@ void main() {
         </div></section>
         </form>
       </div>
+      </div>
+      <small id="status" role="status" aria-live="polite"></small>
     </dialog>`;
 
   const dialog = shadow.querySelector('dialog');
@@ -6013,12 +6029,31 @@ void main() {
     icon.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[key]}</svg>`;
     label.append(input,icon,text); $('#nav-options').append(label);
   }
-  // One page at a time, like X's settings: the list picks a page, search shows matching rows from every page.
+  for(const [id,patch] of [['preset-reading',{centerTimeline:true,hideSidebar:true}],['preset-low',{timelineMode:'solid',sidebarMode:'solid',magneticCursor:false}]]){
+    const button=$('#'+id),name=button.querySelector('span>span').textContent,undo=$('#preset-undo');
+    button.addEventListener('click',event=>{
+      if(!event.isTrusted)return;
+      const changed=Object.keys(patch).filter(key=>settings[key]!==patch[key]);
+      if(!changed.length){status(`目前設定已符合「${name}」。`);return;}
+      const previous=Object.fromEntries(changed.map(key=>[key,settings[key]]));
+      if(!commit({...settings,...patch}))return;
+      status(`已套用「${name}」。`);
+      undo.hidden=false;undo.textContent=`復原「${name}」`;
+      undo.onclick=event=>{
+        if(!event.isTrusted)return;
+        const next={...settings};
+        for(const key of changed)if(settings[key]===patch[key])next[key]=previous[key];
+        if(!commit(next))return;
+        undo.hidden=true;button.focus();status(`已復原「${name}」。`);
+      };
+    });
+  }
+  // One page at a time, like X's settings: a search result opens its full page.
   const tocSections=[...shadow.querySelectorAll('section[data-toc]:not([data-sub])')];
   const narrowSettings=matchMedia('(max-width:640px)');
   // Windows "Transparency effects" off and macOS "Reduce transparency" both report this; the glass then falls back to solid.
   const systemReducedTransparency=matchMedia('(prefers-reduced-transparency: reduce)');
-  systemReducedTransparency.addEventListener?.('change',()=>{if(dialog.open)syncUI();});
+  systemReducedTransparency.addEventListener?.('change',()=>{refresh();if(dialog.open)syncUI();});
   let currentSection=tocSections[0],subSection=null,settingsView='detail';
   const tocButtons=tocSections.map(section=>{
     const item=document.createElement('li'),button=document.createElement('button');
@@ -6029,14 +6064,63 @@ void main() {
     button.addEventListener('click',()=>showSection(section));
     item.append(button);$('#toc-list').append(item);return button;
   });
+  function searchTarget(item){
+    if(item.matches('h2'))return $('#panel-title');
+    if(item.matches('h3:not([tabindex])')){
+      do{item=item.nextElementSibling;}while(item?.matches('.note'));
+      if(!item)return null;
+    }
+    if(item.matches('legend'))item=item.parentElement.querySelector('input:checked')||item.parentElement;
+    const control=item.control||item.querySelector('input,button,textarea')||item;
+    const hidden=control.closest('[hidden]');
+    if(hidden){
+      if(hidden.id==='liquid-options')return $('[name="timelineMode"][value="liquid"]');
+      if(hidden.id==='sidebar-liquid-options')return $('[name="sidebarMode"][value="liquid"]');
+      if(hidden.hasAttribute('data-glass'))return $('[name="timelineMode"][value="glass"]');
+      if(hidden.hasAttribute('data-sidebar-glass'))return $('[name="sidebarMode"][value="glass"]');
+      if(hidden.dataset.syncProvider)return $(`[name="sync-provider"][value="${hidden.dataset.syncProvider}"]`);
+      return null;
+    }
+    if(control.dataset.key==='hideNativeCursor'&&!settings.magneticCursor)return $('[data-key="magneticCursor"]');
+    if(!control.disabled)return control;
+    if(control.dataset.key==='hideNativeCopyLink')return $('[data-key="fixupCopy"]');
+    if(control.id==='video-volume')return $(settings.enabled?'[data-key="rememberVideoVolume"]':'[data-key="enabled"]');
+    if(control.id==='clear-image')return $('#pick-image');
+    if(control.id.startsWith('sync-'))return $('#sync-save');
+    return null;
+  }
+  // Capture static labels before any saved values, sync messages or download history enter the form.
+  const searchItems=[...shadow.querySelectorAll('section:not([data-sub]) h2,section :is(h3,legend,label,button)')].map(item=>{
+    const section=item.closest('section'),heading=item.matches('h2');
+    const title=item.querySelector(':scope > span > span')?.textContent||(item.matches('.field')?item.firstChild:item).textContent.trim();
+    const button=document.createElement('button');
+    button.type='button';button.className='link-row';
+    const label=document.createElement('span');label.textContent=title;
+    if(!heading){
+      const context=document.createElement('small');
+      context.textContent=[section.dataset.toc,item.closest('label.option')?.parentElement.querySelector('legend')?.textContent].filter(Boolean).join(' › ');
+      label.append(context);
+    }
+    button.append(label);$('#search-results').append(button);
+    button.addEventListener('click',()=>{
+      const target=searchTarget(item);
+      if(section.hasAttribute('data-sub')){showSubSection(section,$('#history-open'));target?.focus();}
+      else showSection(section,target);
+    });
+    const control=item.control||item;
+    const detail=control.id==='sync-url'?Object.values(SYNC_URL_LABEL).join(' '):item.querySelector('small')?.textContent;
+    const text=[title,detail,control.dataset.key,control.id].join(' ').toLowerCase();
+    return {button,item,title,text};
+  });
+  const searchAliases=new Map([['ads','廣告'],['sync','同步'],['cursor','游標'],['download','下載']]);
   function renderPanel(){
     const raw=$('#search').value.trim(),query=raw.toLowerCase(),form=$('form');
     form.toggleAttribute('data-search',!!query);
-    for(const item of form.querySelectorAll('[data-match]'))item.removeAttribute('data-match');
     let matches=0;
-    if(query)for(const item of form.querySelectorAll('section:not([data-sub]) :is(.row,.field,fieldset.choice,.link-row,#nav-options,#image-row)')){
-      if(item.closest('[hidden]')||!item.textContent.toLowerCase().includes(query))continue;
-      item.setAttribute('data-match','');matches++;
+    const alias=searchAliases.get(query);
+    if(query)for(const {button,item,title,text} of searchItems){
+      button.hidden=!(text.includes(query)||alias&&title.includes(alias))||!searchTarget(item);
+      if(!button.hidden)matches++;
     }
     $('#search-empty').hidden=!query||matches>0;
     $('#search-empty').textContent=`找不到符合「${raw}」的設定。`;
@@ -6045,13 +6129,14 @@ void main() {
     tocButtons.forEach((button,i)=>button.setAttribute('aria-current',!query&&tocSections[i]===currentSection?'page':'false'));
     $('#panel-title').textContent=query?'搜尋結果':shown.dataset.toc;
     dialog.dataset.view=query?'search':settingsView;
-    $('#back').hidden=!!query||!(subSection||narrowSettings.matches);
+    $('#back').hidden=!!query;
+    $('#back').setAttribute('aria-label',subSection?'返回':'返回設定分類');
   }
-  function showSection(section){
-    currentSection=section;subSection=null;settingsView='detail';
+  function showSection(section,target=$('#panel-title')){
+    currentSection=section;subSection=null;settingsView=target?.dataset.key==='enabled'&&narrowSettings.matches?'list':'detail';
     if($('#search').value){$('#search').value='';}
     renderPanel();$('form').scrollTop=0;
-    if(narrowSettings.matches)$('#back').focus();
+    (target||$('#panel-title')).focus();
   }
   function showSubSection(section,from){
     // Opening a sub-page from search results leaves search and lands in that page's category.
@@ -6064,6 +6149,12 @@ void main() {
   });
   $('#history-open').addEventListener('click',event=>showSubSection($('#history-page'),event.currentTarget));
   $('#search').addEventListener('input',()=>{renderPanel();$('form').scrollTop=0;});
+  $('#search').addEventListener('keydown',event=>{
+    if(event.isComposing||!$('#search').value.trim())return;
+    const first=$('#search-results button:not([hidden])');
+    if(event.key==='Enter'){event.preventDefault();first?.click();}
+    if(event.key==='ArrowDown'){event.preventDefault();first?.focus();}
+  });
   narrowSettings.addEventListener?.('change',renderPanel);
   renderPanel();
 
@@ -6124,11 +6215,13 @@ void main() {
     animation.finished.then(()=>{if(settingsAnimation===animation){settingsAnimation=null;if(!open){dialog.close();dialog.removeAttribute('data-closing');}updateInterfaceGlass();}}).catch(()=>{});
   }
   function closeSettings(){if(dialog.open&&!dialog.hasAttribute('data-closing')){$('#sync-key').value='';$('#sync-password').value='';animateSettings(false);}}
-  function openSettings() { if (!dialog.open){subSection=null;settingsView=narrowSettings.matches?'list':'detail';} syncUI(); if (!dialog.open){dialog.showModal();animateSettings(true);updateInterfaceGlass();} status(storageError || '變更會立即儲存。', !!storageError); }
+  function openSettings() { if (!dialog.open){$('#search').value='';subSection=null;settingsView=narrowSettings.matches?'list':'detail';} syncUI(); if (!dialog.open){dialog.showModal();animateSettings(true);updateInterfaceGlass();} status(storageError || '一般設定會立即儲存，連線資料需另外儲存。', !!storageError); }
   $('#launcher').addEventListener('click', openSettings);
   for (const id of ['close','toc-close']) $(`#${id}`).addEventListener('click', closeSettings);
   dialog.addEventListener('click', event => { if (event.target === dialog) { const r=dialog.getBoundingClientRect(); if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom) closeSettings(); } });
   dialog.addEventListener('cancel',event=>{event.preventDefault();closeSettings();});
+  // X cancels Escape at document level, suppressing the native search clear and dialog cancel.
+  dialog.addEventListener('keydown',event=>{if(event.key==='Escape')event.stopPropagation();});
   shadow.querySelector('form').addEventListener('submit', event => event.preventDefault());
   shadow.addEventListener('change', event => {
     // Only real user input may change saved settings.
@@ -6724,9 +6817,16 @@ void main() {
       if(cached.role){nextColors.add(element);mark(element,'reading-color',cached.role);}
     }
   }
+  const backdropSupported=CSS.supports('backdrop-filter','blur(1px)')||CSS.supports('-webkit-backdrop-filter','blur(1px)');
+  const forcedColors=matchMedia('(forced-colors: active)');
+  forcedColors.addEventListener?.('change',refresh);
+  function wallpaperVisible(mode,opacity,renderer){
+    return settings.enabled&&settings.background&&mode!=='solid'&&opacity<100&&backdropSupported&&!forcedColors.matches&&
+      (!systemReducedTransparency.matches||settings.ignoreReducedTransparency)&&(mode!=='liquid'||renderer!=='solid');
+  }
   function updateReadingTheme(primary){
     const nextColors=new Set(),nextPreserves=new Set();
-    const transparent=settings.enabled&&settings.background&&settings.timelineMode!=='solid'&&primary;
+    const transparent=primary&&wallpaperVisible(settings.timelineMode,settings.opacity,root.dataset.xmLiquid);
     let tone='';readingContext=null;
     if(transparent){
       const nativeDark=luminance(themeRGB)<.179;
@@ -6778,9 +6878,7 @@ void main() {
     }
     for(const previous of document.querySelectorAll('[data-xm-nav-stack]'))unmark(previous,'nav-stack');
     for(let parent=panel&&nav?.parentElement;parent&&parent!==panel&&!parent.querySelector('[data-xm-nav-account]');parent=parent.parentElement)mark(parent,'nav-stack');
-    const rgb=sampleWallpaper(panel?.getBoundingClientRect());
-    const luminance=rgb.map(c=>{const value=c/255;return value<=.04045?value/12.92:((value+.055)/1.055)**2.4;}).reduce((sum,c,i)=>sum+c*[.2126,.7152,.0722][i],0);
-    const dark=luminance<.179;
+    const dark=darkRail(panel,'nav');
     const fill=dark?'15 20 25':'255 255 255';
     const vars={'--xm-nav-rgb':fill,'--xm-nav-fill':`rgb(${fill})`,'--xm-nav-text':dark?'#eff3f4':'#0f1419','--xm-nav-muted':dark?'#b1b8bd':'#4e5962','--xm-nav-hover':dark?'rgb(255 255 255 / .12)':'rgb(0 0 0 / .08)','--xm-nav-opacity':String(settings.sidebarOpacity/100)};
     for(const [key,value] of Object.entries(vars))if(root.style.getPropertyValue(key)!==value)root.style.setProperty(key,value);
@@ -6853,13 +6951,17 @@ void main() {
     }
     return null;
   }
+  function darkRail(panel,kind){
+    const transparent=wallpaperVisible(settings.sidebarMode,settings.sidebarOpacity,sidebarStates.get(kind)?.renderer);
+    return luminance(transparent?sampleWallpaper(panel?.getBoundingClientRect()):themeRGB)<.179;
+  }
   function updateSidebarTheme(sidebar){
     const native=sidebar&&[...sidebar.querySelectorAll('div,section')].filter(e=>!e.closest('.lg-surface'));
     const panel=native?.find(e=>['sticky','fixed'].includes(getComputedStyle(e).position))||native?.find(e=>e.parentElement===sidebar)||null;
     for(const previous of document.querySelectorAll('[data-xm-sidebar-surface]'))if(previous!==panel)unmark(previous,'sidebar-surface');
     mark(panel,'sidebar-surface');
     if(!sidebar)return;
-    const dark=luminance(sampleWallpaper(sidebar.getBoundingClientRect()))<.179;
+    const dark=darkRail(sidebar,'right');
     const vars={'--xm-rail-rgb':dark?'15 20 25':'255 255 255','--xm-rail-text':dark?'#eff3f4':'#0f1419','--xm-rail-muted':dark?'#b1b8bd':'#4e5962','--xm-rail-opacity':String(settings.sidebarOpacity/100)};
     for(const [key,value] of Object.entries(vars))if(sidebar.style.getPropertyValue(key)!==value)sidebar.style.setProperty(key,value);
     const cards=new Set(sidebar.querySelectorAll('section,aside,[style*="background-color"],[data-xm-sidebar-card]'));
@@ -7179,7 +7281,7 @@ void main() {
     }else if(originalTitle){if(document.title===cleanTitle)document.title=originalTitle;originalTitle='';cleanTitle='';}
     if(alignSidebarEdges(primary,nav))updateNavTheme(nav);
     updateSidebarTheme(sidebar);
-    updateReadingTheme(primary);scanVideos();scanPostTimes(document);scanMediaGrid(document);ensurePostTimeTick();mediaDownloader?.update();liquid?.update(primary);
+    liquid?.update(primary);updateReadingTheme(primary);scanVideos();scanPostTimes(document);scanMediaGrid(document);ensurePostTimeTick();mediaDownloader?.update();
     for(const effect of sidebarLiquids){
       const panel=document.querySelector(effect.selector);
       // With only the floating search left of the sidebar, the search box draws its own glass instead of the panel.
@@ -7409,7 +7511,7 @@ void main() {
       const key=JSON.stringify(state);if(key!==lastState){lastState=key;onState(state);}
     }
     function report(state,element){
-      if(disposed||element!==target)return;
+      if(disposed||element!==target||element!==attached?.element||!element.isConnected)return;
       const refracting=!['off','blur','solid'].includes(state.renderer);
       // The compositor never hides its rim while moving: a move tier means nothing there, so it is not reported as one.
       const reason=state.renderer==='composite'&&/-move$/.test(state.reason||'')?'':state.reason;
@@ -8064,10 +8166,12 @@ void main() {
     try{GM_setValue(SYNC_META_KEY,syncMeta);}catch{}
     syncPendingCSSUI();syncController?.changed();status('已保留本機的自訂 CSS，下次同步會覆蓋雲端版本。');
   });
-  const SYNC_URL_LABEL={drive:'Apps Script 的 /exec 網址',webdav:'同步 JSON 檔案的完整網址（資料夾需已存在）'};
   // Unsaved edits in the connection form survive status updates; saving or switching services reloads it.
-  let syncFormDirty=false,syncFormProvider='';
-  for(const id of ['#sync-url','#sync-key','#sync-user','#sync-password'])$(id).addEventListener('input',()=>{syncFormDirty=true;});
+  let syncFormDirty=false,syncFormProvider='',syncRunning=false;
+  for(const id of ['#sync-url','#sync-key','#sync-user','#sync-password'])$(id).addEventListener('input',()=>{
+    if(syncFormDirty&&!syncMessage)return;
+    syncFormDirty=true;syncMessage='';syncConnectionUI();
+  });
   function syncFormUI(){
     const provider=syncConfig.provider,entry=syncConfig[provider];
     $('#sync-url-label').textContent=SYNC_URL_LABEL[provider];
@@ -8079,10 +8183,15 @@ void main() {
   }
   function syncConnectionUI(){
     const provider=syncConfig.provider,entry=syncConfig[provider];
-    for(const option of shadow.querySelectorAll('[name="sync-provider"]'))option.checked=option.value===provider;$('#sync-auto').checked=syncConfig.auto;
-    $('#sync-connection').textContent=entry.url?`已設定 ${provider==='drive'?'Google Drive':'WebDAV'} · ${new URL(entry.url).host}`:'尚未設定連線。';
-    $('#sync-state').textContent=syncMessage||(syncConfig.lastSuccess?`上次同步：${new Date(syncConfig.lastSuccess).toLocaleString()}`:'尚未同步。');
     syncFormUI();
+    for(const option of shadow.querySelectorAll('[name="sync-provider"]'))option.checked=option.value===provider;$('#sync-auto').checked=syncConfig.auto;
+    $('#sync-now').disabled=syncRunning||syncFormDirty;
+    $('#sync-auto').disabled=syncFormDirty&&!syncConfig.auto;
+    $('#sync-discard').hidden=!syncFormDirty;
+    const destination=entry.url?`「立即同步」使用已儲存的連線：${provider==='drive'?'Google Drive':'WebDAV · '+entry.user} · ${entry.url}`:'尚未儲存連線。';
+    const warning=syncFormDirty?'連線有未儲存的變更，請先儲存或捨棄草稿，才能立即同步或開啟自動同步。'+(syncConfig.auto?'自動同步仍使用已儲存的連線。':''):'';
+    $('#sync-connection').textContent=warning+destination;
+    $('#sync-state').textContent=syncMessage||(syncConfig.lastSuccess?`上次同步：${new Date(syncConfig.lastSuccess).toLocaleString()}`:'尚未同步。');
   }
   function persistSyncConfig(next){
     try{GM_setValue(SYNC_CONFIG_KEY,next);syncConfig=next;syncMessage='';syncConnectionUI();return true;}
@@ -8104,7 +8213,7 @@ void main() {
   }
   function clearSecretFields(){$('#sync-key').value='';$('#sync-password').value='';}
   function createStorageSync(){
-    let running=false,timer=0,dirty=false,retryAt=0,failures=0,cache=null;
+    let timer=0,dirty=false,retryAt=0,failures=0,cache=null;
     function request(details){
       return new Promise((resolve,reject)=>{
         if(typeof GM_xmlhttpRequest!=='function'){reject(Error('請更新腳本並允許 Tampermonkey 的跨站請求權限。'));return;}
@@ -8162,12 +8271,13 @@ void main() {
       return {ok:true};
     }
     async function run(manual=false){
-      if(running){dirty=true;return;}
+      if(manual&&syncFormDirty)return;
+      if(syncRunning){dirty=true;return;}
       const config=syncConfig,connection=config[config.provider];
       const same=JSON.stringify(connection),active=()=>config.provider===syncConfig.provider&&same===JSON.stringify(syncConfig[config.provider]);
       if(!config[config.provider].url){syncMessage='請先設定同步連線。';syncConnectionUI();return;}
       if(!manual&&(!config.auto||Date.now()<retryAt||document.hidden))return;
-      running=true;dirty=false;clearTimeout(timer);timer=0;$('#sync-now').disabled=true;syncMessage='正在合併並同步…';syncConnectionUI();
+      syncRunning=true;dirty=false;clearTimeout(timer);timer=0;syncMessage='正在合併並同步…';syncConnectionUI();
       try{
         let completed=false;
         for(let attempt=0;attempt<3;attempt++){
@@ -8189,32 +8299,36 @@ void main() {
         const lastSuccess=Date.now();GM_setValue(SYNC_CONFIG_KEY,{...syncConfig,lastSuccess});syncConfig={...syncConfig,lastSuccess};
         syncMessage=`同步完成 · ${new Date(lastSuccess).toLocaleString()}`;
       }catch(error){failures++;retryAt=Date.now()+Math.min(300000,30000*2**Math.min(failures,4));syncMessage=error.message||'同步失敗，本機資料已保留。';}
-      finally{running=false;$('#sync-now').disabled=false;syncConnectionUI();if(dirty&&syncConfig.auto)changed();}
+      finally{syncRunning=false;syncConnectionUI();if(dirty&&syncConfig.auto)changed();}
     }
-    function changed(){if(running)dirty=true;if(!syncConfig.auto)return;clearTimeout(timer);timer=setTimeout(()=>{timer=0;run();},1500);}
+    function changed(){if(syncRunning)dirty=true;if(!syncConfig.auto)return;clearTimeout(timer);timer=setTimeout(()=>{timer=0;run();},1500);}
     for(const option of shadow.querySelectorAll('[name="sync-provider"]'))option.addEventListener('change',event=>{if(!event.isTrusted||!event.target.checked){syncConnectionUI();return;}persistSyncConfig({...syncConfig,provider:event.target.value==='webdav'?'webdav':'drive',auto:false,lastSuccess:0});});
     function saveConnection(){
       try{
         const {provider,entry}=connectionFromForm();
-        syncFormDirty=false;
-        if(persistSyncConfig({...syncConfig,auto:false,[provider]:entry,lastSuccess:0})){clearSecretFields();cache=null;syncMessage='已儲存連線。按「測試連線」或「立即同步」確認設定。';syncConnectionUI();}
+        if(persistSyncConfig({...syncConfig,auto:false,[provider]:entry,lastSuccess:0})){syncFormDirty=false;clearSecretFields();cache=null;syncMessage='已儲存連線。按「測試連線」或「立即同步」確認設定。';syncConnectionUI();}
       }catch(error){syncMessage=error.message;syncConnectionUI();}
     }
     $('#sync-save').addEventListener('click',event=>{if(event.isTrusted)saveConnection();});
+    $('#sync-discard').addEventListener('click',event=>{
+      if(!event.isTrusted)return;
+      syncFormDirty=false;clearSecretFields();syncMessage='已捨棄連線草稿。';syncConnectionUI();
+    });
     $('#sync-test').addEventListener('click',async event=>{
       if(!event.isTrusted)return;
-      const button=$('#sync-test');
+      const button=$('#sync-test'),target=syncFormDirty?'未儲存的草稿':'已儲存的連線';
+      const testing=`正在測試${target}…`;
+      button.disabled=true;syncMessage=testing;syncConnectionUI();
       try{
         const {provider,entry}=connectionFromForm();
-        button.disabled=true;syncMessage='正在測試連線…';syncConnectionUI();
         const remote=await read({...syncConfig,provider,[provider]:entry},null);
         if(remote.data!==null)normalizeSyncDocument(remote.data);
-        syncMessage=remote.data===null?'連線成功；雲端還沒有同步資料，第一次同步時會建立。':'連線成功，雲端資料可以讀取。';
-      }catch(error){syncMessage=`測試失敗：${error.message}`;}
+        if(syncMessage===testing)syncMessage=`${target}測試成功。`+(remote.data===null?'雲端還沒有同步資料，第一次同步時會建立。':'雲端資料可以讀取。');
+      }catch(error){if(syncMessage===testing)syncMessage=`${target}測試失敗：${error.message}`;}
       finally{button.disabled=false;syncConnectionUI();}
     });
     for(const id of ['#sync-url','#sync-key','#sync-user','#sync-password'])$(id).addEventListener('keydown',event=>{if(event.key==='Enter'&&event.isTrusted){event.preventDefault();saveConnection();}});
-    $('#sync-auto').addEventListener('change',event=>{if(!event.isTrusted){syncConnectionUI();return;}if(event.target.checked&&!syncConfig[syncConfig.provider].url){syncMessage='請先設定同步連線。';syncConnectionUI();return;}if(persistSyncConfig({...syncConfig,auto:event.target.checked}))changed();});
+    $('#sync-auto').addEventListener('change',event=>{if(!event.isTrusted||event.target.checked&&syncFormDirty){syncConnectionUI();return;}if(event.target.checked&&!syncConfig[syncConfig.provider].url){syncMessage='請先設定同步連線。';syncConnectionUI();return;}if(persistSyncConfig({...syncConfig,auto:event.target.checked}))changed();});
     $('#sync-now').addEventListener('click',event=>{if(event.isTrusted)run(true);});
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)changed();});
     setInterval(()=>{if(!document.hidden&&syncConfig.auto)run();},60000);
@@ -8766,6 +8880,7 @@ void main() {
   }
   liquid=createLiquidGlass(()=>settings,()=>navImage,()=>themeRGB,state=>{
     const reason=state.reason;
+    if((root.dataset.xmLiquid==='solid')!==(state.renderer==='solid'))queueMicrotask(schedule);
     root.dataset.xmLiquid=state.renderer;
     root.dataset.xmLiquidFade=String(state.fade);
     const name=state.renderer==='webgl'?glassEngineName(state):{blur:'毛玻璃',solid:'實色背景',off:settings.background?'此頁面未套用效果':'請先選擇背景圖片'}[state.renderer];
@@ -8867,6 +8982,7 @@ void main() {
       const panel=document.querySelector(selector);
       return panel?(getComputedStyle(panel).getPropertyValue('--xm-rail-rgb').match(/[\d.]+/g)?.slice(0,3).map(Number)||themeRGB):themeRGB;
     },state=>{
+      if((sidebarStates.get(kind)?.renderer==='solid')!==(state.renderer==='solid'))queueMicrotask(schedule);
       sidebarStates.set(kind,state);mark(document.querySelector(selector),'rail-renderer',state.renderer);syncSidebarLiquidUI();
     },{group:'ui',inset:kind==='right'?0:8,radius:24,local:true,zIndex:-2});
     sidebarLiquids.push({kind,label,selector,controller});

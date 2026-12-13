@@ -11,6 +11,7 @@
   }
   liquid=createLiquidGlass(()=>settings,()=>navImage,()=>themeRGB,state=>{
     const reason=state.reason;
+    if((root.dataset.xmLiquid==='solid')!==(state.renderer==='solid'))queueMicrotask(schedule);
     root.dataset.xmLiquid=state.renderer;
     root.dataset.xmLiquidFade=String(state.fade);
     const name=state.renderer==='webgl'?glassEngineName(state):{blur:'毛玻璃',solid:'實色背景',off:settings.background?'此頁面未套用效果':'請先選擇背景圖片'}[state.renderer];
@@ -112,6 +113,7 @@
       const panel=document.querySelector(selector);
       return panel?(getComputedStyle(panel).getPropertyValue('--xm-rail-rgb').match(/[\d.]+/g)?.slice(0,3).map(Number)||themeRGB):themeRGB;
     },state=>{
+      if((sidebarStates.get(kind)?.renderer==='solid')!==(state.renderer==='solid'))queueMicrotask(schedule);
       sidebarStates.set(kind,state);mark(document.querySelector(selector),'rail-renderer',state.renderer);syncSidebarLiquidUI();
     },{group:'ui',inset:kind==='right'?0:8,radius:24,local:true,zIndex:-2});
     sidebarLiquids.push({kind,label,selector,controller});

@@ -38,7 +38,7 @@
       const key=JSON.stringify(state);if(key!==lastState){lastState=key;onState(state);}
     }
     function report(state,element){
-      if(disposed||element!==target)return;
+      if(disposed||element!==target||element!==attached?.element||!element.isConnected)return;
       const refracting=!['off','blur','solid'].includes(state.renderer);
       // The compositor never hides its rim while moving: a move tier means nothing there, so it is not reported as one.
       const reason=state.renderer==='composite'&&/-move$/.test(state.reason||'')?'':state.reason;

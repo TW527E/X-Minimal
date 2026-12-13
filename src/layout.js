@@ -209,9 +209,16 @@
       if(cached.role){nextColors.add(element);mark(element,'reading-color',cached.role);}
     }
   }
+  const backdropSupported=CSS.supports('backdrop-filter','blur(1px)')||CSS.supports('-webkit-backdrop-filter','blur(1px)');
+  const forcedColors=matchMedia('(forced-colors: active)');
+  forcedColors.addEventListener?.('change',refresh);
+  function wallpaperVisible(mode,opacity,renderer){
+    return settings.enabled&&settings.background&&mode!=='solid'&&opacity<100&&backdropSupported&&!forcedColors.matches&&
+      (!systemReducedTransparency.matches||settings.ignoreReducedTransparency)&&(mode!=='liquid'||renderer!=='solid');
+  }
   function updateReadingTheme(primary){
     const nextColors=new Set(),nextPreserves=new Set();
-    const transparent=settings.enabled&&settings.background&&settings.timelineMode!=='solid'&&primary;
+    const transparent=primary&&wallpaperVisible(settings.timelineMode,settings.opacity,root.dataset.xmLiquid);
     let tone='';readingContext=null;
     if(transparent){
       const nativeDark=luminance(themeRGB)<.179;
@@ -263,9 +270,7 @@
     }
     for(const previous of document.querySelectorAll('[data-xm-nav-stack]'))unmark(previous,'nav-stack');
     for(let parent=panel&&nav?.parentElement;parent&&parent!==panel&&!parent.querySelector('[data-xm-nav-account]');parent=parent.parentElement)mark(parent,'nav-stack');
-    const rgb=sampleWallpaper(panel?.getBoundingClientRect());
-    const luminance=rgb.map(c=>{const value=c/255;return value<=.04045?value/12.92:((value+.055)/1.055)**2.4;}).reduce((sum,c,i)=>sum+c*[.2126,.7152,.0722][i],0);
-    const dark=luminance<.179;
+    const dark=darkRail(panel,'nav');
     const fill=dark?'15 20 25':'255 255 255';
     const vars={'--xm-nav-rgb':fill,'--xm-nav-fill':`rgb(${fill})`,'--xm-nav-text':dark?'#eff3f4':'#0f1419','--xm-nav-muted':dark?'#b1b8bd':'#4e5962','--xm-nav-hover':dark?'rgb(255 255 255 / .12)':'rgb(0 0 0 / .08)','--xm-nav-opacity':String(settings.sidebarOpacity/100)};
     for(const [key,value] of Object.entries(vars))if(root.style.getPropertyValue(key)!==value)root.style.setProperty(key,value);
@@ -338,13 +343,17 @@
     }
     return null;
   }
+  function darkRail(panel,kind){
+    const transparent=wallpaperVisible(settings.sidebarMode,settings.sidebarOpacity,sidebarStates.get(kind)?.renderer);
+    return luminance(transparent?sampleWallpaper(panel?.getBoundingClientRect()):themeRGB)<.179;
+  }
   function updateSidebarTheme(sidebar){
     const native=sidebar&&[...sidebar.querySelectorAll('div,section')].filter(e=>!e.closest('.lg-surface'));
     const panel=native?.find(e=>['sticky','fixed'].includes(getComputedStyle(e).position))||native?.find(e=>e.parentElement===sidebar)||null;
     for(const previous of document.querySelectorAll('[data-xm-sidebar-surface]'))if(previous!==panel)unmark(previous,'sidebar-surface');
     mark(panel,'sidebar-surface');
     if(!sidebar)return;
-    const dark=luminance(sampleWallpaper(sidebar.getBoundingClientRect()))<.179;
+    const dark=darkRail(sidebar,'right');
     const vars={'--xm-rail-rgb':dark?'15 20 25':'255 255 255','--xm-rail-text':dark?'#eff3f4':'#0f1419','--xm-rail-muted':dark?'#b1b8bd':'#4e5962','--xm-rail-opacity':String(settings.sidebarOpacity/100)};
     for(const [key,value] of Object.entries(vars))if(sidebar.style.getPropertyValue(key)!==value)sidebar.style.setProperty(key,value);
     const cards=new Set(sidebar.querySelectorAll('section,aside,[style*="background-color"],[data-xm-sidebar-card]'));
@@ -664,7 +673,7 @@
     }else if(originalTitle){if(document.title===cleanTitle)document.title=originalTitle;originalTitle='';cleanTitle='';}
     if(alignSidebarEdges(primary,nav))updateNavTheme(nav);
     updateSidebarTheme(sidebar);
-    updateReadingTheme(primary);scanVideos();scanPostTimes(document);scanMediaGrid(document);ensurePostTimeTick();mediaDownloader?.update();liquid?.update(primary);
+    liquid?.update(primary);updateReadingTheme(primary);scanVideos();scanPostTimes(document);scanMediaGrid(document);ensurePostTimeTick();mediaDownloader?.update();
     for(const effect of sidebarLiquids){
       const panel=document.querySelector(effect.selector);
       // With only the floating search left of the sidebar, the search box draws its own glass instead of the panel.
