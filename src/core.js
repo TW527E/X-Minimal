@@ -72,7 +72,8 @@
     sidebarMode: 'liquid', sidebarOpacity: 42, sidebarBlur: 20, sidebarLite: false, sidebarTier: 'auto', magneticCursor: false, hideNativeCursor: false,
     ignoreReducedTransparency: false,
     showBackground: true, floatingSidebars: true, autoCollapseNav: true,
-    navRadius: 24, sidebarRadius: 24, timelineRadius: 28, floatingRadius: 16, itemRadius: 12
+    navRadius: 24, sidebarRadius: 24, timelineRadius: 28, floatingRadius: 16, itemRadius: 12,
+    expContentVisibility: false, expDisableAnimations: false, expDeferMedia: false, expContainOffscreen: false
   };
 
   function imageValue(value) {

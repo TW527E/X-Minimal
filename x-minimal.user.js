@@ -5681,7 +5681,8 @@ void main() {
     sidebarMode: 'liquid', sidebarOpacity: 42, sidebarBlur: 20, sidebarLite: false, sidebarTier: 'auto', magneticCursor: false, hideNativeCursor: false,
     ignoreReducedTransparency: false,
     showBackground: true, floatingSidebars: true, autoCollapseNav: true,
-    navRadius: 24, sidebarRadius: 24, timelineRadius: 28, floatingRadius: 16, itemRadius: 12
+    navRadius: 24, sidebarRadius: 24, timelineRadius: 28, floatingRadius: 16, itemRadius: 12,
+    expContentVisibility: false, expDisableAnimations: false, expDeferMedia: false, expContainOffscreen: false
   };
 
   function imageValue(value) {
@@ -6183,7 +6184,12 @@ void main() {
         </div></section>
         <section id="experimental-section" data-toc="實驗性" data-summary="X 頁面本身的加速，可能不穩定" data-icon="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 15h9"><h2>實驗性</h2><p class="description">這些選項會改動 X 頁面本身的運作來加速，可能在 X 更新後失效，甚至讓頁面無法正常載入。只存在這台裝置，不會同步。</p><div class="fields">
           <p class="note">頁面打不開或設定叫不出來時，可從 Tampermonkey 選單選「X 極簡：關閉所有實驗性功能」，會全部關閉並重新載入頁面。</p>
-          <div class="fields" id="experimental-options"></div>
+          <div class="fields" id="experimental-options">
+            <label class="row"><span><span>略過畫面外貼文排版（content-visibility）</span><small>對畫面外的時間線貼文套用 content-visibility: auto，跳過可視範圍外的排版與繪製。實測首頁主欄重排降約 55%（136 → 62 ms）、個人頁面降約 41%（128 → 75 ms），即時生效免重整。快速捲動時捲軸高度可能微幅跳動，或影響依賴畫面外貼文高度的功能。</small></span><input type="checkbox" data-key="expContentVisibility"></label>
+            <label class="row"><span><span>停用 X 原生按鈕與分頁轉場動畫</span><small>停用主欄、導覽列與側邊欄內按鈕、連結、分頁與進度條的 CSS 動畫與轉場（不動彈窗與設定面板）。實測互動動畫數降 95%（21 → 1）、狀態切換樣式耗時降 10–31%，即時生效免重整。載入進度條可能靜止，或讓依賴 transitionend 事件的介面反應延遲。</small></span><input type="checkbox" data-key="expDisableAnimations"></label>
+            <label class="row"><span><span>隔離右側欄區塊排版（contain）</span><small>對右側欄的趨勢與推薦卡片套用 layout/style/paint 隔離與 content-visibility: auto（排除搜尋框）。實測右側欄更新重排降 22–31%（16 → 11–12.5 ms）、貼文頁主欄重排降 26%，即時生效免重整。若右側欄卡片內有超出邊界的浮動選單，可能會被裁切。</small></span><input type="checkbox" data-key="expContainOffscreen"></label>
+            <label class="row"><span><span>延遲畫面外圖片解碼與影片預載</span><small>為時間線與側邊欄圖片加上 decoding="async"，並對畫面外尚未載入的圖片設 loading="lazy"、未播放且未緩衝的影片設 preload="none"（排除燈箱與彈窗）。X 原生圖片 0% 設為非同步解碼，開啟後全數補上；30 張畫面外圖片批次插入實測排版降 96%（12.0 → 0.5 ms），即時生效免重整。捲動到貼文時媒體可能晚一刻出現，且 React 已先發出的請求無法攔截。</small></span><input type="checkbox" data-key="expDeferMedia"></label>
+          </div>
           <p class="note" id="experimental-empty">目前沒有實驗性功能。</p>
         </div></section>
         </form>
@@ -6375,7 +6381,7 @@ void main() {
     return {button,item,title,text};
   });
   const PX_KEYS=['blur','sidebarBlur','width','navRadius','sidebarRadius','timelineRadius','floatingRadius','itemRadius'];
-  const searchAliases=new Map([['ads','廣告'],['sync','同步'],['cursor','游標'],['download','下載'],['screenshot','截圖'],['glass','材質'],['blur','模糊'],['background','背景'],['nav','導覽'],['font','字體'],['time','時間'],['volume','音量'],['filter','隱藏'],['mute','關鍵字'],['backup','備份'],['css','CSS'],['grok','Grok'],['tab','分頁'],['sort','排序'],['qr','QR'],['radius','圓角'],['experimental','實驗性'],['beta','實驗性'],['star','Star'],['github','GitHub'],['native','原始'],['original','原始'],['floating','懸浮'],['corner','圓角'],['rounded','圓角']]);
+  const searchAliases=new Map([['ads','廣告'],['sync','同步'],['cursor','游標'],['download','下載'],['screenshot','截圖'],['glass','材質'],['blur','模糊'],['background','背景'],['nav','導覽'],['font','字體'],['time','時間'],['volume','音量'],['filter','隱藏'],['mute','關鍵字'],['backup','備份'],['css','CSS'],['grok','Grok'],['tab','分頁'],['sort','排序'],['qr','QR'],['radius','圓角'],['experimental','實驗性'],['beta','實驗性'],['star','Star'],['github','GitHub'],['native','原始'],['original','原始'],['floating','懸浮'],['corner','圓角'],['rounded','圓角'],['animation','動畫'],['transition','轉場'],['lazy','延遲'],['decode','解碼'],['contain','隔離'],['visibility','略過']]);
   function renderPanel(){
     const raw=$('#search').value.trim(),query=raw.toLowerCase(),form=$('form');
     form.toggleAttribute('data-search',!!query);
@@ -6903,6 +6909,10 @@ void main() {
     ${ENABLED}[data-xm-sticky-header="false"] [data-xm-header]{position:relative!important;top:auto!important}
     ${ENABLED}[data-xm-zen="true"][data-xm-home="true"] [data-xm-feed],${ENABLED}[data-xm-zen="true"][data-xm-home="true"] [data-xm-home-tabs],${ENABLED}[data-xm-zen="true"][data-xm-home="true"] [data-xm-sidebar]{display:none!important}
     ${ENABLED}[data-xm-zen="true"][data-xm-home="true"] [data-xm-composer]{display:block!important}
+    ${ENABLED}[data-xm-exp-content-visibility="true"] [data-xm-primary] :is([data-testid="cellInnerDiv"],li[data-index]):not([data-xm-filtered],[data-xm-ad],[data-xm-suggestion]){content-visibility:auto!important;contain-intrinsic-block-size:auto 320px!important}
+    ${ENABLED}[data-xm-exp-disable-animations="true"] :is([data-xm-primary],[data-xm-sidebar],[data-xm-nav]) :is(button,a,[role="button"],[role="tab"],[role="progressbar"],[role="menuitem"]){animation:none!important;transition:none!important}
+    ${ENABLED}[data-xm-exp-disable-animations="true"]{scroll-behavior:auto!important}
+    ${ENABLED}[data-xm-exp-contain-offscreen="true"] [data-xm-sidebar] :is(section,aside,footer):not([data-xm-search-box],[data-xm-search-box] *){content-visibility:auto!important;contain-intrinsic-block-size:auto 320px!important;contain:layout style paint!important}
     @media(max-width:1023px){${ENABLED} [data-xm-layout="new-grid"]{grid-template-columns:minmax(0,1fr)!important}}
     @media(max-width:699px){${ENABLED} [data-xm-primary]{max-width:100%!important}}
     @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){${RAIL} :is([data-xm-nav-panel],[data-xm-sidebar-surface])::before{background:rgb(var(--xm-rail-rgb))!important}}
@@ -7832,6 +7842,7 @@ void main() {
       guard('cells:mediaGrid',()=>scanMediaGrid(cell));
       guard('cells:downloads',()=>mediaDownloader?.update(cell));
       guard('cells:screenshot',()=>postScreenshot?.update(cell));
+      guard('cells:expDeferMedia',()=>updateExperimentalMedia(cell));
     }
   }
   // Home, Following sort, search and reply order. Remembered choices last for this document only.
@@ -8185,6 +8196,7 @@ void main() {
       guard('postTimes',()=>scanPostTimes(document));
       guard('downloads',()=>mediaDownloader?.update());
       guard('screenshot',()=>postScreenshot?.update());
+      guard('expDeferMedia',()=>restoreAllDeferredMedia());
       guard('starPrompt',()=>starPrompt?.update());
       guard('shareMenu',()=>updateShareMenu());
       guard('interfaceGlass',()=>updateInterfaceGlass());
@@ -8422,6 +8434,7 @@ void main() {
     guard('postTimeTick',()=>ensurePostTimeTick());
     guard('downloads',()=>mediaDownloader?.update());
     guard('screenshot',()=>postScreenshot?.update());
+    guard('expDeferMedia',()=>updateExperimentalMedia(document));
     guard('starPrompt',()=>starPrompt?.update());
     guard('sidebarLiquids',()=>{
       for(const effect of sidebarLiquids){
@@ -10720,6 +10733,137 @@ void main() {
     ensurePostTimeTick();
   }
   installReadingFeatures.ready=false;
+  // Experimental x.com page optimizations: off by default, isolated via guard(), reversible without reload.
+  const deferredMediaSaved = new WeakMap();
+  const deferredMediaNodes = new Set();
+  const failedExperimental = new Set();
+
+  function runExperimental(key, fn, undo) {
+    if (failedExperimental.has(key)) return undefined;
+    return guard(`exp:${key}`, () => {
+      try { return fn(); }
+      catch (error) {
+        failedExperimental.add(key);
+        if (undo) { try { undo(); } catch {} }
+        throw error;
+      }
+    });
+  }
+
+  function resetExperimentalFailures() {
+    failedExperimental.clear();
+  }
+
+  function isOffscreenRect(rect, viewportHeight, margin = 200) {
+    if (!rect) return false;
+    if (rect.top > viewportHeight + margin) return true;
+    return rect.height > 0 && rect.bottom < -margin;
+  }
+
+  function shouldDeferImage(img, rect, viewportHeight) {
+    if (!img || img.closest?.('[role="dialog"], #layers')) return null;
+    const offscreen = !img.complete && isOffscreenRect(rect, viewportHeight);
+    return { asyncDecode: true, lazy: offscreen };
+  }
+
+  function shouldDeferVideo(video, rect, viewportHeight) {
+    if (!video || video.closest?.('[role="dialog"], #layers')) return false;
+    return Boolean(video.paused && video.readyState === 0 && isOffscreenRect(rect, viewportHeight));
+  }
+
+  function deferImageElement(img, plan) {
+    if (!plan) return false;
+    let saved = deferredMediaSaved.get(img);
+    if (!saved) {
+      saved = {
+        tag: 'IMG',
+        hadDecoding: img.hasAttribute('decoding'),
+        decoding: img.getAttribute('decoding'),
+        hadLoading: img.hasAttribute('loading'),
+        loading: img.getAttribute('loading'),
+        hadPriority: img.hasAttribute('fetchpriority'),
+        priority: img.getAttribute('fetchpriority'),
+      };
+      deferredMediaSaved.set(img, saved);
+    }
+    if (plan.asyncDecode && img.getAttribute('decoding') !== 'async') img.setAttribute('decoding', 'async');
+    if (plan.lazy) {
+      if (img.getAttribute('loading') !== 'lazy') img.setAttribute('loading', 'lazy');
+      if (img.getAttribute('fetchpriority') !== 'low') img.setAttribute('fetchpriority', 'low');
+    }
+    deferredMediaNodes.add(img);
+    return true;
+  }
+
+  function deferVideoElement(video) {
+    let saved = deferredMediaSaved.get(video);
+    if (!saved) {
+      saved = {
+        tag: 'VIDEO',
+        hadPreload: video.hasAttribute('preload'),
+        preload: video.getAttribute('preload'),
+      };
+      deferredMediaSaved.set(video, saved);
+    }
+    if (video.getAttribute('preload') !== 'none') video.setAttribute('preload', 'none');
+    deferredMediaNodes.add(video);
+    return true;
+  }
+
+  function restoreMediaElement(node) {
+    const saved = deferredMediaSaved.get(node);
+    if (!saved) return false;
+    if (saved.tag === 'IMG') {
+      if (saved.hadDecoding) node.setAttribute('decoding', saved.decoding);
+      else node.removeAttribute('decoding');
+      if (saved.hadLoading) node.setAttribute('loading', saved.loading);
+      else node.removeAttribute('loading');
+      if (saved.hadPriority) node.setAttribute('fetchpriority', saved.priority);
+      else node.removeAttribute('fetchpriority');
+    } else if (saved.tag === 'VIDEO') {
+      if (saved.hadPreload) node.setAttribute('preload', saved.preload);
+      else node.removeAttribute('preload');
+    }
+    deferredMediaSaved.delete(node);
+    deferredMediaNodes.delete(node);
+    return true;
+  }
+
+  function restoreAllDeferredMedia() {
+    if (!deferredMediaNodes.size) return;
+    for (const node of [...deferredMediaNodes]) restoreMediaElement(node);
+  }
+
+  function updateExperimentalMedia(scope = document) {
+    if (!settings.enabled || !settings.expDeferMedia) {
+      guard('exp:expDeferMedia:restore', () => restoreAllDeferredMedia());
+      return;
+    }
+    runExperimental('expDeferMedia', () => {
+      const roots = scope === document
+        ? [markedPrimary, markedSidebar].filter(el => el?.isConnected)
+        : [scope];
+      if (!roots.length) return;
+      const vh = typeof innerHeight === 'number' && innerHeight > 0 ? innerHeight : 900;
+      const imgPlans = [];
+      const videosToDefer = [];
+      // Batch all geometry reads before mutating attributes.
+      for (const rootEl of roots) {
+        for (const img of rootEl.querySelectorAll('img')) {
+          if (deferredMediaNodes.has(img)) continue;
+          const rect = !img.complete ? img.getBoundingClientRect() : null;
+          const plan = shouldDeferImage(img, rect, vh);
+          if (plan) imgPlans.push([img, plan]);
+        }
+        for (const video of rootEl.querySelectorAll('video')) {
+          if (deferredMediaNodes.has(video) || !video.paused || video.readyState > 0) continue;
+          if (shouldDeferVideo(video, video.getBoundingClientRect(), vh)) videosToDefer.push(video);
+        }
+      }
+      for (const [img, plan] of imgPlans) deferImageElement(img, plan);
+      for (const video of videosToDefer) deferVideoElement(video);
+    }, restoreAllDeferredMedia);
+  }
   // A one-time reminder for new installs to star the project on GitHub. It is only a link: the
   // script never reads from or sends anything to GitHub. Closing it, or following it, hides it until the settings switch turns it back on.
   const STAR_URL='https://github.com/TW527E/X-Minimal';

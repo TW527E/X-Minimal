@@ -671,6 +671,7 @@
       guard('cells:mediaGrid',()=>scanMediaGrid(cell));
       guard('cells:downloads',()=>mediaDownloader?.update(cell));
       guard('cells:screenshot',()=>postScreenshot?.update(cell));
+      guard('cells:expDeferMedia',()=>updateExperimentalMedia(cell));
     }
   }
   // Home, Following sort, search and reply order. Remembered choices last for this document only.
@@ -1024,6 +1025,7 @@
       guard('postTimes',()=>scanPostTimes(document));
       guard('downloads',()=>mediaDownloader?.update());
       guard('screenshot',()=>postScreenshot?.update());
+      guard('expDeferMedia',()=>restoreAllDeferredMedia());
       guard('starPrompt',()=>starPrompt?.update());
       guard('shareMenu',()=>updateShareMenu());
       guard('interfaceGlass',()=>updateInterfaceGlass());
@@ -1261,6 +1263,7 @@
     guard('postTimeTick',()=>ensurePostTimeTick());
     guard('downloads',()=>mediaDownloader?.update());
     guard('screenshot',()=>postScreenshot?.update());
+    guard('expDeferMedia',()=>updateExperimentalMedia(document));
     guard('starPrompt',()=>starPrompt?.update());
     guard('sidebarLiquids',()=>{
       for(const effect of sidebarLiquids){

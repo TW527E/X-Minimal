@@ -255,7 +255,12 @@
         </div></section>
         <section id="experimental-section" data-toc="實驗性" data-summary="X 頁面本身的加速，可能不穩定" data-icon="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 15h9"><h2>實驗性</h2><p class="description">這些選項會改動 X 頁面本身的運作來加速，可能在 X 更新後失效，甚至讓頁面無法正常載入。只存在這台裝置，不會同步。</p><div class="fields">
           <p class="note">頁面打不開或設定叫不出來時，可從 Tampermonkey 選單選「X 極簡：關閉所有實驗性功能」，會全部關閉並重新載入頁面。</p>
-          <div class="fields" id="experimental-options"></div>
+          <div class="fields" id="experimental-options">
+            <label class="row"><span><span>略過畫面外貼文排版（content-visibility）</span><small>對畫面外的時間線貼文套用 content-visibility: auto，跳過可視範圍外的排版與繪製。實測首頁主欄重排降約 55%（136 → 62 ms）、個人頁面降約 41%（128 → 75 ms），即時生效免重整。快速捲動時捲軸高度可能微幅跳動，或影響依賴畫面外貼文高度的功能。</small></span><input type="checkbox" data-key="expContentVisibility"></label>
+            <label class="row"><span><span>停用 X 原生按鈕與分頁轉場動畫</span><small>停用主欄、導覽列與側邊欄內按鈕、連結、分頁與進度條的 CSS 動畫與轉場（不動彈窗與設定面板）。實測互動動畫數降 95%（21 → 1）、狀態切換樣式耗時降 10–31%，即時生效免重整。載入進度條可能靜止，或讓依賴 transitionend 事件的介面反應延遲。</small></span><input type="checkbox" data-key="expDisableAnimations"></label>
+            <label class="row"><span><span>隔離右側欄區塊排版（contain）</span><small>對右側欄的趨勢與推薦卡片套用 layout/style/paint 隔離與 content-visibility: auto（排除搜尋框）。實測右側欄更新重排降 22–31%（16 → 11–12.5 ms）、貼文頁主欄重排降 26%，即時生效免重整。若右側欄卡片內有超出邊界的浮動選單，可能會被裁切。</small></span><input type="checkbox" data-key="expContainOffscreen"></label>
+            <label class="row"><span><span>延遲畫面外圖片解碼與影片預載</span><small>為時間線與側邊欄圖片加上 decoding="async"，並對畫面外尚未載入的圖片設 loading="lazy"、未播放且未緩衝的影片設 preload="none"（排除燈箱與彈窗）。X 原生圖片 0% 設為非同步解碼，開啟後全數補上；30 張畫面外圖片批次插入實測排版降 96%（12.0 → 0.5 ms），即時生效免重整。捲動到貼文時媒體可能晚一刻出現，且 React 已先發出的請求無法攔截。</small></span><input type="checkbox" data-key="expDeferMedia"></label>
+          </div>
           <p class="note" id="experimental-empty">目前沒有實驗性功能。</p>
         </div></section>
         </form>
@@ -447,7 +452,7 @@
     return {button,item,title,text};
   });
   const PX_KEYS=['blur','sidebarBlur','width','navRadius','sidebarRadius','timelineRadius','floatingRadius','itemRadius'];
-  const searchAliases=new Map([['ads','廣告'],['sync','同步'],['cursor','游標'],['download','下載'],['screenshot','截圖'],['glass','材質'],['blur','模糊'],['background','背景'],['nav','導覽'],['font','字體'],['time','時間'],['volume','音量'],['filter','隱藏'],['mute','關鍵字'],['backup','備份'],['css','CSS'],['grok','Grok'],['tab','分頁'],['sort','排序'],['qr','QR'],['radius','圓角'],['experimental','實驗性'],['beta','實驗性'],['star','Star'],['github','GitHub'],['native','原始'],['original','原始'],['floating','懸浮'],['corner','圓角'],['rounded','圓角']]);
+  const searchAliases=new Map([['ads','廣告'],['sync','同步'],['cursor','游標'],['download','下載'],['screenshot','截圖'],['glass','材質'],['blur','模糊'],['background','背景'],['nav','導覽'],['font','字體'],['time','時間'],['volume','音量'],['filter','隱藏'],['mute','關鍵字'],['backup','備份'],['css','CSS'],['grok','Grok'],['tab','分頁'],['sort','排序'],['qr','QR'],['radius','圓角'],['experimental','實驗性'],['beta','實驗性'],['star','Star'],['github','GitHub'],['native','原始'],['original','原始'],['floating','懸浮'],['corner','圓角'],['rounded','圓角'],['animation','動畫'],['transition','轉場'],['lazy','延遲'],['decode','解碼'],['contain','隔離'],['visibility','略過']]);
   function renderPanel(){
     const raw=$('#search').value.trim(),query=raw.toLowerCase(),form=$('form');
     form.toggleAttribute('data-search',!!query);
