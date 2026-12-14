@@ -196,7 +196,7 @@
     return true;
   }
   function sampleWallpaper(rect){
-    if(!settings.enabled||!settings.background||!navImage?.naturalWidth||!rect)return themeRGB;
+    if(!settings.enabled||!shownBackground()||!navImage?.naturalWidth||!rect)return themeRGB;
     const w=innerWidth,h=innerHeight;
     if(!w||!h)return themeRGB;
     let cache=wallpaperSampleCache;
@@ -319,7 +319,7 @@
   const forcedColors=matchMedia('(forced-colors: active)');
   forcedColors.addEventListener?.('change',refresh);
   function wallpaperVisible(mode,opacity,renderer){
-    return settings.enabled&&settings.background&&mode!=='solid'&&opacity<100&&backdropSupported&&!forcedColors.matches&&
+    return settings.enabled&&!!shownBackground()&&mode!=='solid'&&opacity<100&&backdropSupported&&!forcedColors.matches&&
       (!systemReducedTransparency.matches||settings.ignoreReducedTransparency)&&(mode!=='liquid'||renderer!=='solid');
   }
   function updateReadingTheme(primary){
@@ -537,7 +537,7 @@
   }
   const SURFACE='[data-testid="cellInnerDiv"], [data-testid="tweet"], [data-testid="primaryColumn"] > div, .bg-primary, [class~="bg-primary/80"]';
   function collectSurfaces(scope,into){
-    if(!settings.enabled||!settings.background||settings.timelineMode==='solid')return;
+    if(!settings.enabled||!shownBackground()||settings.timelineMode==='solid')return;
     const themeBg=`rgb(${themeRGB.join(',')})`;
     if(scope.matches(SURFACE)&&isReadingSurface(scope))into.add(scope);
     for(const element of scope.querySelectorAll(SURFACE))if(isReadingSurface(element))into.add(element);

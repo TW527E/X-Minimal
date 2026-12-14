@@ -14,7 +14,7 @@
         image.onerror=()=>{clearTimeout(timeout);reject(new Error('圖片載入失敗，請確認網址可直接顯示圖片。'));};
         image.src=valid;
       });
-      if(request===imageRequest) commit({...settings,background:valid});
+      if(request===imageRequest) commit({...settings,background:valid,showBackground:true});
     } catch(error) { if(request===imageRequest) status(error.message,true); }
   }
   $('#apply-url').addEventListener('click',()=>setImage($('#image-url').value));

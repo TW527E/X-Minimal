@@ -71,7 +71,7 @@
     navAlignLeft: false, rightAlignSidebar: false, readingTextTone: 'auto',
     sidebarMode: 'liquid', sidebarOpacity: 42, sidebarBlur: 20, sidebarLite: false, sidebarTier: 'auto', magneticCursor: false, hideNativeCursor: false,
     ignoreReducedTransparency: false,
-    floatingSidebars: true, autoCollapseNav: true,
+    showBackground: true, floatingSidebars: true, autoCollapseNav: true,
     navRadius: 24, sidebarRadius: 24, timelineRadius: 28, floatingRadius: 16, itemRadius: 12
   };
 
@@ -138,6 +138,8 @@
   try { settings = normalize(GM_getValue(KEY, DEFAULTS)); }
   catch { settings = normalize(DEFAULTS); storageError = '讀取 Tampermonkey storage 失敗，暫用預設值。'; }
   const validVolume=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=1;
+  // The wallpaper in use: the saved image stays when it is switched off.
+  const shownBackground=()=>settings.showBackground?settings.background:'';
   let videoVolume=null,audioBalance=null,mediaDownloader=null,postScreenshot=null,starPrompt=null;
   try { const value=GM_getValue(AUDIO_KEY,null);if(validVolume(value))videoVolume=value; }
   catch { storageError='讀取影片音量失敗，暫用播放器原始音量。'; }

@@ -8,20 +8,20 @@
     root.dataset.xmMode=settings.timelineMode;
     root.dataset.xmSidebarMode=settings.sidebarMode;
     root.dataset.xmPostTime=settings.postTimeMode;
-    root.dataset.xmImage=String(!!settings.background);
+    root.dataset.xmImage=String(!!shownBackground());
     root.style.setProperty('--xm-width',`${settings.width}px`);
     root.style.setProperty('--xm-opacity',settings.opacity/100);
     root.style.setProperty('--xm-blur',`${settings.blur}px`);
     root.style.setProperty('--xm-sidebar-blur',`${settings.sidebarBlur}px`);
     root.style.setProperty('--xm-sidebar-opacity',settings.sidebarOpacity/100);
     for(const key of ['navRadius','sidebarRadius','timelineRadius','floatingRadius','itemRadius'])root.style.setProperty(`--xm-${key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())}`,`${settings[key]}px`);
-    wallpaper.style.backgroundImage=settings.background?`url(${JSON.stringify(settings.background)})`:'none';
+    wallpaper.style.backgroundImage=shownBackground()?`url(${JSON.stringify(shownBackground())})`:'none';
     wallpaper.style.filter=`brightness(${1-settings.backgroundDim/100})`;
     wallpaper.style.backgroundSize=settings.backgroundFit==='repeat'?'auto':settings.backgroundFit;
     wallpaper.style.backgroundRepeat=settings.backgroundFit==='repeat'?'repeat':'no-repeat';
     wallpaper.style.backgroundPosition=settings.backgroundPosition;
-    if(navImageSource!==settings.background){
-      navImageSource=settings.background;navImage=null;wallpaperImage=null;
+    if(navImageSource!==shownBackground()){
+      navImageSource=shownBackground();navImage=null;wallpaperImage=null;
       if(navImageSource){
         const source=navImageSource,image=new Image();wallpaperImage=image;
         if(source.startsWith('https:'))image.crossOrigin='anonymous';

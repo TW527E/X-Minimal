@@ -5,7 +5,7 @@
   function glassEngineName(state){return state.engine==='composite'?'完整折射（合成器）':'完整折射（WebGL）';}
   function syncSidebarLiquidUI(){
     const names={blur:'毛玻璃',solid:'實色背景',off:'未顯示'};
-    const text=(!settings.background?'兩側：設定背景圖片後才會套用折射':sidebarLiquids.map(effect=>{
+    const text=(!shownBackground()?'兩側：設定背景圖片後才會套用折射':sidebarLiquids.map(effect=>{
       const state=sidebarStates.get(effect.kind);
       return `${effect.label}：${state?.renderer==='webgl'?glassEngineName(state):names[state?.renderer||'off']}${state?.reason?' · '+state.reason:''}`;
     }).join('；'))+([...interfaceGlass.values()].some(record=>['blur','solid'].includes(record.state?.renderer))?'；浮窗／分頁：輕量模式':'');
@@ -17,7 +17,7 @@
     if((root.dataset.xmLiquid==='solid')!==(state.renderer==='solid'))queueMicrotask(schedule);
     root.dataset.xmLiquid=state.renderer;
     root.dataset.xmLiquidFade=String(state.fade);
-    const name=state.renderer==='webgl'?glassEngineName(state):{blur:'毛玻璃',solid:'實色背景',off:settings.background?'此頁面未套用效果':'請先選擇背景圖片'}[state.renderer];
+    const name=state.renderer==='webgl'?glassEngineName(state):{blur:'毛玻璃',solid:'實色背景',off:shownBackground()?'此頁面未套用效果':settings.background?'背景圖片已關閉':'請先選擇背景圖片'}[state.renderer];
     $('#liquid-state').textContent=`目前：${name}${reason?' · '+reason:''}`;
   },{radius:()=>settings.timelineRadius});
   function updateUtilityGlass(utility){
@@ -53,7 +53,7 @@
     if(main){
       const page=chatRoot&&[...chatRoot.children].find(e=>e.tagName==='DIV')||main;
       nextPageGlasses.add(page);
-      if(settings.enabled&&settings.background&&settings.sidebarMode!=='solid'){
+      if(settings.enabled&&shownBackground()&&settings.sidebarMode!=='solid'){
         for(let e=page===main?main:chatRoot.host;e&&e!==document.body;e=e.parentElement)nextUtilityPaths.add(e);
       }
     }

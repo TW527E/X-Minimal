@@ -48,7 +48,7 @@
     function render(){
       if(disposed)return;
       const s=getSettings();
-      if(!s.enabled||s.timelineMode!=='liquid'||!s.background||!target?.isConnected){detach();emit('off');return;}
+      if(!s.enabled||s.timelineMode!=='liquid'||!(s.showBackground&&s.background)||!target?.isConnected){detach();emit('off');return;}
       const glass=glassGroup(group,s);
       if(!glass){detach();emit('blur','image-unavailable');return;}
       if(attached&&attached.lib!==glass.lib)detach();

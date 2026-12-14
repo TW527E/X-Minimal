@@ -125,7 +125,7 @@
           <h3 class="group-label">預設組合</h3>
           <p class="note">按一下就套用，只變更列出的項目，可復原上一次套用的組合。</p>
           <button type="button" class="link-row" id="preset-reading"><span><span>閱讀</span><small>開啟時間線水平置中，隱藏右側趨勢與推薦欄。</small></span><span class="value">套用</span></button>
-          <button type="button" class="link-row" id="preset-native"><span><span>原始 X 外觀</span><small>關閉圓角卡片、懸浮側欄、Liquid Glass、毛玻璃、自動收起與游標特效，時間線寬度回到 600 px。過濾、下載、截圖等功能維持原狀。</small></span><span class="value">套用</span></button>
+          <button type="button" class="link-row" id="preset-native"><span><span>原始 X 外觀</span><small>隱藏背景圖片（圖片仍保留），關閉圓角卡片、懸浮側欄、Liquid Glass、毛玻璃、自動收起與游標特效，時間線寬度回到 600 px。過濾、下載、截圖等功能維持原狀。</small></span><span class="value">套用</span></button>
           <button type="button" class="link-row" id="preset-low"><span><span>低特效</span><small>將時間線和側欄、分頁與浮窗背景改為實色，關閉磁吸與文字游標。</small></span><span class="value">套用</span></button>
           <div class="buttons"><button type="button" class="action" id="preset-undo" hidden>復原</button></div>
           <p class="note">初次安裝時預設隱藏右側推薦欄、廣告、推薦追蹤與主題、瀏覽次數和 Grok，並收起 ${DEFAULTS.navHidden.length} 個導覽項目。同一瀏覽器設定檔內的 X 帳號共用這些設定。</p>
@@ -133,6 +133,7 @@
         <section data-toc="外觀" data-summary="背景圖片、時間線與側欄材質、圓角、文字、游標" data-icon="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM21 16l-5-5-9 9M11 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"><h2>外觀</h2><p class="description">背景留在頁面兩側；時間線與側欄可分別保留實色，或透出背景。</p><div class="fields" id="appearance">
           <div id="preview" aria-label="時間線背景預覽"><article><strong>你的時間線</strong><p>保留清晰文字與原始媒體。</p></article></div>
           <h3 class="group-label">背景圖片</h3>
+          <label class="row"><span><span>顯示背景圖片</span><small>關閉後頁面回到 X 原本的底色，已選的圖片會保留，之後可再開啟。</small></span><input type="checkbox" data-key="showBackground"></label>
           <div id="image-row"><span id="image-thumb" aria-hidden="true"></span><span><span id="image-state"></span><small>本機圖片上限 6 MiB，與設定一起存在 Tampermonkey storage</small></span><button type="button" class="action" id="pick-image">選擇本機圖片</button><button type="button" class="action danger" id="clear-image">移除</button></div>
           <label class="field">或使用圖片網址<span class="url-row"><input type="url" id="image-url" placeholder="https://…" autocomplete="off"><button type="button" class="action" id="apply-url">套用</button></span></label>
           <input type="file" id="image-file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" hidden>
@@ -352,7 +353,7 @@
     label.append(input,icon,text); $('#nav-options').append(label);
   }
   // Only how X looks: filters, downloads, screenshots and other features keep their state.
-  const NATIVE_LOOK={floatingSidebars:false,autoCollapseNav:false,navLabels:'always',timelineMode:'solid',sidebarMode:'solid',magneticCursor:false,hideNativeCursor:false,
+  const NATIVE_LOOK={showBackground:false,floatingSidebars:false,autoCollapseNav:false,navLabels:'always',timelineMode:'solid',sidebarMode:'solid',magneticCursor:false,hideNativeCursor:false,
     width:600,centerTimeline:false,navAlignLeft:false,rightAlignSidebar:false,centerNav:false,removeBorders:false,removePostBorders:false,transparentSearch:false,systemFont:false};
   for(const [id,patch] of [['preset-reading',{centerTimeline:true,hideSidebar:true}],['preset-low',{timelineMode:'solid',sidebarMode:'solid',magneticCursor:false}],['preset-native',NATIVE_LOOK]]){
     const button=$('#'+id),name=button.querySelector('span>span').textContent,undo=$('#preset-undo');

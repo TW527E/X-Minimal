@@ -5680,7 +5680,7 @@ void main() {
     navAlignLeft: false, rightAlignSidebar: false, readingTextTone: 'auto',
     sidebarMode: 'liquid', sidebarOpacity: 42, sidebarBlur: 20, sidebarLite: false, sidebarTier: 'auto', magneticCursor: false, hideNativeCursor: false,
     ignoreReducedTransparency: false,
-    floatingSidebars: true, autoCollapseNav: true,
+    showBackground: true, floatingSidebars: true, autoCollapseNav: true,
     navRadius: 24, sidebarRadius: 24, timelineRadius: 28, floatingRadius: 16, itemRadius: 12
   };
 
@@ -5747,6 +5747,8 @@ void main() {
   try { settings = normalize(GM_getValue(KEY, DEFAULTS)); }
   catch { settings = normalize(DEFAULTS); storageError = '讀取 Tampermonkey storage 失敗，暫用預設值。'; }
   const validVolume=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=1;
+  // The wallpaper in use: the saved image stays when it is switched off.
+  const shownBackground=()=>settings.showBackground?settings.background:'';
   let videoVolume=null,audioBalance=null,mediaDownloader=null,postScreenshot=null,starPrompt=null;
   try { const value=GM_getValue(AUDIO_KEY,null);if(validVolume(value))videoVolume=value; }
   catch { storageError='讀取影片音量失敗，暫用播放器原始音量。'; }
@@ -5893,7 +5895,7 @@ void main() {
           <h3 class="group-label">預設組合</h3>
           <p class="note">按一下就套用，只變更列出的項目，可復原上一次套用的組合。</p>
           <button type="button" class="link-row" id="preset-reading"><span><span>閱讀</span><small>開啟時間線水平置中，隱藏右側趨勢與推薦欄。</small></span><span class="value">套用</span></button>
-          <button type="button" class="link-row" id="preset-native"><span><span>原始 X 外觀</span><small>關閉圓角卡片、懸浮側欄、Liquid Glass、毛玻璃、自動收起與游標特效，時間線寬度回到 600 px。過濾、下載、截圖等功能維持原狀。</small></span><span class="value">套用</span></button>
+          <button type="button" class="link-row" id="preset-native"><span><span>原始 X 外觀</span><small>隱藏背景圖片（圖片仍保留），關閉圓角卡片、懸浮側欄、Liquid Glass、毛玻璃、自動收起與游標特效，時間線寬度回到 600 px。過濾、下載、截圖等功能維持原狀。</small></span><span class="value">套用</span></button>
           <button type="button" class="link-row" id="preset-low"><span><span>低特效</span><small>將時間線和側欄、分頁與浮窗背景改為實色，關閉磁吸與文字游標。</small></span><span class="value">套用</span></button>
           <div class="buttons"><button type="button" class="action" id="preset-undo" hidden>復原</button></div>
           <p class="note">初次安裝時預設隱藏右側推薦欄、廣告、推薦追蹤與主題、瀏覽次數和 Grok，並收起 ${DEFAULTS.navHidden.length} 個導覽項目。同一瀏覽器設定檔內的 X 帳號共用這些設定。</p>
@@ -5901,6 +5903,7 @@ void main() {
         <section data-toc="外觀" data-summary="背景圖片、時間線與側欄材質、圓角、文字、游標" data-icon="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM21 16l-5-5-9 9M11 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"><h2>外觀</h2><p class="description">背景留在頁面兩側；時間線與側欄可分別保留實色，或透出背景。</p><div class="fields" id="appearance">
           <div id="preview" aria-label="時間線背景預覽"><article><strong>你的時間線</strong><p>保留清晰文字與原始媒體。</p></article></div>
           <h3 class="group-label">背景圖片</h3>
+          <label class="row"><span><span>顯示背景圖片</span><small>關閉後頁面回到 X 原本的底色，已選的圖片會保留，之後可再開啟。</small></span><input type="checkbox" data-key="showBackground"></label>
           <div id="image-row"><span id="image-thumb" aria-hidden="true"></span><span><span id="image-state"></span><small>本機圖片上限 6 MiB，與設定一起存在 Tampermonkey storage</small></span><button type="button" class="action" id="pick-image">選擇本機圖片</button><button type="button" class="action danger" id="clear-image">移除</button></div>
           <label class="field">或使用圖片網址<span class="url-row"><input type="url" id="image-url" placeholder="https://…" autocomplete="off"><button type="button" class="action" id="apply-url">套用</button></span></label>
           <input type="file" id="image-file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" hidden>
@@ -6120,7 +6123,7 @@ void main() {
     label.append(input,icon,text); $('#nav-options').append(label);
   }
   // Only how X looks: filters, downloads, screenshots and other features keep their state.
-  const NATIVE_LOOK={floatingSidebars:false,autoCollapseNav:false,navLabels:'always',timelineMode:'solid',sidebarMode:'solid',magneticCursor:false,hideNativeCursor:false,
+  const NATIVE_LOOK={showBackground:false,floatingSidebars:false,autoCollapseNav:false,navLabels:'always',timelineMode:'solid',sidebarMode:'solid',magneticCursor:false,hideNativeCursor:false,
     width:600,centerTimeline:false,navAlignLeft:false,rightAlignSidebar:false,centerNav:false,removeBorders:false,removePostBorders:false,transparentSearch:false,systemFont:false};
   for(const [id,patch] of [['preset-reading',{centerTimeline:true,hideSidebar:true}],['preset-low',{timelineMode:'solid',sidebarMode:'solid',magneticCursor:false}],['preset-native',NATIVE_LOOK]]){
     const button=$('#'+id),name=button.querySelector('span>span').textContent,undo=$('#preset-undo');
@@ -6430,7 +6433,7 @@ void main() {
         image.onerror=()=>{clearTimeout(timeout);reject(new Error('圖片載入失敗，請確認網址可直接顯示圖片。'));};
         image.src=valid;
       });
-      if(request===imageRequest) commit({...settings,background:valid});
+      if(request===imageRequest) commit({...settings,background:valid,showBackground:true});
     } catch(error) { if(request===imageRequest) status(error.message,true); }
   }
   $('#apply-url').addEventListener('click',()=>setImage($('#image-url').value));
@@ -6479,20 +6482,20 @@ void main() {
     root.dataset.xmMode=settings.timelineMode;
     root.dataset.xmSidebarMode=settings.sidebarMode;
     root.dataset.xmPostTime=settings.postTimeMode;
-    root.dataset.xmImage=String(!!settings.background);
+    root.dataset.xmImage=String(!!shownBackground());
     root.style.setProperty('--xm-width',`${settings.width}px`);
     root.style.setProperty('--xm-opacity',settings.opacity/100);
     root.style.setProperty('--xm-blur',`${settings.blur}px`);
     root.style.setProperty('--xm-sidebar-blur',`${settings.sidebarBlur}px`);
     root.style.setProperty('--xm-sidebar-opacity',settings.sidebarOpacity/100);
     for(const key of ['navRadius','sidebarRadius','timelineRadius','floatingRadius','itemRadius'])root.style.setProperty(`--xm-${key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())}`,`${settings[key]}px`);
-    wallpaper.style.backgroundImage=settings.background?`url(${JSON.stringify(settings.background)})`:'none';
+    wallpaper.style.backgroundImage=shownBackground()?`url(${JSON.stringify(shownBackground())})`:'none';
     wallpaper.style.filter=`brightness(${1-settings.backgroundDim/100})`;
     wallpaper.style.backgroundSize=settings.backgroundFit==='repeat'?'auto':settings.backgroundFit;
     wallpaper.style.backgroundRepeat=settings.backgroundFit==='repeat'?'repeat':'no-repeat';
     wallpaper.style.backgroundPosition=settings.backgroundPosition;
-    if(navImageSource!==settings.background){
-      navImageSource=settings.background;navImage=null;wallpaperImage=null;
+    if(navImageSource!==shownBackground()){
+      navImageSource=shownBackground();navImage=null;wallpaperImage=null;
       if(navImageSource){
         const source=navImageSource,image=new Image();wallpaperImage=image;
         if(source.startsWith('https:'))image.crossOrigin='anonymous';
@@ -7186,7 +7189,7 @@ void main() {
     return true;
   }
   function sampleWallpaper(rect){
-    if(!settings.enabled||!settings.background||!navImage?.naturalWidth||!rect)return themeRGB;
+    if(!settings.enabled||!shownBackground()||!navImage?.naturalWidth||!rect)return themeRGB;
     const w=innerWidth,h=innerHeight;
     if(!w||!h)return themeRGB;
     let cache=wallpaperSampleCache;
@@ -7309,7 +7312,7 @@ void main() {
   const forcedColors=matchMedia('(forced-colors: active)');
   forcedColors.addEventListener?.('change',refresh);
   function wallpaperVisible(mode,opacity,renderer){
-    return settings.enabled&&settings.background&&mode!=='solid'&&opacity<100&&backdropSupported&&!forcedColors.matches&&
+    return settings.enabled&&!!shownBackground()&&mode!=='solid'&&opacity<100&&backdropSupported&&!forcedColors.matches&&
       (!systemReducedTransparency.matches||settings.ignoreReducedTransparency)&&(mode!=='liquid'||renderer!=='solid');
   }
   function updateReadingTheme(primary){
@@ -7527,7 +7530,7 @@ void main() {
   }
   const SURFACE='[data-testid="cellInnerDiv"], [data-testid="tweet"], [data-testid="primaryColumn"] > div, .bg-primary, [class~="bg-primary/80"]';
   function collectSurfaces(scope,into){
-    if(!settings.enabled||!settings.background||settings.timelineMode==='solid')return;
+    if(!settings.enabled||!shownBackground()||settings.timelineMode==='solid')return;
     const themeBg=`rgb(${themeRGB.join(',')})`;
     if(scope.matches(SURFACE)&&isReadingSurface(scope))into.add(scope);
     for(const element of scope.querySelectorAll(SURFACE))if(isReadingSurface(element))into.add(element);
@@ -8380,7 +8383,7 @@ void main() {
     function render(){
       if(disposed)return;
       const s=getSettings();
-      if(!s.enabled||s.timelineMode!=='liquid'||!s.background||!target?.isConnected){detach();emit('off');return;}
+      if(!s.enabled||s.timelineMode!=='liquid'||!(s.showBackground&&s.background)||!target?.isConnected){detach();emit('off');return;}
       const glass=glassGroup(group,s);
       if(!glass){detach();emit('blur','image-unavailable');return;}
       if(attached&&attached.lib!==glass.lib)detach();
@@ -10513,7 +10516,7 @@ void main() {
   function glassEngineName(state){return state.engine==='composite'?'完整折射（合成器）':'完整折射（WebGL）';}
   function syncSidebarLiquidUI(){
     const names={blur:'毛玻璃',solid:'實色背景',off:'未顯示'};
-    const text=(!settings.background?'兩側：設定背景圖片後才會套用折射':sidebarLiquids.map(effect=>{
+    const text=(!shownBackground()?'兩側：設定背景圖片後才會套用折射':sidebarLiquids.map(effect=>{
       const state=sidebarStates.get(effect.kind);
       return `${effect.label}：${state?.renderer==='webgl'?glassEngineName(state):names[state?.renderer||'off']}${state?.reason?' · '+state.reason:''}`;
     }).join('；'))+([...interfaceGlass.values()].some(record=>['blur','solid'].includes(record.state?.renderer))?'；浮窗／分頁：輕量模式':'');
@@ -10525,7 +10528,7 @@ void main() {
     if((root.dataset.xmLiquid==='solid')!==(state.renderer==='solid'))queueMicrotask(schedule);
     root.dataset.xmLiquid=state.renderer;
     root.dataset.xmLiquidFade=String(state.fade);
-    const name=state.renderer==='webgl'?glassEngineName(state):{blur:'毛玻璃',solid:'實色背景',off:settings.background?'此頁面未套用效果':'請先選擇背景圖片'}[state.renderer];
+    const name=state.renderer==='webgl'?glassEngineName(state):{blur:'毛玻璃',solid:'實色背景',off:shownBackground()?'此頁面未套用效果':settings.background?'背景圖片已關閉':'請先選擇背景圖片'}[state.renderer];
     $('#liquid-state').textContent=`目前：${name}${reason?' · '+reason:''}`;
   },{radius:()=>settings.timelineRadius});
   function updateUtilityGlass(utility){
@@ -10561,7 +10564,7 @@ void main() {
     if(main){
       const page=chatRoot&&[...chatRoot.children].find(e=>e.tagName==='DIV')||main;
       nextPageGlasses.add(page);
-      if(settings.enabled&&settings.background&&settings.sidebarMode!=='solid'){
+      if(settings.enabled&&shownBackground()&&settings.sidebarMode!=='solid'){
         for(let e=page===main?main:chatRoot.host;e&&e!==document.body;e=e.parentElement)nextUtilityPaths.add(e);
       }
     }
