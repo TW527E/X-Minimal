@@ -2776,6 +2776,7 @@ void main() {
 		const ignore = options.ignore === "" ? "" : validateSelector(options.ignore ?? DEFAULT_IGNORE, "ignore");
 		const resolveFn = options.resolve;
 		const variantFn = options.variant;
+		const radiusFn = options.radius;
 		const toneFn = options.tone;
 		const extraRoots = [...validateRoots(options.roots)];
 		const extraRootSet = new Set(extraRoots);
@@ -3254,7 +3255,8 @@ void main() {
 			else {
 				let r = radii.get(snapEl);
 				if (r === void 0) {
-					r = Math.max(parseFloat(getComputedStyle(snapEl).borderTopLeftRadius) || 0, 8);
+					const custom = radiusFn?.(snapEl);
+					r = Number.isFinite(custom) ? clamp(custom, 0, 999) : Math.max(parseFloat(getComputedStyle(snapEl).borderTopLeftRadius) || 0, 8);
 					radii.set(snapEl, r);
 				}
 				targetRadius = r;

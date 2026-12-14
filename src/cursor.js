@@ -60,6 +60,24 @@
       if(hit.closest('[data-xm-nav]'))return hit.querySelector(':scope > .outline-focus,:scope > div,:scope > span')||hit;
       return hit;
     }
+    // X draws round buttons and avatars on an inner layer, so the target itself has square corners.
+    // When the target or a layer filling most of its height is fully rounded, snap with a pill.
+    function radius(target){
+      if(!(target instanceof Element))return undefined;
+      const box=target.getBoundingClientRect();
+      if(!box.height)return undefined;
+      const round=element=>{
+        const r=element.getBoundingClientRect(),corner=parseFloat(getComputedStyle(element).borderTopLeftRadius)||0;
+        return r.height>=box.height*.6&&corner>=Math.min(r.width,r.height)/2-1;
+      };
+      if(round(target))return 999;
+      let depth=0;
+      for(const element of target.querySelectorAll('div,span,img,svg')){
+        if(++depth>12)break;
+        if(round(element))return 999;
+      }
+      return undefined;
+    }
     function variant(target){return target.closest?.('[data-xm-nav]')?'nav':target.matches?.(SLIDER)?'slider':undefined;}
     function update(){
       if(disposed)return;
@@ -69,7 +87,7 @@
         LiquidGlass.injectStyles(document,{components:false});
         // The settings dialog is a closed shadow root: pointer events only show its host, so it is hit-tested directly.
         hidden=!!getHideNative();
-        handle=LiquidGlass.initCursor({hideNative:hidden,selector:SELECTOR,resolve,variant,roots:[shadow]});
+        handle=LiquidGlass.initCursor({hideNative:hidden,selector:SELECTOR,resolve,variant,radius,roots:[shadow]});
       }
       if(hidden!==!!getHideNative()){hidden=!hidden;handle.setHideNative(hidden);}
       let changed=shown!==on;shown=on;handle.setEnabled(on);
