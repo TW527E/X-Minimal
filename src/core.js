@@ -140,6 +140,8 @@
   // Experimental options (keys starting with "exp") stay on this device and can break X's page.
   // The Tampermonkey menu turns them all off without opening the page's own settings, then reloads.
   const EXPERIMENTAL_KEYS=Object.keys(DEFAULTS).filter(key=>/^exp[A-Z]/.test(key));
+  // Both menu entries are registered here, first thing, so they work even if the page fails later.
+  if(typeof GM_registerMenuCommand==='function')GM_registerMenuCommand('X 極簡設定',()=>openSettings());
   if(typeof GM_registerMenuCommand==='function')GM_registerMenuCommand('X 極簡：關閉所有實驗性功能',()=>{
     try{const stored=normalize(GM_getValue(KEY,DEFAULTS));for(const key of EXPERIMENTAL_KEYS)stored[key]=false;GM_setValue(KEY,stored);}catch{}
     location.reload();
