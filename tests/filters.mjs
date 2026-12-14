@@ -27,9 +27,10 @@ test('keyword matches survive refresh, not edits or recycled posts', () => {
   assert.ok(!recycled.revealed);
 });
 
-test('local rules stay out of both directions of cross-device sync', () => {
+test('local rules and experimental options stay out of both directions of cross-device sync', () => {
   const scope = {
-    DEFAULTS: { mutedKeywords: '', hideQuotes: false }, settings: { mutedKeywords: 'private', hideQuotes: true },
+    DEFAULTS: { mutedKeywords: '', hideQuotes: false, expTest: false }, settings: { mutedKeywords: 'private', hideQuotes: true, expTest: true },
+    EXPERIMENTAL_KEYS: ['expTest'],
     syncMeta: { fields: {} }, videoVolume: null, downloadHistory: {}, downloadDeleted: {},
     $: () => ({ addEventListener() {} }), normalize: value => value,
     normalizeDownloadHistory: value => value, normalizeDownloadDeleted: value => value, pruneDownloadHistory: value => value,
@@ -37,4 +38,10 @@ test('local rules stay out of both directions of cross-device sync', () => {
   runInNewContext(source('sync'), scope);
   assert.deepEqual(Object.keys(scope.storageSnapshot().fields), ['hideQuotes']);
   assert.equal(scope.applicableSyncValue('mutedKeywords', 'other'), false);
+  scope.markSyncFields = () => {}; scope.commit = next => { scope.settings = next; return true; };
+  Object.assign(scope, { GM_getValue: () => ({}), GM_setValue() {}, syncUI() {}, SYNC_META_KEY: 'meta', mediaDownloader: null });
+  scope.applySynchronized({ fields: { expTest: { value: false, at: 1, device: 'other' }, hideQuotes: { value: false, at: 1, device: 'other' } }, downloadHistory: {}, downloadDeleted: {} });
+  assert.equal(scope.settings.hideQuotes, false);
+  assert.equal(scope.syncMeta.fields.expTest, undefined);
+  assert.equal(scope.settings.expTest, true);
 });

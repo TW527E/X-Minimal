@@ -5746,6 +5746,13 @@ void main() {
   let storageError = '';
   try { settings = normalize(GM_getValue(KEY, DEFAULTS)); }
   catch { settings = normalize(DEFAULTS); storageError = '讀取 Tampermonkey storage 失敗，暫用預設值。'; }
+  // Experimental options (keys starting with "exp") stay on this device and can break X's page.
+  // The Tampermonkey menu turns them all off without opening the page's own settings, then reloads.
+  const EXPERIMENTAL_KEYS=Object.keys(DEFAULTS).filter(key=>/^exp[A-Z]/.test(key));
+  if(typeof GM_registerMenuCommand==='function')GM_registerMenuCommand('X 極簡：關閉所有實驗性功能',()=>{
+    try{const stored=normalize(GM_getValue(KEY,DEFAULTS));for(const key of EXPERIMENTAL_KEYS)stored[key]=false;GM_setValue(KEY,stored);}catch{}
+    location.reload();
+  });
   const validVolume=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=1;
   // The wallpaper in use: the saved image stays when it is switched off.
   const shownBackground=()=>settings.showBackground?settings.background:'';
@@ -6023,6 +6030,11 @@ void main() {
           <label class="field">自訂 CSS<textarea data-key="customCSS" spellcheck="false"></textarea></label>
           <div class="fields" id="css-pending" hidden><p class="note" id="css-pending-state" role="status"></p><details><summary>查看雲端的自訂 CSS</summary><pre id="css-pending-text"></pre></details><div class="buttons"><button type="button" class="action" id="css-accept">套用雲端 CSS</button><button type="button" class="action" id="css-keep">保留本機 CSS</button></div></div>
         </div></section>
+        <section id="experimental-section" data-toc="實驗性" data-summary="X 頁面本身的加速，可能不穩定" data-icon="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 15h9"><h2>實驗性</h2><p class="description">這些選項會改動 X 頁面本身的運作來加速，可能在 X 更新後失效，甚至讓頁面無法正常載入。只存在這台裝置，不會同步。</p><div class="fields">
+          <p class="note">頁面打不開或設定叫不出來時，可從 Tampermonkey 選單選「X 極簡：關閉所有實驗性功能」，會全部關閉並重新載入頁面。</p>
+          <div class="fields" id="experimental-options"></div>
+          <p class="note" id="experimental-empty">目前沒有實驗性功能。</p>
+        </div></section>
         </form>
       </div>
       </div>
@@ -6212,7 +6224,7 @@ void main() {
     return {button,item,title,text};
   });
   const PX_KEYS=['blur','sidebarBlur','width','navRadius','sidebarRadius','timelineRadius','floatingRadius','itemRadius'];
-  const searchAliases=new Map([['ads','廣告'],['sync','同步'],['cursor','游標'],['download','下載'],['screenshot','截圖'],['glass','材質'],['blur','模糊'],['background','背景'],['nav','導覽'],['font','字體'],['time','時間'],['volume','音量'],['filter','隱藏'],['mute','關鍵字'],['backup','備份'],['css','CSS'],['grok','Grok'],['tab','分頁'],['sort','排序'],['qr','QR'],['radius','圓角'],['star','Star'],['github','GitHub'],['native','原始'],['original','原始'],['floating','懸浮'],['corner','圓角'],['rounded','圓角']]);
+  const searchAliases=new Map([['ads','廣告'],['sync','同步'],['cursor','游標'],['download','下載'],['screenshot','截圖'],['glass','材質'],['blur','模糊'],['background','背景'],['nav','導覽'],['font','字體'],['time','時間'],['volume','音量'],['filter','隱藏'],['mute','關鍵字'],['backup','備份'],['css','CSS'],['grok','Grok'],['tab','分頁'],['sort','排序'],['qr','QR'],['radius','圓角'],['experimental','實驗性'],['beta','實驗性'],['star','Star'],['github','GitHub'],['native','原始'],['original','原始'],['floating','懸浮'],['corner','圓角'],['rounded','圓角']]);
   function renderPanel(){
     const raw=$('#search').value.trim(),query=raw.toLowerCase(),form=$('form');
     form.toggleAttribute('data-search',!!query);
@@ -6272,6 +6284,7 @@ void main() {
     }
     for (const input of shadow.querySelectorAll('[data-nav]')) input.checked = !settings.navHidden.includes(input.dataset.nav);
     syncFilterUI();
+    $('#experimental-empty').hidden=!!$('#experimental-options').children.length;
     $('#star-prompt').checked=!!starPrompt?.visible();
     syncVideoVolume();syncDownloadHistoryUI();syncConnectionUI();
     if ($('#image-url') !== shadow.activeElement) $('#image-url').value = settings.background.startsWith('https:') ? settings.background : '';
@@ -8900,7 +8913,7 @@ void main() {
   function storageSnapshot(){
     const fields=Object.create(null);
     for(const [key,value] of Object.entries({...settings,videoVolume})){
-      if(key==='mutedKeywords')continue;
+      if(key==='mutedKeywords'||EXPERIMENTAL_KEYS.includes(key))continue;
       const stamp=syncMeta.fields[key]||{at:0,device:''};
       // Untouched defaults stay local, so older versions never see settings they do not know yet.
       if(stamp.at===0&&JSON.stringify(value)===JSON.stringify(SYNC_DEFAULTS[key]))continue;
@@ -8912,7 +8925,7 @@ void main() {
   function applySynchronized(document){
     const next={...settings},applied=[];
     for(const [key,field] of Object.entries(document.fields)){
-      if(key==='videoVolume'||!applicableSyncValue(key,field.value))continue;
+      if(key==='videoVolume'||EXPERIMENTAL_KEYS.includes(key)||!applicableSyncValue(key,field.value))continue;
       if(key==='customCSS'&&field.value.trim()&&field.value!==settings.customCSS){
         // CSS runs on x.com, so another device's stylesheet waits for confirmation here.
         pendingCSS={value:field.value,at:field.at,device:field.device};continue;

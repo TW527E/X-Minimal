@@ -137,6 +137,13 @@
   let storageError = '';
   try { settings = normalize(GM_getValue(KEY, DEFAULTS)); }
   catch { settings = normalize(DEFAULTS); storageError = '讀取 Tampermonkey storage 失敗，暫用預設值。'; }
+  // Experimental options (keys starting with "exp") stay on this device and can break X's page.
+  // The Tampermonkey menu turns them all off without opening the page's own settings, then reloads.
+  const EXPERIMENTAL_KEYS=Object.keys(DEFAULTS).filter(key=>/^exp[A-Z]/.test(key));
+  if(typeof GM_registerMenuCommand==='function')GM_registerMenuCommand('X 極簡：關閉所有實驗性功能',()=>{
+    try{const stored=normalize(GM_getValue(KEY,DEFAULTS));for(const key of EXPERIMENTAL_KEYS)stored[key]=false;GM_setValue(KEY,stored);}catch{}
+    location.reload();
+  });
   const validVolume=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=1;
   // The wallpaper in use: the saved image stays when it is switched off.
   const shownBackground=()=>settings.showBackground?settings.background:'';

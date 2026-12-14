@@ -69,7 +69,7 @@
   function storageSnapshot(){
     const fields=Object.create(null);
     for(const [key,value] of Object.entries({...settings,videoVolume})){
-      if(key==='mutedKeywords')continue;
+      if(key==='mutedKeywords'||EXPERIMENTAL_KEYS.includes(key))continue;
       const stamp=syncMeta.fields[key]||{at:0,device:''};
       // Untouched defaults stay local, so older versions never see settings they do not know yet.
       if(stamp.at===0&&JSON.stringify(value)===JSON.stringify(SYNC_DEFAULTS[key]))continue;
@@ -81,7 +81,7 @@
   function applySynchronized(document){
     const next={...settings},applied=[];
     for(const [key,field] of Object.entries(document.fields)){
-      if(key==='videoVolume'||!applicableSyncValue(key,field.value))continue;
+      if(key==='videoVolume'||EXPERIMENTAL_KEYS.includes(key)||!applicableSyncValue(key,field.value))continue;
       if(key==='customCSS'&&field.value.trim()&&field.value!==settings.customCSS){
         // CSS runs on x.com, so another device's stylesheet waits for confirmation here.
         pendingCSS={value:field.value,at:field.at,device:field.device};continue;
