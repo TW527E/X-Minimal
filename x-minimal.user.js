@@ -2835,12 +2835,12 @@ void main() {
 		let overlayTop = null;
 		let snapRectOverride = null;
 		const activeModalDialog = (hit) => hit?.closest("dialog[open]") ?? document.querySelector("dialog[open]");
-		const currentTopLayer = (hit) => hit?.closest("[popover]:popover-open") ?? document.querySelector("[popover]:popover-open");
+		const currentTopLayer = (hit) => hit?.closest("[popover]:popover-open:not(.lg-cursor)") ?? document.querySelector("[popover]:popover-open:not(.lg-cursor)");
 		const raiseTopLayer = (hit) => {
 			if (!topLayer) return;
 			if (!ring.isConnected) document.body.append(ring);
 			const layer = currentTopLayer(hit);
-			if (!ring.matches(":popover-open") || overlayTop !== layer || layer !== null && (visible || idleHidden)) {
+			if (!ring.matches(":popover-open") || overlayTop !== layer) {
 				if (ring.matches(":popover-open")) ring.hidePopover();
 				ring.showPopover();
 			}
@@ -3391,7 +3391,8 @@ void main() {
 				ring.remove();
 			}
 		};
-		const onTopLayerChange = () => {
+		const onTopLayerChange = (event) => {
+			if (event.target === ring) return;
 			scheduleRaiseTopLayer(hitAtPoint(px, py));
 		};
 		const scrollOpts = {
@@ -6682,7 +6683,7 @@ void main() {
   // Direct X-markup selectors live in a removable pre-paint stylesheet so Blink drops their :has() invalidation once JS marks data-xm-*.
   const prePrimary=(extra='')=>`${ENABLED}[data-xm-image="true"][data-xm-home="true"]${extra} [data-testid="primaryColumn"]`;
   const PRE_COMPOSER=`${ENABLED}[data-xm-image="true"][data-xm-home="true"]`;
-  const HOME_COMPOSER_PRE='[data-testid="primaryColumn"] > div > div:has([data-testid="tweetTextarea_0"])';
+  const HOME_COMPOSER_PRE='[data-testid="primaryColumn"] > div > div:has([data-testid="tweetTextarea_0"]),[data-testid="primaryColumn"] > div[aria-label] > div:has(> div:empty + div > div[dir]):has(button[disabled][tabindex="-1"]):not(:has(article,[role="dialog"],[role="tablist"],[data-testid="cellInnerDiv"]))';
   const HOME_COMPOSER_NEW_PRE='main :is(.bg-primary,[class~="bg-primary/80"]):has(:is([data-testid="tweetTextarea_0"],textarea[aria-multiline="true"]))';
   const COMPOSER_TOOLBAR_PRE='[data-testid="primaryColumn"] > div > div:has([data-testid="tweetTextarea_0"]) div:has(>[data-testid="toolBar"]),[data-testid="primaryColumn"] > div > div:has([data-testid="tweetTextarea_0"]) div:has(>div>[data-testid="toolBar"]),[data-testid="primaryColumn"] > div > div:has([data-testid="tweetTextarea_0"]) div:has(>div>div>[data-testid="toolBar"])';
   preStyle.textContent=`
@@ -6729,6 +6730,7 @@ void main() {
     ${ENABLED}[data-xm-image="true"] [data-xm-path]{background-color:transparent!important}
     ${ENABLED} [data-xm-primary]{width:100%!important;min-width:0!important;max-width:var(--xm-width)!important}
     ${ENABLED} [data-xm-layout="new-grid"]{grid-template-columns:minmax(0,1fr) 380px!important}
+    ${ENABLED} [data-xm-layout="new-grid"] > [data-xm-primary]{--x-timeline-max-width:var(--xm-width)}
     ${ENABLED} [data-xm-shell]{max-width:calc(var(--xm-width) + 636px)!important}
     ${ENABLED}[data-xm-hide-sidebar="true"] [data-xm-layout="new-grid"]{grid-template-columns:minmax(0,1fr)!important}
     ${ENABLED}[data-xm-hide-sidebar="true"] [data-xm-shell]{max-width:calc(var(--xm-width) + 256px)!important}
@@ -7526,6 +7528,8 @@ void main() {
       if(root.hasAttribute('data-xm-reading'))root.removeAttribute('data-xm-reading');
       for(const key of ['--xm-reading-text','--xm-reading-muted','--xm-reading-tertiary'])if(root.style.getPropertyValue(key))root.style.removeProperty(key);
     }
+    // Our post buttons copy the colour of X's last action; that colour only settles here.
+    if(primary)guard('retint',()=>retintPostActions(primary));
   }
   function updateNavTheme(nav){
     // The bottom tab bar keeps X's own background; the glass rail is only for the side navigation.
@@ -9677,7 +9681,10 @@ void main() {
     if(pill){const frame=document.createElement('span');frame.className=pill.className;frame.append(button.firstElementChild);button.prepend(frame);}
     return button;
   }
+  // The native action each of our buttons copies its colour from, so a later reading-colour pass can recolour it.
+  const postActionNatives=new WeakMap();
   function tintPostAction(button,native){
+    if(native)postActionNatives.set(button,native);
     if(!native||button.hasAttribute('data-xm-native-action')||native.matches(':hover'))return;
     const icon=native.querySelector('svg')||native;
     const key=`${themeRGB.join(' ')}|${root.dataset.xmReading||''}|${icon.closest('[data-xm-reading-color]')?.getAttribute('data-xm-reading-color')||''}|${icon.getAttribute('class')||''}|${icon.style.color}|${native.getAttribute('class')||''}`;
@@ -9688,8 +9695,15 @@ void main() {
     }
     if(button.style.getPropertyValue('--xm-action-muted')!==cached.color)button.style.setProperty('--xm-action-muted',cached.color);
   }
+  function retintPostActions(scope){
+    for(const button of scope.querySelectorAll(OWN_POST_ACTIONS)){
+      const native=postActionNatives.get(button);
+      if(native?.isConnected)tintPostAction(button,native);
+    }
+  }
   function placePostAction(article,button,{actions,native}){
     if(!actions)return false;
+    if(native)postActionNatives.set(button,native);
     tintPostAction(button,native);
     const tail=native?.parentElement;
     const destination=button.hasAttribute('data-xm-native-action')&&tail!==actions&&getComputedStyle(tail).display.includes('flex')?tail:actions;
@@ -9749,9 +9763,9 @@ void main() {
         menu.querySelector('button')?.focus();
       });
     }
-    async function resolveVideoItem(item,event){
+    async function resolveVideoItem(item,event,button){
       if(!event.altKey||!item.variants?.length||item.variants.length<2)return item;
-      const picked=await pickVideoVariant(item.variants,event.currentTarget);
+      const picked=await pickVideoVariant(item.variants,button);
       if(!picked)return null;
       return {...item,url:picked.url};
     }
@@ -9787,7 +9801,7 @@ void main() {
         try {
           const media=await resolver.resolve(current.id);
           for(const item of media){
-            let chosen=await resolveVideoItem(item,event);
+            let chosen=await resolveVideoItem(item,event,button);
             if(!chosen)continue;
             const name=formatDownloadFilename(settings.downloadFilenameTemplate,{handle:current.author,name:'',id:current.id,date:new Date(),time:new Date(),index:chosen.index,ext:chosen.extension});
             button.title=`正在下載 ${completed+1}/${media.length}`;
@@ -9976,7 +9990,7 @@ void main() {
   // One-click post screenshots. The post is copied with its computed styles written inline and its
   // images, video posters and web fonts embedded as data URLs, then drawn through an SVG
   // foreignObject onto a canvas, so the picture matches what is on screen without a server.
-  const SHOT_SKIP=`${OWN_POST_ACTIONS},[data-testid="caret"],[aria-label*="Grok"],script,style,noscript,template,link,iframe`;
+  const SHOT_SKIP=`${OWN_POST_ACTIONS},[data-testid="caret"],:is(button,[role="button"]):has(use[href^="#icon-more-dots-"]),[aria-label*="Grok"],script,style,noscript,template,link,iframe`;
   // Properties that only matter for motion, input or compositing against the live page.
   // Custom properties are already resolved into the values that use them, and logical properties repeat the physical ones.
   const SHOT_IGNORED=/^(--|transition|animation|will-change|cursor|pointer-events|user-select|-webkit-user-select|caret-color|backdrop-filter|-webkit-backdrop-filter|content-visibility|contain-intrinsic|view-transition|touch-action|-webkit-tap-highlight-color|overscroll-behavior|scroll-|inset-|block-size|inline-size|(min|max)-(block|inline)-size|(margin|padding|border|overflow|scroll-padding|scroll-margin)-(block|inline))/;
@@ -10149,7 +10163,9 @@ void main() {
       if(column)return ()=>restore();
       // X keeps a portrait photo at a fixed size, so the column can shrink to what is drawn in it.
       // Every line of text already fits, so nothing rewraps.
-      const fit=contentWidth(article);
+      const photos=mediaPhotosInArticle(article);
+      if(photos.length!==1||photos[0].naturalHeight<=photos[0].naturalWidth||article.querySelector(QUOTE+',video,[data-testid="videoPlayer"]'))return restore;
+      const fit=contentWidth(article,photos[0]);
       if(fit<start-32)set(Math.max(SHOT_MIN_COLUMN,fit));
       return ()=>restore();
       function restore(){
@@ -10158,7 +10174,7 @@ void main() {
       }
     }
     // How far right the post's text, pictures and boxes reach, plus the article's own right padding.
-    function contentWidth(article){
+    function contentWidth(article,photo){
       const {actions}=postActionSlot(article),rect=article.getBoundingClientRect();
       let right=0;
       const reach=box=>{if(box.width&&box.height)right=Math.max(right,box.right);};
@@ -10173,6 +10189,7 @@ void main() {
           range.selectNodeContents(node);for(const box of range.getClientRects())reach(box);continue;
         }
         if(/^(img|video|canvas|svg)$/.test(node.localName)){reach(node.getBoundingClientRect());continue;}
+        if(node.contains(photo))continue;
         const style=getComputedStyle(node);
         if(style.display==='none'||style.visibility==='hidden')continue;
         if(parseFloat(style.borderRightWidth)||style.backgroundImage!=='none'||style.backgroundColor!=='rgba(0, 0, 0, 0)'&&style.backgroundColor!=='transparent')reach(node.getBoundingClientRect());
@@ -11152,13 +11169,22 @@ void main() {
     syncSidebarLiquidUI();
   }
   for(const [kind,label,selector] of [['nav','左側','[data-xm-nav-panel]'],['right','右側','[data-xm-sidebar-surface]']]){
-    const controller=createLiquidGlass(()=>({...settings,timelineMode:settings.floatingSidebars?settings.sidebarMode:'solid',liquidLite:settings.sidebarLite,tier:settings.sidebarTier,opacity:settings.sidebarOpacity,blur:settings.sidebarBlur}),()=>navImage,()=>{
+    const resizing=new WeakSet();
+    const controller=createLiquidGlass(()=>({...settings,timelineMode:settings.floatingSidebars&&!resizing.has(markedNavPanel)?settings.sidebarMode:'solid',liquidLite:settings.sidebarLite,tier:settings.sidebarTier,opacity:settings.sidebarOpacity,blur:settings.sidebarBlur}),()=>navImage,()=>{
       const panel=document.querySelector(selector);
       return panel?(getComputedStyle(panel).getPropertyValue('--xm-rail-rgb').match(/[\d.]+/g)?.slice(0,3).map(Number)||themeRGB):themeRGB;
     },state=>{
       if((sidebarStates.get(kind)?.renderer==='solid')!==(state.renderer==='solid'))queueMicrotask(schedule);
       sidebarStates.set(kind,state);mark(document.querySelector(selector),'rail-renderer',state.renderer);syncSidebarLiquidUI();
     },{group:'ui',inset:kind==='right'?0:8,radius:()=>kind==='right'?settings.sidebarRadius:settings.navRadius,local:true,zIndex:-2});
+    // Keep the CSS blur while the width changes to avoid rasterizing a new map every frame.
+    if(kind==='nav')for(const type of ['transitionrun','transitionend','transitioncancel']){
+      document.addEventListener(type,event=>{
+        if(event.target!==markedNavPanel||event.propertyName!=='width'||event.pseudoElement)return;
+        if(type==='transitionrun')resizing.add(event.target);else resizing.delete(event.target);
+        guard('sidebarLiquids',()=>controller.update(markedNavPanel));
+      },true);
+    }
     sidebarLiquids.push({kind,label,selector,controller});
   }
   audioBalance=createAudioBalance(()=>settings.enabled&&settings.balanceVideoAudio,state=>{

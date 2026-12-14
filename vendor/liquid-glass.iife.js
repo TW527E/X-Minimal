@@ -2808,12 +2808,12 @@ void main() {
 		let overlayTop = null;
 		let snapRectOverride = null;
 		const activeModalDialog = (hit) => hit?.closest("dialog[open]") ?? document.querySelector("dialog[open]");
-		const currentTopLayer = (hit) => hit?.closest("[popover]:popover-open") ?? document.querySelector("[popover]:popover-open");
+		const currentTopLayer = (hit) => hit?.closest("[popover]:popover-open:not(.lg-cursor)") ?? document.querySelector("[popover]:popover-open:not(.lg-cursor)");
 		const raiseTopLayer = (hit) => {
 			if (!topLayer) return;
 			if (!ring.isConnected) document.body.append(ring);
 			const layer = currentTopLayer(hit);
-			if (!ring.matches(":popover-open") || overlayTop !== layer || layer !== null && (visible || idleHidden)) {
+			if (!ring.matches(":popover-open") || overlayTop !== layer) {
 				if (ring.matches(":popover-open")) ring.hidePopover();
 				ring.showPopover();
 			}
@@ -3364,7 +3364,8 @@ void main() {
 				ring.remove();
 			}
 		};
-		const onTopLayerChange = () => {
+		const onTopLayerChange = (event) => {
+			if (event.target === ring) return;
 			scheduleRaiseTopLayer(hitAtPoint(px, py));
 		};
 		const scrollOpts = {

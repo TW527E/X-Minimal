@@ -1,7 +1,7 @@
   // One-click post screenshots. The post is copied with its computed styles written inline and its
   // images, video posters and web fonts embedded as data URLs, then drawn through an SVG
   // foreignObject onto a canvas, so the picture matches what is on screen without a server.
-  const SHOT_SKIP=`${OWN_POST_ACTIONS},[data-testid="caret"],[aria-label*="Grok"],script,style,noscript,template,link,iframe`;
+  const SHOT_SKIP=`${OWN_POST_ACTIONS},[data-testid="caret"],:is(button,[role="button"]):has(use[href^="#icon-more-dots-"]),[aria-label*="Grok"],script,style,noscript,template,link,iframe`;
   // Properties that only matter for motion, input or compositing against the live page.
   // Custom properties are already resolved into the values that use them, and logical properties repeat the physical ones.
   const SHOT_IGNORED=/^(--|transition|animation|will-change|cursor|pointer-events|user-select|-webkit-user-select|caret-color|backdrop-filter|-webkit-backdrop-filter|content-visibility|contain-intrinsic|view-transition|touch-action|-webkit-tap-highlight-color|overscroll-behavior|scroll-|inset-|block-size|inline-size|(min|max)-(block|inline)-size|(margin|padding|border|overflow|scroll-padding|scroll-margin)-(block|inline))/;
@@ -174,7 +174,9 @@
       if(column)return ()=>restore();
       // X keeps a portrait photo at a fixed size, so the column can shrink to what is drawn in it.
       // Every line of text already fits, so nothing rewraps.
-      const fit=contentWidth(article);
+      const photos=mediaPhotosInArticle(article);
+      if(photos.length!==1||photos[0].naturalHeight<=photos[0].naturalWidth||article.querySelector(QUOTE+',video,[data-testid="videoPlayer"]'))return restore;
+      const fit=contentWidth(article,photos[0]);
       if(fit<start-32)set(Math.max(SHOT_MIN_COLUMN,fit));
       return ()=>restore();
       function restore(){
@@ -183,7 +185,7 @@
       }
     }
     // How far right the post's text, pictures and boxes reach, plus the article's own right padding.
-    function contentWidth(article){
+    function contentWidth(article,photo){
       const {actions}=postActionSlot(article),rect=article.getBoundingClientRect();
       let right=0;
       const reach=box=>{if(box.width&&box.height)right=Math.max(right,box.right);};
@@ -198,6 +200,7 @@
           range.selectNodeContents(node);for(const box of range.getClientRects())reach(box);continue;
         }
         if(/^(img|video|canvas|svg)$/.test(node.localName)){reach(node.getBoundingClientRect());continue;}
+        if(node.contains(photo))continue;
         const style=getComputedStyle(node);
         if(style.display==='none'||style.visibility==='hidden')continue;
         if(parseFloat(style.borderRightWidth)||style.backgroundImage!=='none'||style.backgroundColor!=='rgba(0, 0, 0, 0)'&&style.backgroundColor!=='transparent')reach(node.getBoundingClientRect());

@@ -202,7 +202,10 @@
     if(pill){const frame=document.createElement('span');frame.className=pill.className;frame.append(button.firstElementChild);button.prepend(frame);}
     return button;
   }
+  // The native action each of our buttons copies its colour from, so a later reading-colour pass can recolour it.
+  const postActionNatives=new WeakMap();
   function tintPostAction(button,native){
+    if(native)postActionNatives.set(button,native);
     if(!native||button.hasAttribute('data-xm-native-action')||native.matches(':hover'))return;
     const icon=native.querySelector('svg')||native;
     const key=`${themeRGB.join(' ')}|${root.dataset.xmReading||''}|${icon.closest('[data-xm-reading-color]')?.getAttribute('data-xm-reading-color')||''}|${icon.getAttribute('class')||''}|${icon.style.color}|${native.getAttribute('class')||''}`;
@@ -213,8 +216,15 @@
     }
     if(button.style.getPropertyValue('--xm-action-muted')!==cached.color)button.style.setProperty('--xm-action-muted',cached.color);
   }
+  function retintPostActions(scope){
+    for(const button of scope.querySelectorAll(OWN_POST_ACTIONS)){
+      const native=postActionNatives.get(button);
+      if(native?.isConnected)tintPostAction(button,native);
+    }
+  }
   function placePostAction(article,button,{actions,native}){
     if(!actions)return false;
+    if(native)postActionNatives.set(button,native);
     tintPostAction(button,native);
     const tail=native?.parentElement;
     const destination=button.hasAttribute('data-xm-native-action')&&tail!==actions&&getComputedStyle(tail).display.includes('flex')?tail:actions;
@@ -274,9 +284,9 @@
         menu.querySelector('button')?.focus();
       });
     }
-    async function resolveVideoItem(item,event){
+    async function resolveVideoItem(item,event,button){
       if(!event.altKey||!item.variants?.length||item.variants.length<2)return item;
-      const picked=await pickVideoVariant(item.variants,event.currentTarget);
+      const picked=await pickVideoVariant(item.variants,button);
       if(!picked)return null;
       return {...item,url:picked.url};
     }
@@ -312,7 +322,7 @@
         try {
           const media=await resolver.resolve(current.id);
           for(const item of media){
-            let chosen=await resolveVideoItem(item,event);
+            let chosen=await resolveVideoItem(item,event,button);
             if(!chosen)continue;
             const name=formatDownloadFilename(settings.downloadFilenameTemplate,{handle:current.author,name:'',id:current.id,date:new Date(),time:new Date(),index:chosen.index,ext:chosen.extension});
             button.title=`正在下載 ${completed+1}/${media.length}`;

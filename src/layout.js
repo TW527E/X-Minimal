@@ -355,6 +355,8 @@
       if(root.hasAttribute('data-xm-reading'))root.removeAttribute('data-xm-reading');
       for(const key of ['--xm-reading-text','--xm-reading-muted','--xm-reading-tertiary'])if(root.style.getPropertyValue(key))root.style.removeProperty(key);
     }
+    // Our post buttons copy the colour of X's last action; that colour only settles here.
+    if(primary)guard('retint',()=>retintPostActions(primary));
   }
   function updateNavTheme(nav){
     // The bottom tab bar keeps X's own background; the glass rail is only for the side navigation.

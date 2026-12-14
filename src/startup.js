@@ -140,13 +140,22 @@
     syncSidebarLiquidUI();
   }
   for(const [kind,label,selector] of [['nav','左側','[data-xm-nav-panel]'],['right','右側','[data-xm-sidebar-surface]']]){
-    const controller=createLiquidGlass(()=>({...settings,timelineMode:settings.floatingSidebars?settings.sidebarMode:'solid',liquidLite:settings.sidebarLite,tier:settings.sidebarTier,opacity:settings.sidebarOpacity,blur:settings.sidebarBlur}),()=>navImage,()=>{
+    const resizing=new WeakSet();
+    const controller=createLiquidGlass(()=>({...settings,timelineMode:settings.floatingSidebars&&!resizing.has(markedNavPanel)?settings.sidebarMode:'solid',liquidLite:settings.sidebarLite,tier:settings.sidebarTier,opacity:settings.sidebarOpacity,blur:settings.sidebarBlur}),()=>navImage,()=>{
       const panel=document.querySelector(selector);
       return panel?(getComputedStyle(panel).getPropertyValue('--xm-rail-rgb').match(/[\d.]+/g)?.slice(0,3).map(Number)||themeRGB):themeRGB;
     },state=>{
       if((sidebarStates.get(kind)?.renderer==='solid')!==(state.renderer==='solid'))queueMicrotask(schedule);
       sidebarStates.set(kind,state);mark(document.querySelector(selector),'rail-renderer',state.renderer);syncSidebarLiquidUI();
     },{group:'ui',inset:kind==='right'?0:8,radius:()=>kind==='right'?settings.sidebarRadius:settings.navRadius,local:true,zIndex:-2});
+    // Keep the CSS blur while the width changes to avoid rasterizing a new map every frame.
+    if(kind==='nav')for(const type of ['transitionrun','transitionend','transitioncancel']){
+      document.addEventListener(type,event=>{
+        if(event.target!==markedNavPanel||event.propertyName!=='width'||event.pseudoElement)return;
+        if(type==='transitionrun')resizing.add(event.target);else resizing.delete(event.target);
+        guard('sidebarLiquids',()=>controller.update(markedNavPanel));
+      },true);
+    }
     sidebarLiquids.push({kind,label,selector,controller});
   }
   audioBalance=createAudioBalance(()=>settings.enabled&&settings.balanceVideoAudio,state=>{
