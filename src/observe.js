@@ -57,7 +57,7 @@
     for(const node of removed)if(!inert(node))return false;
     return true;
   }
-  const PAGE_ADDED='main,[data-testid="primaryColumn"],[data-testid="xchatEmbedRoute"],[data-page-header],[role="tablist"],[data-testid="tweetTextarea_0"],textarea[aria-multiline="true"],[data-testid="toolBar"],form[role="search"],input[role="combobox"],[data-testid="sidebarColumn"]';
+  const PAGE_ADDED='main,nav[aria-label="Primary"],nav:has(a[href="/home"]),[data-app-frame-nav],[data-testid="primaryColumn"],[data-testid="xchatEmbedRoute"],[data-page-header],[role="tablist"],[data-testid="tweetTextarea_0"],textarea[aria-multiline="true"],[data-testid="toolBar"],form[role="search"],input[role="combobox"],[data-testid="sidebarColumn"]';
   function hasPageAdded(records){
     for(const record of records){
       if(record.type!=='childList'||!record.addedNodes.length)continue;

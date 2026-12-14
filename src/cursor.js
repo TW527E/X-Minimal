@@ -248,7 +248,7 @@
       if (!handle.enabled && navFrame) stopTracking();
       // Pinning, mode changes and instant expansion may not emit a transition.
       const { xmNavExpanded, xmNavCompact, xmNavAlignLeft, xmFloatingSidebars } = root.dataset;
-      const state = [xmNavExpanded, xmNavCompact, xmNavAlignLeft, xmFloatingSidebars, root.style.getPropertyValue('--xm-nav-expand-x')].join('|');
+      const state = [xmNavExpanded, xmNavCompact, xmNavAlignLeft, xmFloatingSidebars, root.style.getPropertyValue('--xm-nav-expand-x'), root.style.getPropertyValue('--xm-nav-expand-w')].join('|');
       if (state !== navState && !changed) settleNav();
       navState = state;
       const r1 = syncRoot(chat, chatRoot); chat = r1.root; changed ||= r1.changed;
