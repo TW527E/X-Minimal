@@ -524,9 +524,11 @@
     const header=legacy?main?.parentElement?.querySelector(':scope > header[role="banner"]'):null;
     const sidebar=findSidebarAnchor(document,primary);
     const navBox=legacy?header?.firstElementChild:primary.parentElement?.parentElement?.firstElementChild;
-    let navWidth=nav?.getClientRects().length?navBox?.getBoundingClientRect().width||nav.getBoundingClientRect().width:0;
+    // Signed-out XDS still reserves the navigation track even without a primary <nav>.
+    let navWidth=!legacy&&navBox?.hasAttribute('data-app-frame-nav')?navBox.getBoundingClientRect().width:
+      nav?.getClientRects().length?navBox?.getBoundingClientRect().width||nav.getBoundingClientRect().width:0;
     if(navWidth&&header){const css=getComputedStyle(header);navWidth+=['paddingInlineStart','paddingInlineEnd','borderInlineStartWidth','borderInlineEndWidth'].reduce((sum,key)=>sum+(parseFloat(css[key])||0),0);}
-    if(navWidth&&settings.floatingSidebars&&compactNavigation())navWidth=72;
+    if(nav&&navWidth&&settings.floatingSidebars&&compactNavigation())navWidth=72;
     let sideWidth=0;
     if(sidebar&&!settings.hideSidebar&&getComputedStyle(sidebar).display!=='none'){
       const css=getComputedStyle(sidebar);
