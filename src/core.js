@@ -15,7 +15,7 @@
     downloadHistory=pruneDownloadHistory(stored,downloadDeleted);
     if(Object.keys(stored).length!==Object.keys(downloadHistory).length)GM_setValue(DOWNLOAD_KEY,downloadHistory);
   }catch{}
-  const INTERFACE_GLASS = '[data-xm-composer],[data-xm-page-glass],[data-xm-header],[data-xm-home-tabs],[role="tablist"]:has([role="tab"]),[data-slot="xds-menu-content"],[data-slot="xds-popover-content"],[data-slot="xds-hover-card-content"],[data-slot="xds-hovercard-content"],[data-testid="HoverCard"],[data-base-ui-focusable][data-open][data-side],[data-rootownerid][data-open]:not(button):not([role="tab"]),[role="tooltip"]:has(img),[role="menu"],[role="dialog"]';
+  const INTERFACE_GLASS = '[data-xm-composer],[data-xm-page-glass],[data-xm-header],[data-xm-home-tabs],[role="tablist"],[data-slot="xds-menu-content"],[data-slot="xds-popover-content"],[data-slot="xds-hover-card-content"],[data-slot="xds-hovercard-content"],[data-testid="HoverCard"],[data-base-ui-focusable][data-open][data-side],[data-rootownerid][data-open]:not(button):not([role="tab"]),[role="tooltip"],[role="menu"],[role="dialog"]';
   const MAX_IMAGE = 6 * 1024 * 1024;
   const NAV = [
     ['home', '首頁', ['/home']], ['explore', '探索', ['/explore']],
@@ -158,11 +158,13 @@
   let navImage=null,navImageSource='',wallpaperImage=null;
   const style = document.createElement('style');
   style.id = 'xm-style';
+  const preStyle = document.createElement('style');
+  preStyle.id = 'xm-pre-style';
   const customStyle = document.createElement('style');
   customStyle.id = 'xm-custom-style';
   const wallpaper = document.createElement('div');
   wallpaper.id = 'xm-wallpaper';
   wallpaper.setAttribute('aria-hidden', 'true');
-  (document.head || root).append(style, customStyle);
+  (document.head || root).append(style, preStyle, customStyle);
   if (document.body) document.body.prepend(wallpaper); else root.append(wallpaper);
 

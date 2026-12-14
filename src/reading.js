@@ -98,6 +98,7 @@
     ensurePostTimeWatch();
     if(settings.postTimeMode!=='mixed')return;
     timeTick=setInterval(()=>{
+      if(document.hidden)return;
       const primary=document.querySelector('[data-xm-primary]');
       if(primary)scanPostTimes(primary);
     },60000);

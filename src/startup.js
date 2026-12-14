@@ -4,6 +4,7 @@
   const uiClearCache=new WeakMap();
   function glassEngineName(state){return state.engine==='composite'?'完整折射（合成器）':'完整折射（WebGL）';}
   function syncSidebarLiquidUI(){
+    if(!dialog.open)return;
     const names={blur:'毛玻璃',solid:'實色背景',off:'未顯示'};
     const text=(!shownBackground()?'兩側：設定背景圖片後才會套用折射':sidebarLiquids.map(effect=>{
       const state=sidebarStates.get(effect.kind);
@@ -65,7 +66,7 @@
     if(!active&&!interfaceGlass.size&&!interfacePaints.size){syncSidebarLiquidUI();return;}
     // The search box left behind by a hidden sidebar floats on the page; with 透明搜尋列 it carries its own pane.
     const floatingSearch=active&&settings.transparentSearch&&root.getAttribute('data-xm-floating-search')==='true'?[...document.querySelectorAll('[data-xm-sidebar] [data-xm-search]')].map(search=>parseFloat(getComputedStyle(search).borderRadius)>=8?search:search.querySelector('[data-xm-search-fill]')||search):[];
-    const candidates=active?[...document.querySelectorAll(INTERFACE_GLASS),...chatRoot?.querySelectorAll(INTERFACE_GLASS)||[],...floatingSearch,...(dialog.open?[dialog]:[])].map(element=>{
+    const candidates=active?[...[...document.querySelectorAll(INTERFACE_GLASS),...chatRoot?.querySelectorAll(INTERFACE_GLASS)||[]].filter(isGlassCandidate),...floatingSearch,...(dialog.open?[dialog]:[])].map(element=>{
       if(element!==dialog&&!element.matches('[data-testid="HoverCard"],[data-slot],[data-rootownerid],[role="dialog"],[role="menu"],[role="tooltip"]'))return element;
       return [element,...element.querySelectorAll('div')].find(e=>{const r=e.getBoundingClientRect();if(r.width<160||r.height<32)return false;if(e.hasAttribute('data-xm-ui-glass'))return true;const c=getComputedStyle(e);return parseFloat(c.borderRadius)>=8&&c.backgroundColor!=='rgba(0, 0, 0, 0)';})||element;
     }):[];

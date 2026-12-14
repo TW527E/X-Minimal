@@ -10,12 +10,12 @@
     if(next)mark(next,name);
     return next||null;
   }
-  let paths=new Set(),surfaces=new Set(),dividers=new Set(),headers=new Set(),homeTabs=new Set(),composers=new Set(),feeds=new Set();
+  let paths=new Set(),surfaces=new Set(),dividers=new Set(),headers=new Set(),homeTabs=new Set(),composers=new Set(),composerToolbars=new Set(),feeds=new Set(),columnWraps=new Set(),promptRoots=new Set(),promptBoxes=new Set();
   let suggestions=new Set(),groks=new Set(),chatDocks=new Set(),premiumUpsells=new Set(),navStacks=new Set();
-  let searchHosts=new Set(),searchPaths=new Set(),searchLists=new Set(),searchSpacers=new Set(),searchBoxes=new Set();
+  let searchHosts=new Set(),searchPaths=new Set(),searchLists=new Set(),searchSpacers=new Set(),searchBoxes=new Set(),searchAncestors=new Set();
   let pageGlasses=new Set(),utilityPaths=new Set();
   let markedPrimary=null,markedTabbar=null,markedNavPanel=null,markedSidebarSurface=null,hasEdgeAlign=false;
-  const stickyCache=new WeakMap(),postRowCache=new WeakMap(),sidebarPanels=new WeakMap(),navPanels=new WeakMap(),postInkCache=new WeakMap();
+  const stickyCache=new WeakMap(),postRowCache=new WeakMap(),sidebarPanels=new WeakMap(),navPanels=new WeakMap(),postInkCache=new WeakMap(),columnWrapCache=new WeakMap();
   let wallpaperSampleCache=null;
   let chatRoot=null,chatObserver=null,chatStyle=null,chatProbe=0;
   let lastRoute='',lastFullRefresh=0;
@@ -575,7 +575,12 @@
   // Hides follow and topic suggestions in the whole page, or only inside new timeline cells.
   function markSuggestions(scope,{home,peoplePage,primary,sidebar},into=null){
     if(!settings.enabled||!settings.hideSuggestions)return;
-    const add=el=>{if(into)into.add(el);else{suggestions.add(el);mark(el,'suggestion');}};
+    const add=el=>{
+      if(!el)return;
+      const item=el.closest?.('li[data-index]');
+      const targets=item&&item!==el?[el,item]:[el];
+      for(const t of targets){if(into)into.add(t);else{suggestions.add(t);mark(t,'suggestion');}}
+    };
     const checkSidebar=sidebar&&!settings.hideSidebar;
     const searchRoot=scope===document&&!checkSidebar?primary:scope;
     if(!searchRoot)return;
@@ -593,6 +598,21 @@
       const inSide=checkSidebar&&sidebar.contains(heading);
       const module=inSide?sidebarModule(heading,sidebar)||heading.closest('[data-testid="cellInnerDiv"],aside section,aside [class*="rounded"],li[data-index]'):heading.closest('[data-testid="cellInnerDiv"],aside section,aside [class*="rounded"],li[data-index]');
       if(module&&(home||inSide))add(module);
+    }
+  }
+  function markPrompts(scope,rootsInto=null,boxesInto=null){
+    if(!scope)return;
+    const prompts=scope.matches?.('[data-testid="inlinePrompt"]')?[scope]:scope.querySelectorAll('[data-testid="inlinePrompt"]');
+    for(const prompt of prompts){
+      const box=prompt.parentElement;
+      if(box){
+        if(boxesInto)boxesInto.add(box);else{promptBoxes.add(box);mark(box,'prompt-box');}
+        if(rootsInto)rootsInto.add(box);else{promptRoots.add(box);mark(box,'prompt-root');}
+      }
+      const cell=prompt.closest('[data-testid="cellInnerDiv"]');
+      for(let p=box?.parentElement;p&&p!==cell&&p!==markedPrimary&&p!==document.body;p=p.parentElement){
+        if(rootsInto)rootsInto.add(p);else{promptRoots.add(p);mark(p,'prompt-root');}
+      }
     }
   }
   const GROK_ICON_SEL='[data-icon*="grok"],use[href*="grok"],path[d^="M12.745 20.54"]';
@@ -639,7 +659,7 @@
       if(ad)mark(row,'ad');else unmark(row,'ad');
     }
     for(const cell of cells){
-      markSuggestions(cell,{home,peoplePage,primary,sidebar});markGrok(cell,nav);
+      markPrompts(cell);markSuggestions(cell,{home,peoplePage,primary,sidebar});markGrok(cell,nav);
       scanReading(cell);scanVideos(cell);scanPostTimes(cell);scanMediaGrid(cell);mediaDownloader?.update(cell);postScreenshot?.update(cell);
     }
   }
@@ -904,6 +924,21 @@
     stickyCache.set(element,{key,sticky});
     return sticky;
   }
+  function syncDocumentTitle(){
+    if(settings.enabled&&settings.hideTitleCount){
+      if(document.title!==cleanTitle){originalTitle=document.title;cleanTitle=document.title.replace(/^\(\d+\+?\)\s*/,'');}
+      if(cleanTitle!==document.title)document.title=cleanTitle;
+    }else if(originalTitle){if(document.title===cleanTitle)document.title=originalTitle;originalTitle='';cleanTitle='';}
+  }
+  function isConstrainedColumnWrap(element){
+    const key=`${element.getAttribute('class')||''}|${element.style.maxWidth}`;
+    const cached=columnWrapCache.get(element);
+    if(cached&&cached.key===key)return cached.constrained;
+    const maxW=parseFloat(getComputedStyle(element).maxWidth);
+    const constrained=Number.isFinite(maxW)&&maxW>0&&maxW<=700;
+    columnWrapCache.set(element,{key,constrained});
+    return constrained;
+  }
   function refresh() {
     if(!booted)return;
     lastFullRefresh=performance.now();
@@ -936,12 +971,20 @@
     markedPrimary=setSingleMark(markedPrimary,primary,'primary');
     if(excluded)for(const old of document.querySelectorAll('[data-xm-layout],[data-xm-shell],[data-xm-old-shell],[data-xm-old-header],[data-xm-old-columns]')){for(const name of ['layout','shell','old-shell','old-header','old-columns'])unmark(old,name);}
     const nextPaths=new Set(),nextSurfaces=new Set(),nextDividers=new Set();
-    const nextHeaders=new Set(),nextHomeTabs=new Set(),nextComposers=new Set(),nextFeeds=new Set();
+    const nextHeaders=new Set(),nextHomeTabs=new Set(),nextComposers=new Set(),nextComposerToolbars=new Set(),nextFeeds=new Set(),nextColumnWraps=new Set(),nextPromptRoots=new Set(),nextPromptBoxes=new Set();
     if(primary){
+      markPrompts(primary,nextPromptRoots,nextPromptBoxes);
       const old=primary.hasAttribute('data-testid');
       const grid=primary.parentElement;
       if(!old&&grid.querySelector(':scope > aside')){mark(grid,'layout','new-grid');mark(grid.parentElement,'shell');}
-      if(old){const main=primary.closest('main');mark(main,'layout','old-main');}
+      if(old){
+        const main=primary.closest('main');mark(main,'layout','old-main');
+        for(const anchor of [primary.querySelector('article'),primary.querySelector('[role="tablist"] [role="tab"]')]){
+          for(let el=anchor?.parentElement;el&&el!==primary;el=el.parentElement){
+            if(el.hasAttribute('data-xm-column-wrap')||isConstrainedColumnWrap(el))nextColumnWraps.add(el);
+          }
+        }
+      }
       let p=primary.parentElement;
       while(p&&p!==document.body){nextPaths.add(p);p=p.parentElement;}
       collectSurfaces(primary,nextSurfaces);
@@ -960,6 +1003,11 @@
         }
         if(container&&container!==composer&&(home||container.querySelector('[data-testid="tweetButtonInline"]'))){
           composerContainer=container;nextComposers.add(container);nextSurfaces.add(container);
+          const tb=container.querySelector('[data-testid="toolBar"]');
+          for(let w=tb?.parentElement;w&&w!==container;w=w.parentElement){
+            if(w.contains(composer))break;
+            nextComposerToolbars.add(w);
+          }
         }
       }
       if(home){
@@ -982,13 +1030,20 @@
     }
     homeTabs=syncMarks(homeTabs,nextHomeTabs,'home-tabs');
     composers=syncMarks(composers,nextComposers,'composer');
+    composerToolbars=syncMarks(composerToolbars,nextComposerToolbars,'composer-toolbar');
+    promptRoots=syncMarks(promptRoots,nextPromptRoots,'prompt-root');
+    promptBoxes=syncMarks(promptBoxes,nextPromptBoxes,'prompt-box');
+    const needPreStyle=home&&(!primary||!nextComposers.size);
+    if(needPreStyle){if(!preStyle.isConnected&&document.head)document.head.append(preStyle);}
+    else if(preStyle.isConnected)preStyle.remove();
+    columnWraps=syncMarks(columnWraps,nextColumnWraps,'column-wrap');
     feeds=syncMarks(feeds,nextFeeds,'feed');
     headers=syncMarks(headers,nextHeaders,'header');
     dividers=syncMarks(dividers,nextDividers,'post-divider');
     paths=syncMarks(paths,nextPaths,'path');
     surfaces=syncMarks(surfaces,nextSurfaces,'surface');
     const sidebar=document.querySelector('[data-testid="sidebarColumn"]')||document.querySelector('main + aside');mark(sidebar,'sidebar');
-    const nextSearchHosts=new Set(),nextSearchPaths=new Set(),nextSearchLists=new Set(),nextSearchSpacers=new Set(),nextSearchBoxes=new Set();
+    const nextSearchHosts=new Set(),nextSearchPaths=new Set(),nextSearchLists=new Set(),nextSearchSpacers=new Set(),nextSearchBoxes=new Set(),nextSearchAncestors=new Set();
     const searchFills=[],searchMarks=[];
     for(const search of sidebar?.querySelectorAll('form[role="search"],[data-testid="SearchBox_Search_Input"]')||[]){
       const form=search.closest('form')||search;
@@ -1013,6 +1068,7 @@
       if(!box)for(let p=form.parentElement;p&&p!==sidebar;p=p.parentElement)if(['fixed','sticky'].includes(getComputedStyle(p).position)){box=p;break;}
       if(!box){box=form;while(box.parentElement&&box.parentElement!==sidebar&&!box.parentElement.hasAttribute('data-xm-sidebar-surface'))box=box.parentElement;}
       nextSearchBoxes.add(box);
+      for(let anc=box.parentElement;anc&&anc!==sidebar;anc=anc.parentElement)nextSearchAncestors.add(anc);
     }
     // Measure timelineEdge before writing search markers so layout is not dirtied yet.
     const timelineEdge=primary?.getBoundingClientRect().right||0,searchRoom=timelineEdge?(document.documentElement.clientWidth||innerWidth)-timelineEdge-48:0;
@@ -1024,6 +1080,7 @@
     searchLists=syncMarks(searchLists,nextSearchLists,'search-list');
     searchSpacers=syncMarks(searchSpacers,nextSearchSpacers,'search-spacer');
     searchBoxes=syncMarks(searchBoxes,nextSearchBoxes,'search-box');
+    searchAncestors=syncMarks(searchAncestors,nextSearchAncestors,'search-ancestor');
     if(root.getAttribute('data-xm-floating-search')!==String(floatingSearch))root.setAttribute('data-xm-floating-search',String(floatingSearch));
     const searchWidth=`${Math.round(Math.min(350,searchRoom))}px`;if(floatingSearch&&root.style.getPropertyValue('--xm-floating-search-width')!==searchWidth)root.style.setProperty('--xm-floating-search-width',searchWidth);
     const nextUpsells=new Set();
@@ -1056,14 +1113,15 @@
         const inner=link.querySelector(':scope > span,:scope > div');
         let label=inner&&[...inner.children].find(e=>!e.hasAttribute('data-xm-generated-nav-label')&&e.textContent.trim()&&!e.querySelector('svg'));
         const generated=inner?.querySelector('[data-xm-generated-nav-label]');
-        if(label)generated?.remove();
+        if(label){generated?.remove();unmark(inner,'generated-nav-wrap');}
         else if(inner&&settings.enabled){
           label=generated||document.createElement('span');
           if(!generated){mark(label,'generated-nav-label');inner.append(label);}
+          mark(inner,'generated-nav-wrap');
           const text=NAV.find(n=>n[0]===key)?.[1]||link.getAttribute('aria-label')||key;
           if(label.textContent!==text)label.textContent=text;
         }
-        if(!settings.enabled)generated?.remove();
+        if(!settings.enabled){generated?.remove();unmark(inner,'generated-nav-wrap');}
         mark(label,'nav-label');
       }
     }
@@ -1108,10 +1166,7 @@
     }
     groks=syncMarks(groks,nextGroks,'grok');
     chatDocks=syncMarks(chatDocks,nextChatDocks,'chat-dock');
-    if(settings.enabled&&settings.hideTitleCount){
-      if(document.title!==cleanTitle){originalTitle=document.title;cleanTitle=document.title.replace(/^\(\d+\+?\)\s*/,'');}
-      if(cleanTitle!==document.title)document.title=cleanTitle;
-    }else if(originalTitle){if(document.title===cleanTitle)document.title=originalTitle;originalTitle='';cleanTitle='';}
+    syncDocumentTitle();
     if(alignSidebarEdges(primary,nav))updateNavTheme(nav);
     updateSidebarTheme(sidebar);
     liquid?.update(primary);updateReadingTheme(primary);scanVideos();scanPostTimes(document);scanMediaGrid(document);ensurePostTimeTick();mediaDownloader?.update();postScreenshot?.update();starPrompt?.update();

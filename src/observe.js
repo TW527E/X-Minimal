@@ -13,7 +13,7 @@
     const vars={'--xm-rgb':rgb.join(' '),'--xm-panel':`rgb(${rgb.join(' ')})`,'--xm-text':dark?'#eff3f4':'#0f1419','--xm-muted':dark?'#a0a6ac':'#59636b','--xm-line':dark?'#34383c':'#d8dde0','--xm-hover':dark?'#24272b':'#f1f3f4','--xm-error':dark?'#ff9d9d':'#bb2626','--xm-scheme':dark?'dark':'light'};
     for(const [key,value] of Object.entries(vars))if(root.style.getPropertyValue(key)!==value)root.style.setProperty(key,value);
   }
-  let scheduled=false;
+  let scheduled=false,pendingVisibleRefresh=false;
   const CELL='[data-testid="cellInnerDiv"]';
   // The timeline cells a batch touches, or null when anything outside them changed and the layout needs a full refresh.
   function timelineCells(records){
@@ -39,7 +39,7 @@
     return !!parent?.closest('article')&&!(settings.enabled&&(keywordRules.length&&parent.closest(`${POST_TEXT},${POST_NAME}`)||parent.closest('[data-xm-plain-count]')));
   };
   // Nodes this script and the glass library add, and nodes that never change the layout (X's script chunks, tracking frames).
-  const OWN='.lg-surface,.lg-defs,.lg-cursor,[data-xm-download],[data-xm-reveal],[data-xm-count-link],#xm-wallpaper,#xm-style,#xm-custom-style';
+  const OWN='.lg-surface,.lg-defs,.lg-cursor,[data-xm-download],[data-xm-reveal],[data-xm-count-link],#xm-wallpaper,#xm-style,#xm-pre-style,#xm-custom-style';
   const inert=node=>node.nodeType!==1?node.nodeType===8:node.matches(OWN)||/^(SCRIPT|IFRAME|NOSCRIPT)$/.test(node.tagName)||node.matches('link[rel~="preload"],link[rel~="modulepreload"],link[rel~="prefetch"]');
   const withoutLibraryClasses=value=>(value||'').split(/\s+/).filter(name=>name&&!name.startsWith('lg-')).sort().join(' ');
   const withoutOwnVariables=value=>(value||'').split(';').map(part=>part.trim()).filter(part=>part&&!/^--(xm|lg)-/.test(part)).join(';');
@@ -71,6 +71,7 @@
   }
   function schedule(records=[]) {
     if(!booted)return;
+    if(document.hidden){pendingVisibleRefresh=true;syncDocumentTitle();return;}
     if(Array.isArray(records)&&records.length){records=records.filter(record=>!quietText(record)&&!ignorable(record));if(!records.length)return;}
     if(location.pathname!==lastRoute||(Array.isArray(records)&&records.length&&hasPageAdded(records))){refresh();return;}
     const cells=timelineCells(records);
@@ -80,23 +81,31 @@
     const run=()=>{scheduled=false;refresh();},wait=lastFullRefresh+100-performance.now();
     if(wait>0)setTimeout(()=>requestAnimationFrame(run),wait);else requestAnimationFrame(run);
   }
+  function isGlassCandidate(node){
+    if(!node.matches(INTERFACE_GLASS))return false;
+    const role=node.getAttribute('role');
+    if(role==='tablist')return !!node.querySelector('[role="tab"]');
+    if(role==='tooltip')return !!node.querySelector('img');
+    return true;
+  }
   // Starts once <body> exists: X's content, <body> and <head> changes.
   function observePage(){
     // Observe X's changing content, not the attributes this script writes itself.
     new MutationObserver(records=>{
+      if(document.hidden){pendingVisibleRefresh=true;return;}
       let shareDirty=false,glassDirty=false;
       const checkGlass=settings.enabled&&settings.sidebarMode!=='solid';
       for(const record of records){
         if(!shareDirty&&record.attributeName==='aria-expanded'&&record.target.matches('article [aria-haspopup="menu"]'))shareDirty=true;
-        if(checkGlass&&!glassDirty){
-          if(record.type==='attributes'){
-            if(!record.target.closest('article')&&record.target.matches(INTERFACE_GLASS))glassDirty=true;
-          }else if(record.addedNodes.length){
-            const target=record.target instanceof Element?record.target:record.target.parentElement;
-            if(!target?.closest('article')){
-              for(const node of record.addedNodes){
-                if(node instanceof Element&&!node.matches('article')&&(node.matches(INTERFACE_GLASS)||!node.matches(CELL)&&node.querySelector(INTERFACE_GLASS))){glassDirty=true;break;}
-              }
+        if(record.type==='attributes'){
+          if(checkGlass&&!glassDirty&&!record.target.closest('article')&&isGlassCandidate(record.target))glassDirty=true;
+        }else if(record.addedNodes.length){
+          const target=record.target instanceof Element?record.target:record.target.parentElement;
+          if(!target?.closest('article')){
+            for(const node of record.addedNodes){
+              if(!(node instanceof Element))continue;
+              if(node.matches('[data-testid="inlinePrompt"]')||node.querySelector('[data-testid="inlinePrompt"]'))markPrompts(node);
+              if(checkGlass&&!glassDirty&&!node.matches('article')&&(isGlassCandidate(node)||!node.matches(CELL)&&[...node.querySelectorAll(INTERFACE_GLASS)].some(isGlassCandidate)))glassDirty=true;
             }
           }
         }
@@ -108,6 +117,7 @@
     }).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['data-open','hidden','aria-hidden','aria-expanded','href','data-href','datetime']});
     new MutationObserver(schedule).observe(document.body,{attributes:true,attributeOldValue:true,attributeFilter:['style','class']});
     if(document.head)new MutationObserver(schedule).observe(document.head,{childList:true,characterData:true,subtree:true});
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&pendingVisibleRefresh){pendingVisibleRefresh=false;schedule();}});
   }
   new MutationObserver(records=>{
     // X hydration replaces the root attributes after document-end.
