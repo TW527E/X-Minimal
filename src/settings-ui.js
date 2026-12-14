@@ -125,11 +125,12 @@
           <h3 class="group-label">預設組合</h3>
           <p class="note">按一下就套用，只變更列出的項目，可復原上一次套用的組合。</p>
           <button type="button" class="link-row" id="preset-reading"><span><span>閱讀</span><small>開啟時間線水平置中，隱藏右側趨勢與推薦欄。</small></span><span class="value">套用</span></button>
+          <button type="button" class="link-row" id="preset-native"><span><span>原始 X 外觀</span><small>關閉圓角卡片、懸浮側欄、Liquid Glass、毛玻璃、自動收起與游標特效，時間線寬度回到 600 px。過濾、下載、截圖等功能維持原狀。</small></span><span class="value">套用</span></button>
           <button type="button" class="link-row" id="preset-low"><span><span>低特效</span><small>將時間線和側欄、分頁與浮窗背景改為實色，關閉磁吸與文字游標。</small></span><span class="value">套用</span></button>
           <div class="buttons"><button type="button" class="action" id="preset-undo" hidden>復原</button></div>
           <p class="note">初次安裝時預設隱藏右側推薦欄、廣告、推薦追蹤與主題、瀏覽次數和 Grok，並收起 ${DEFAULTS.navHidden.length} 個導覽項目。同一瀏覽器設定檔內的 X 帳號共用這些設定。</p>
         </div></section>
-        <section data-toc="外觀" data-summary="背景圖片、時間線與側欄材質、文字、游標" data-icon="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM21 16l-5-5-9 9M11 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"><h2>外觀</h2><p class="description">背景留在頁面兩側；時間線與側欄可分別保留實色，或透出背景。</p><div class="fields" id="appearance">
+        <section data-toc="外觀" data-summary="背景圖片、時間線與側欄材質、圓角、文字、游標" data-icon="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM21 16l-5-5-9 9M11 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"><h2>外觀</h2><p class="description">背景留在頁面兩側；時間線與側欄可分別保留實色，或透出背景。</p><div class="fields" id="appearance">
           <div id="preview" aria-label="時間線背景預覽"><article><strong>你的時間線</strong><p>保留清晰文字與原始媒體。</p></article></div>
           <h3 class="group-label">背景圖片</h3>
           <div id="image-row"><span id="image-thumb" aria-hidden="true"></span><span><span id="image-state"></span><small>本機圖片上限 6 MiB，與設定一起存在 Tampermonkey storage</small></span><button type="button" class="action" id="pick-image">選擇本機圖片</button><button type="button" class="action danger" id="clear-image">移除</button></div>
@@ -146,11 +147,19 @@
           <label class="field slider" data-glass>高斯模糊強度<span class="range"><input type="range" data-key="blur" min="0" max="60" step="1"><output></output></span></label>
           <p class="note" id="timeline-reduced-note" role="status" hidden>系統已開啟「減少透明度」，時間線目前以實色顯示。可在下方「側欄、分頁與浮窗材質」選擇忽略這項系統設定。</p>
           <h3 class="group-label">側欄、分頁與浮窗材質</h3>
+          <label class="row"><span><span>懸浮側欄</span><small>左側導覽與右側欄改成浮在背景上的圓角卡片。關閉後保留 X 原本的側欄樣式，下方材質只套用在分頁與浮窗。</small></span><input type="checkbox" data-key="floatingSidebars"></label>
           <fieldset class="choice"><legend>側欄、分頁與浮窗背景</legend><label class="option"><span><span>Liquid Glass</span><small>同款折射</small></span><input type="radio" name="sidebarMode" data-key="sidebarMode" value="liquid"></label><label class="option"><span>高斯模糊／毛玻璃</span><input type="radio" name="sidebarMode" data-key="sidebarMode" value="glass"></label><label class="option"><span>實色背景</span><input type="radio" name="sidebarMode" data-key="sidebarMode" value="solid"></label></fieldset>
           <div class="fields" id="sidebar-liquid-options"><fieldset class="choice" aria-describedby="sidebar-liquid-state"><legend>效能</legend><label class="option"><span><span>自動</span><small>不夠流暢時依序降到第一層、第二層</small></span><input type="radio" name="sidebarTier" data-key="sidebarTier" value="auto"></label><label class="option"><span><span>永不降級</span><small>一律完整折射，捲動時也照常繪製</small></span><input type="radio" name="sidebarTier" data-key="sidebarTier" value="full"></label><label class="option"><span><span>第一層</span><small>玻璃移動時暫時隱藏折射邊，停下後恢復</small></span><input type="radio" name="sidebarTier" data-key="sidebarTier" value="move"></label><label class="option"><span><span>第二層</span><small>停用折射，只保留模糊</small></span><input type="radio" name="sidebarTier" data-key="sidebarTier" value="lite"></label></fieldset><p class="note" id="sidebar-liquid-state" role="status"></p></div>
           <label class="field slider" data-sidebar-glass>介面不透明度<span class="range"><input type="range" data-key="sidebarOpacity" min="15" max="100" step="1"><output></output></span></label>
           <label class="field slider" data-sidebar-glass>介面模糊強度<span class="range"><input type="range" data-key="sidebarBlur" min="0" max="60" step="1"><output></output></span></label>
           <label class="row" id="reduced-transparency-row" hidden><span><span>忽略系統的「減少透明度」</span><small>系統要求減少透明度，毛玻璃與 Liquid Glass 目前改用實色。開啟後仍依你的選擇顯示透明效果。Windows 可在「設定 → 個人化 → 色彩 → 透明效果」調整，macOS 在「輔助使用 → 顯示 → 減少透明度」。</small></span><input type="checkbox" data-key="ignoreReducedTransparency"></label>
+          <h3 class="group-label">圓角</h3>
+          <p class="note">拉到 0 px 就是直角。</p>
+          <label class="field slider">左側導覽欄<span class="range"><input type="range" data-key="navRadius" min="0" max="32" step="1"><output></output></span></label>
+          <label class="field slider">右側欄<span class="range"><input type="range" data-key="sidebarRadius" min="0" max="32" step="1"><output></output></span></label>
+          <label class="field slider">時間線（Liquid Glass）<span class="range"><input type="range" data-key="timelineRadius" min="0" max="40" step="1"><output></output></span></label>
+          <label class="field slider">浮窗與分頁<span class="range"><input type="range" data-key="floatingRadius" min="0" max="32" step="1"><output></output></span></label>
+          <label class="field slider">導覽項目與按鈕<span class="range"><input type="range" data-key="itemRadius" min="0" max="24" step="1"><output></output></span></label>
           <h3 class="group-label">文字</h3>
           <fieldset class="choice"><legend>透明時間線的文字配色</legend><label class="option"><span>依背景自動調整</span><input type="radio" name="readingTextTone" data-key="readingTextTone" value="auto"></label><label class="option"><span>淺色文字</span><input type="radio" name="readingTextTone" data-key="readingTextTone" value="light"></label><label class="option"><span>深色文字</span><input type="radio" name="readingTextTone" data-key="readingTextTone" value="dark"></label></fieldset>
           <div class="fields" id="appearance-text"></div>
@@ -169,6 +178,7 @@
         </div></section>
         <section data-toc="側邊導覽" data-summary="顯示項目、導覽文字、標誌與徽章" data-icon="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 4v16M5.5 8h1M5.5 11h1M5.5 14h1"><h2>側邊導覽</h2><p class="description">點圖示切換顯示，藍色外圈表示顯示。「更多」一直保留，X 極簡的設定入口在它的選單裡。</p><div class="fields">
           <div id="nav-options" role="group" aria-label="顯示於側邊導覽的項目"></div>
+          <label class="row"><span><span>視窗變窄時自動收起</span><small>需開啟「懸浮側欄」。寬度不夠時只顯示圖示，滑鼠停留後展開；關閉後一律保持展開。</small></span><input type="checkbox" data-key="autoCollapseNav"></label>
           <fieldset class="choice"><legend>導覽文字</legend><label class="option"><span>持續顯示</span><input type="radio" name="navLabels" data-key="navLabels" value="always"></label><label class="option"><span><span>停留後展開</span><small>鍵盤聚焦時也會顯示</small></span><input type="radio" name="navLabels" data-key="navLabels" value="hover"></label><label class="option"><span>只顯示圖示</span><input type="radio" name="navLabels" data-key="navLabels" value="hidden"></label></fieldset>
           <h3 class="group-label">其他</h3><div class="fields" id="navigation"></div>
         </div></section>
@@ -339,7 +349,10 @@
     icon.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[key]}</svg>`;
     label.append(input,icon,text); $('#nav-options').append(label);
   }
-  for(const [id,patch] of [['preset-reading',{centerTimeline:true,hideSidebar:true}],['preset-low',{timelineMode:'solid',sidebarMode:'solid',magneticCursor:false}]]){
+  // Only how X looks: filters, downloads, screenshots and other features keep their state.
+  const NATIVE_LOOK={floatingSidebars:false,autoCollapseNav:false,navLabels:'always',timelineMode:'solid',sidebarMode:'solid',magneticCursor:false,hideNativeCursor:false,
+    width:600,centerTimeline:false,navAlignLeft:false,rightAlignSidebar:false,centerNav:false,removeBorders:false,removePostBorders:false,transparentSearch:false,systemFont:false};
+  for(const [id,patch] of [['preset-reading',{centerTimeline:true,hideSidebar:true}],['preset-low',{timelineMode:'solid',sidebarMode:'solid',magneticCursor:false}],['preset-native',NATIVE_LOOK]]){
     const button=$('#'+id),name=button.querySelector('span>span').textContent,undo=$('#preset-undo');
     button.addEventListener('click',event=>{
       if(!event.isTrusted)return;
@@ -425,7 +438,8 @@
     const text=[title,detail,control.dataset.key,control.id].join(' ').toLowerCase();
     return {button,item,title,text};
   });
-  const searchAliases=new Map([['ads','廣告'],['sync','同步'],['cursor','游標'],['download','下載'],['screenshot','截圖'],['glass','材質'],['blur','模糊'],['background','背景'],['nav','導覽'],['font','字體'],['time','時間'],['volume','音量'],['filter','隱藏'],['mute','關鍵字'],['backup','備份'],['css','CSS'],['grok','Grok'],['tab','分頁'],['sort','排序'],['qr','QR']]);
+  const PX_KEYS=['blur','sidebarBlur','width','navRadius','sidebarRadius','timelineRadius','floatingRadius','itemRadius'];
+  const searchAliases=new Map([['ads','廣告'],['sync','同步'],['cursor','游標'],['download','下載'],['screenshot','截圖'],['glass','材質'],['blur','模糊'],['background','背景'],['nav','導覽'],['font','字體'],['time','時間'],['volume','音量'],['filter','隱藏'],['mute','關鍵字'],['backup','備份'],['css','CSS'],['grok','Grok'],['tab','分頁'],['sort','排序'],['qr','QR'],['radius','圓角'],['native','原始'],['original','原始'],['floating','懸浮'],['corner','圓角'],['rounded','圓角']]);
   function renderPanel(){
     const raw=$('#search').value.trim(),query=raw.toLowerCase(),form=$('form');
     form.toggleAttribute('data-search',!!query);
@@ -481,7 +495,7 @@
       if (input.type === 'checkbox') input.checked = value;
       else if (input.type === 'radio') input.checked = String(value) === input.value;
       else if (input !== shadow.activeElement) input.value = value;
-      if (input.type === 'range') input.nextElementSibling.textContent = `${value}${['blur','sidebarBlur','width'].includes(input.dataset.key) ? ' px' : '%'}`;
+      if (input.type === 'range') input.nextElementSibling.textContent = `${value}${PX_KEYS.includes(input.dataset.key) ? ' px' : '%'}`;
     }
     for (const input of shadow.querySelectorAll('[data-nav]')) input.checked = !settings.navHidden.includes(input.dataset.nav);
     syncFilterUI();
@@ -547,6 +561,6 @@
   shadow.addEventListener('input', event => {
     if (event.target.type === 'range') {
       const input=event.target, value=Number(input.value);
-      input.nextElementSibling.textContent=`${value}${['blur','sidebarBlur','width'].includes(input.dataset.key)?' px':'%'}`;
+      input.nextElementSibling.textContent=`${value}${PX_KEYS.includes(input.dataset.key)?' px':'%'}`;
     }
   });

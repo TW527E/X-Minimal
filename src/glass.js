@@ -53,7 +53,7 @@
       if(!glass){detach();emit('blur','image-unavailable');return;}
       if(attached&&attached.lib!==glass.lib)detach();
       const root=target.getRootNode();if(root instanceof ShadowRoot)LiquidGlass.injectStyles(root,{components:false});
-      const surface={blur:s.blur,opacity:s.opacity/100,tint:getThemeRGB(),radius:options.radius??28,inset:options.inset||0,
+      const surface={blur:s.blur,opacity:s.opacity/100,tint:getThemeRGB(),radius:(typeof options.radius==='function'?options.radius():options.radius)??28,inset:options.inset||0,
         highlight:options.highlight!==false,compactEdges:!!options.compactEdges,zIndex:Number.isFinite(options.zIndex)?options.zIndex:-1,
         local:!!options.local,onState:report};
       // A number, measured on this layout pass: a function would make the library lay out the page again on every scroll.

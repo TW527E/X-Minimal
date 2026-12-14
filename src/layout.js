@@ -8,13 +8,18 @@
   // Menus opened from the sidebar (More, the account switcher) render outside it, in X's layers.
   const NAV_MENU='#layers :is([role="menu"],[data-testid="Dropdown"],[data-testid="sheetDialog"],[data-testid="HoverCard"]:has([role="menuitem"])),[data-slot="xds-menu-content"]';
   const boundNavs=new WeakSet();
-  function compactNavigation(){return settings.enabled&&(settings.navLabels!=='always'||innerWidth<Math.max(1280,settings.width+256+(settings.hideSidebar?0:380)));}
+  // Without the floating rail, X lays the navigation out itself: it folds below 1265px and never opens on hover.
+  function compactNavigation(){
+    if(!settings.enabled)return false;
+    if(!settings.floatingSidebars)return innerWidth<1265;
+    return settings.navLabels!=='always'||settings.autoCollapseNav&&innerWidth<Math.max(1280,settings.width+256+(settings.hideSidebar?0:380));
+  }
   function updateLauncherState(nav){
     // The sidebar stays expanded while a menu it opened is showing, and folds once that menu closes.
     if(navHeldByMenu&&!document.querySelector(NAV_MENU)){navHeldByMenu=false;navHoverReady=navPointerInside;}
     const compact=compactNavigation();
     const keyboard=!!nav?.querySelector(':focus-visible')||(shadow.activeElement===$('#launcher')&&$('#launcher').matches(':focus-visible'));
-    const expanded=!compact||settings.navLabels!=='hidden'&&(navHoverReady||keyboard);
+    const expanded=!compact||settings.floatingSidebars&&settings.navLabels!=='hidden'&&(navHoverReady||keyboard);
     root.dataset.xmNavCompact=String(compact);root.dataset.xmNavExpanded=String(expanded);
     host.dataset.labels=settings.enabled?(compact?(settings.navLabels==='hidden'?'hidden':'hover'):settings.navLabels):'always';
     host.toggleAttribute('data-nav-expanded',expanded);
@@ -420,7 +425,7 @@
     const navBox=legacy?header?.firstElementChild:primary.parentElement.parentElement.firstElementChild;
     let navWidth=nav?.getClientRects().length?navBox?.getBoundingClientRect().width||nav.getBoundingClientRect().width:0;
     if(navWidth&&header){const css=getComputedStyle(header);navWidth+=['paddingInlineStart','paddingInlineEnd','borderInlineStartWidth','borderInlineEndWidth'].reduce((sum,key)=>sum+(parseFloat(css[key])||0),0);}
-    if(navWidth&&compactNavigation())navWidth=72;
+    if(navWidth&&settings.floatingSidebars&&compactNavigation())navWidth=72;
     let sideWidth=0;
     if(sidebar&&!settings.hideSidebar&&getComputedStyle(sidebar).display!=='none'){
       const css=getComputedStyle(sidebar);
