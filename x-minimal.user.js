@@ -9982,6 +9982,10 @@ void main() {
   const SHOT_IGNORED=/^(--|transition|animation|will-change|cursor|pointer-events|user-select|-webkit-user-select|caret-color|backdrop-filter|-webkit-backdrop-filter|content-visibility|contain-intrinsic|view-transition|touch-action|-webkit-tap-highlight-color|overscroll-behavior|scroll-|inset-|block-size|inline-size|(min|max)-(block|inline)-size|(margin|padding|border|overflow|scroll-padding|scroll-margin)-(block|inline))/;
   // A computed border or outline width reads 0px while its style is none, but the copy starts from medium (3px).
   const SHOT_WIDTHS=[...['top','right','bottom','left'].map(side=>[`border-${side}-width`,`border-${side}-style`]),['outline-width','outline-style'],['column-rule-width','column-rule-style']];
+  // X's own timeline column width; wider posts are laid out at this width for the picture.
+  const SHOT_COLUMN=598;
+  // Narrow enough for a portrait photo, wide enough that the action bar keeps its spacing.
+  const SHOT_MIN_COLUMN=420;
   const SVG_NS='http://www.w3.org/2000/svg';
   const BLANK_IMAGE='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   function screenshotFilename(post){
@@ -10078,7 +10082,11 @@ void main() {
         const target=(node.getAttribute('href')||node.getAttribute('xlink:href')||'').trim();
         if(target.startsWith('#'))references.add(target.slice(1));
       }
-      copy.setAttribute('style',inlineStyle(style,defaultStyle(node),parent));
+      let inline=inlineStyle(style,defaultStyle(node),parent);
+      // Text that fits on screen can come out a pixel wider in another engine's drawing (Safari):
+      // let it run on instead of cutting a whole name down to "…".
+      if(style.textOverflow==='ellipsis'&&node.scrollWidth<=node.clientWidth)inline+=';text-overflow:clip;overflow:visible';
+      copy.setAttribute('style',inline);
       embedStyle(copy);
       if(name==='img'){setImage(copy,node.currentSrc||node.src);return copy;}
       if(name==='image'&&node.namespaceURI===SVG_NS){
@@ -10118,8 +10126,62 @@ void main() {
     function noteFamily(value){for(const family of value.split(','))families.add(family.trim().replace(/^["']|["']$/g,'').toLowerCase());}
     // A copy of a whole post. On a post's own page the reply sort menu sits after the action bar,
     // inside the article: it is left out and the picture ends just below the action bar.
-    function copyArticle(article){
+    // `column` sets the width outright, so the posts of a thread come out the same width.
+    function copyArticle(article,column){
       const {actions}=postActionSlot(article);
+      const restore=narrow(article,column);
+      try{return copyNarrowed(article,actions);}finally{restore();}
+    }
+    function fitColumn(article){
+      const restore=narrow(article);
+      try{return Math.ceil(article.getBoundingClientRect().width);}finally{restore();}
+    }
+    // A wide timeline leaves a short portrait photo with a wide empty band beside it. Lay the post
+    // out at X's own column width while it is copied; it is put back before the page paints.
+    function narrow(article,column){
+      const live=article.getBoundingClientRect().width;
+      if(column&&live<=column+1||live<=SHOT_MIN_COLUMN+1)return ()=>{};
+      const width=article.style.getPropertyValue('width'),widthPriority=article.style.getPropertyPriority('width');
+      const max=article.style.getPropertyValue('max-width'),maxPriority=article.style.getPropertyPriority('max-width');
+      const set=value=>{article.style.setProperty('width',`${value}px`,'important');article.style.setProperty('max-width',`${value}px`,'important');};
+      const start=Math.min(column||SHOT_COLUMN,live);
+      set(start);
+      if(column)return ()=>restore();
+      // X keeps a portrait photo at a fixed size, so the column can shrink to what is drawn in it.
+      // Every line of text already fits, so nothing rewraps.
+      const fit=contentWidth(article);
+      if(fit<start-32)set(Math.max(SHOT_MIN_COLUMN,fit));
+      return ()=>restore();
+      function restore(){
+        if(width)article.style.setProperty('width',width,widthPriority);else article.style.removeProperty('width');
+        if(max)article.style.setProperty('max-width',max,maxPriority);else article.style.removeProperty('max-width');
+      }
+    }
+    // How far right the post's text, pictures and boxes reach, plus the article's own right padding.
+    function contentWidth(article){
+      const {actions}=postActionSlot(article),rect=article.getBoundingClientRect();
+      let right=0;
+      const reach=box=>{if(box.width&&box.height)right=Math.max(right,box.right);};
+      const walker=document.createTreeWalker(article,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT,{acceptNode:node=>{
+        if(node.nodeType===Node.ELEMENT_NODE&&(node.matches(SHOT_SKIP)||actions&&(actions.contains(node)||actions.compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING)))return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }});
+      const range=document.createRange();
+      for(let node=walker.nextNode();node;node=walker.nextNode()){
+        if(node.nodeType===Node.TEXT_NODE){
+          if(!node.data.trim())continue;
+          range.selectNodeContents(node);for(const box of range.getClientRects())reach(box);continue;
+        }
+        if(/^(img|video|canvas|svg)$/.test(node.localName)){reach(node.getBoundingClientRect());continue;}
+        const style=getComputedStyle(node);
+        if(style.display==='none'||style.visibility==='hidden')continue;
+        if(parseFloat(style.borderRightWidth)||style.backgroundImage!=='none'||style.backgroundColor!=='rgba(0, 0, 0, 0)'&&style.backgroundColor!=='transparent')reach(node.getBoundingClientRect());
+      }
+      const text=article.querySelector('[data-testid="tweetText"]')?.getBoundingClientRect();
+      const padding=text?Math.max(0,rect.right-text.right):16;
+      return right?Math.ceil(right-rect.left+padding):rect.width;
+    }
+    function copyNarrowed(article,actions){
       const rect=article.getBoundingClientRect(),width=Math.ceil(rect.width);
       let bottom=rect.bottom;
       if(actions)for(let node=actions;node&&node!==article;node=node.parentElement)if(node.nextElementSibling){bottom=Math.min(bottom,actions.getBoundingClientRect().bottom+12);break;}
@@ -10173,7 +10235,7 @@ void main() {
         return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('瀏覽器無法輸出截圖。')),'image/png'));
       }finally{sandbox?.remove();sandbox=null;}
     }
-    return {copyArticle,copyElement,image,noteFamily,render};
+    return {copyArticle,copyElement,fitColumn,image,noteFamily,render};
   }
 
   const SHOW_MORE='[data-testid="tweet-text-show-more-link"]';
@@ -10266,7 +10328,8 @@ void main() {
   // The whole post, or the thread down to it, stacked as on the page.
   async function shootPosts(articles,main,footer){
     const renderer=createShotRenderer(),palette=shotPalette(main);
-    const copies=articles.map(article=>renderer.copyArticle(article));
+    const column=articles.length>1?Math.max(...articles.map(renderer.fitColumn)):0;
+    const copies=articles.map(article=>renderer.copyArticle(article,column));
     const width=Math.max(...copies.map(copy=>copy.width));
     const frame=element('div','');
     let top=0;
