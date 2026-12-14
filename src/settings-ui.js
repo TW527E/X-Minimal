@@ -246,6 +246,8 @@
           <button type="button" class="link-row" id="import"><span><span>匯入設定</span><small>從 X 極簡匯出的 JSON 檔還原</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
           <button type="button" class="link-row danger" id="reset"><span><span>恢復預設</span><small>清除設定、背景與影片音量；下載紀錄與同步連線保留</small></span></button>
           <input type="file" id="import-file" accept="application/json,.json" hidden>
+          <h3 class="group-label">支持專案</h3>
+          <label class="row"><span><span>顯示 GitHub Star 提示</span><small>右下角的星星按鈕，連到專案的 GitHub 頁面。只是一般連結，腳本不會讀取 GitHub 帳號。</small></span><input type="checkbox" id="star-prompt"></label>
           <h3 class="group-label">進階</h3>
           <label class="field">自訂 CSS<textarea data-key="customCSS" spellcheck="false"></textarea></label>
           <div class="fields" id="css-pending" hidden><p class="note" id="css-pending-state" role="status"></p><details><summary>查看雲端的自訂 CSS</summary><pre id="css-pending-text"></pre></details><div class="buttons"><button type="button" class="action" id="css-accept">套用雲端 CSS</button><button type="button" class="action" id="css-keep">保留本機 CSS</button></div></div>
@@ -439,7 +441,7 @@
     return {button,item,title,text};
   });
   const PX_KEYS=['blur','sidebarBlur','width','navRadius','sidebarRadius','timelineRadius','floatingRadius','itemRadius'];
-  const searchAliases=new Map([['ads','廣告'],['sync','同步'],['cursor','游標'],['download','下載'],['screenshot','截圖'],['glass','材質'],['blur','模糊'],['background','背景'],['nav','導覽'],['font','字體'],['time','時間'],['volume','音量'],['filter','隱藏'],['mute','關鍵字'],['backup','備份'],['css','CSS'],['grok','Grok'],['tab','分頁'],['sort','排序'],['qr','QR'],['radius','圓角'],['native','原始'],['original','原始'],['floating','懸浮'],['corner','圓角'],['rounded','圓角']]);
+  const searchAliases=new Map([['ads','廣告'],['sync','同步'],['cursor','游標'],['download','下載'],['screenshot','截圖'],['glass','材質'],['blur','模糊'],['background','背景'],['nav','導覽'],['font','字體'],['time','時間'],['volume','音量'],['filter','隱藏'],['mute','關鍵字'],['backup','備份'],['css','CSS'],['grok','Grok'],['tab','分頁'],['sort','排序'],['qr','QR'],['radius','圓角'],['star','Star'],['github','GitHub'],['native','原始'],['original','原始'],['floating','懸浮'],['corner','圓角'],['rounded','圓角']]);
   function renderPanel(){
     const raw=$('#search').value.trim(),query=raw.toLowerCase(),form=$('form');
     form.toggleAttribute('data-search',!!query);
@@ -499,6 +501,7 @@
     }
     for (const input of shadow.querySelectorAll('[data-nav]')) input.checked = !settings.navHidden.includes(input.dataset.nav);
     syncFilterUI();
+    $('#star-prompt').checked=!!starPrompt?.visible();
     syncVideoVolume();syncDownloadHistoryUI();syncConnectionUI();
     if ($('#image-url') !== shadow.activeElement) $('#image-url').value = settings.background.startsWith('https:') ? settings.background : '';
     $('#image-state').textContent = !settings.background ? '目前未設定背景圖片' : settings.background.startsWith('data:') ? '已儲存本機背景圖片' : '已設定網址背景圖片';
@@ -555,6 +558,7 @@
     // Only real user input may change saved settings.
     if (!event.isTrusted) return;
     const input = event.target;
+    if (input.id === 'star-prompt') { starPrompt?.setVisible(input.checked); status(input.checked ? '已開啟 Star 提示，會出現在右下角。' : '已關閉 Star 提示。'); return; }
     if (input.dataset.key) commit({...settings,[input.dataset.key]:input.type==='checkbox'?input.checked:input.type==='range'?Number(input.value):input.value,...input.dataset.key==='liquidTier'?{liquidLite:input.value==='lite'}:input.dataset.key==='sidebarTier'?{sidebarLite:input.value==='lite'}:{}});
     if (input.dataset.nav) commit({...settings,navHidden:[...shadow.querySelectorAll('[data-nav]:not(:checked)')].map(i=>i.dataset.nav)});
   });

@@ -1,5 +1,5 @@
   // A one-time reminder for new installs to star the project on GitHub. It is only a link: the
-  // script never reads from or sends anything to GitHub. Closing it, or following it, ends it for good.
+  // script never reads from or sends anything to GitHub. Closing it, or following it, hides it until the settings switch turns it back on.
   const STAR_URL='https://github.com/TW527E/X-Minimal';
   const X_FLOATING='[data-testid="chat-drawer-main"],[data-testid="GrokDrawerHeader"]';
   function createStarPrompt(getEnabled){
@@ -73,5 +73,11 @@
     addEventListener('resize',()=>{if(host)place();});
     // Let X draw its first screen before the prompt appears.
     function start(){setTimeout(()=>{ready=true;update();},1500);}
-    return {start,update};
+    // The settings switch turns it back on after it was dismissed, or off again.
+    function setVisible(on){
+      state=on?'pending':'done';
+      try{GM_setValue(STAR_KEY,state);}catch{}
+      update();
+    }
+    return {start,update,setVisible,visible:()=>state==='pending'};
   }
