@@ -1,14 +1,19 @@
   const TCO=/\/\/t\.co\//i;
   const HTTP_URL=/^https?:\/\/\S+$/i;
-  let timeWatch=null,timeTick=0,timeWriting=false;
+  let timeWatch=null,timeTick=0,timeWriting=false,hasFormattedTimes=false,hasMediaGrids=false;
+  let postTimeFormatThisYear=null,postTimeFormatOtherYear=null;
+  const postTimeCache=new WeakMap(),mediaGridCache=new WeakMap();
 
   function formatPostTimeValue(iso){
     const date=new Date(iso);
     if(Number.isNaN(date.getTime()))return null;
-    const now=new Date();
-    const opts={month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false};
-    if(date.getFullYear()!==now.getFullYear())opts.year='numeric';
-    return new Intl.DateTimeFormat(undefined,opts).format(date);
+    const sameYear=date.getFullYear()===new Date().getFullYear();
+    if(sameYear){
+      if(!postTimeFormatThisYear)postTimeFormatThisYear=new Intl.DateTimeFormat(undefined,{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+      return postTimeFormatThisYear.format(date);
+    }
+    if(!postTimeFormatOtherYear)postTimeFormatOtherYear=new Intl.DateTimeFormat(undefined,{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+    return postTimeFormatOtherYear.format(date);
   }
   function postTimeModeActive(){
     return settings.enabled&&settings.postTimeMode!=='relative';
@@ -30,24 +35,47 @@
     writePostTime(time,stored);
     time.removeAttribute('data-xm-time-native');
     unmark(time,'time-formatted');
+    postTimeCache.delete(time);
   }
   function applyPostTime(time){
     if(!time?.matches('time[datetime]'))return;
     const iso=time.getAttribute('datetime');
     if(!iso)return;
-    if(!postTimeModeActive()||!shouldFormatPostTime(iso)){restorePostTime(time);return;}
+    const mode=settings.postTimeMode;
+    const cached=postTimeCache.get(time);
+    const now=Date.now();
+    if(cached&&cached.iso===iso&&cached.mode===mode){
+      if(cached.skipUntil){
+        if(now<cached.skipUntil){if(time.hasAttribute('data-xm-time-native'))restorePostTime(time);return;}
+      }else if(time.hasAttribute('data-xm-time-formatted')&&(time.firstChild?.nodeType===3?time.firstChild.data===cached.text:time.textContent===cached.text)){
+        return;
+      }
+    }
+    if(!postTimeModeActive()){restorePostTime(time);return;}
+    if(mode==='mixed'){
+      const ts=new Date(iso).getTime();
+      if(!Number.isFinite(ts)||now-ts<24*60*60*1000){
+        if(time.hasAttribute('data-xm-time-native'))restorePostTime(time);
+        if(Number.isFinite(ts))postTimeCache.set(time,{iso,mode,skipUntil:ts+24*60*60*1000});
+        return;
+      }
+    }
     const next=formatPostTimeValue(iso);
     if(!next)return;
     if(!time.hasAttribute('data-xm-time-native'))time.setAttribute('data-xm-time-native',time.textContent);
     mark(time,'time-formatted');
+    hasFormattedTimes=true;
     writePostTime(time,next);
+    postTimeCache.set(time,{iso,mode,text:next,skipUntil:0});
   }
   function scanPostTimes(scope){
-    for(const time of scope.querySelectorAll('time[datetime]')){
-      if(!postTimeModeActive()){restorePostTime(time);continue;}
-      if(settings.postTimeMode==='mixed'&&!shouldFormatPostTime(time.getAttribute('datetime')))restorePostTime(time);
-      else applyPostTime(time);
+    if(!postTimeModeActive()){
+      if(!hasFormattedTimes)return;
+      for(const time of scope.querySelectorAll('time[data-xm-time-formatted]'))restorePostTime(time);
+      if(scope===document)hasFormattedTimes=false;
+      return;
     }
+    for(const time of scope.querySelectorAll('time[datetime]'))applyPostTime(time);
   }
   function ensurePostTimeWatch(){
     if(timeWatch)return;
@@ -100,24 +128,34 @@
   }
   function scanMediaGrid(scope){
     const active=settings.enabled&&settings.imageGrid;
-    for(const previous of scope.querySelectorAll('[data-xm-media-grid]'))if(!active)unmark(previous,'media-grid');
     if(!active){
+      if(!hasMediaGrids)return;
+      for(const previous of scope.querySelectorAll('[data-xm-media-grid]'))unmark(previous,'media-grid');
       for(const badge of scope.querySelectorAll('[data-xm-grid-more]'))badge.remove();
+      if(scope===document)hasMediaGrids=false;
       return;
     }
     for(const article of scope.querySelectorAll('article')){
       const photos=mediaPhotosInArticle(article);
-      const root=mediaGridRoot(article,photos);
-      for(const old of article.querySelectorAll('[data-xm-media-grid]'))if(old!==root)unmark(old,'media-grid');
-      if(!root){continue;}
+      let key='';
+      for(const img of photos)key+=img.getAttribute('src')+'|';
+      const cached=mediaGridCache.get(article);
+      if(cached&&cached.key===key&&(!cached.root||cached.root.isConnected&&cached.root.getAttribute('data-xm-media-grid')===cached.shown))continue;
+      const gridRoot=mediaGridRoot(article,photos);
+      if(cached?.root&&cached.root!==gridRoot)unmark(cached.root,'media-grid');
+      if(hasMediaGrids)for(const old of article.querySelectorAll('[data-xm-media-grid]'))if(old!==gridRoot)unmark(old,'media-grid');
+      if(!gridRoot){mediaGridCache.set(article,{key,root:null,shown:''});continue;}
       const count=Math.min(photos.length,4);
-      const shown=count<photos.length?String(count):String(photos.length);
-      mark(root,'media-grid',shown);
-      let badge=root.querySelector('[data-xm-grid-more]');
+      const shown=String(count);
+      mark(gridRoot,'media-grid',shown);
+      hasMediaGrids=true;
+      let badge=gridRoot.querySelector('[data-xm-grid-more]');
       if(photos.length>4){
-        if(!badge){badge=document.createElement('span');badge.setAttribute('data-xm-grid-more','');badge.setAttribute('aria-hidden','true');root.append(badge);}
-        badge.textContent=`+${photos.length-4}`;
+        if(!badge){badge=document.createElement('span');badge.setAttribute('data-xm-grid-more','');badge.setAttribute('aria-hidden','true');gridRoot.append(badge);}
+        const text=`+${photos.length-4}`;
+        if(badge.textContent!==text)badge.textContent=text;
       }else badge?.remove();
+      mediaGridCache.set(article,{key,root:gridRoot,shown});
     }
   }
 

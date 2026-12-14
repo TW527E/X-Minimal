@@ -247,31 +247,70 @@
   let readingColors=new Set(),readingPreserves=new Set();
   const readingRoles=new WeakMap();
   const READING_KNOWN={'0 0 0':'primary','15 20 25':'primary','20 23 26':'primary','255 255 255':'primary','239 243 244':'primary','231 233 234':'primary','83 100 113':'secondary','101 119 134':'secondary','102 102 102':'secondary','113 118 123':'secondary','139 152 165':'secondary','153 153 153':'secondary','160 166 172':'secondary','110 118 125':'tertiary','178 178 178':'tertiary'};
+  const PRESERVE_FIXED='.bg-primary,[class~="bg-primary/80"],[data-testid="tweetPhoto"],[data-testid="videoPlayer"],[data-testid="card.wrapper"],[role="dialog"],[role="menu"],[role="listbox"],[role="tooltip"],[data-slot="xds-popover-content"]';
+  const PRESERVE_QUERY=`${PRESERVE_FIXED},[style*="background-color"]`;
   let readingContext=null;
+  function hasDirectText(element){
+    for(let node=element.firstChild;node;node=node.nextSibling){
+      if(node.nodeType===3&&node.data.trim())return true;
+    }
+    return false;
+  }
   // Marks the text colours and the media to keep inside one subtree: the whole timeline on a full pass, or a few new cells.
   function scanReading(scope,nextColors=readingColors,nextPreserves=readingPreserves,stalePreserves=null){
     if(!readingContext)return;
-    const {primaryRGB,secondaryRGB,legacy,themeKey}=readingContext,known=READING_KNOWN;
-    for(const element of scope.querySelectorAll('[data-testid="tweetPhoto"],[data-testid="videoPlayer"],[data-testid="card.wrapper"],[role="dialog"],[role="menu"],[role="listbox"],[role="tooltip"],[data-slot="xds-popover-content"],.bg-primary,[class~="bg-primary/80"],[style*="background-color"]')){
-      if(element.style.backgroundColor&&!colorRGB(getComputedStyle(element).backgroundColor)&&!element.matches('.bg-primary,[class~="bg-primary/80"],[data-testid="tweetPhoto"],[data-testid="videoPlayer"],[data-testid="card.wrapper"],[role="dialog"],[role="menu"],[role="listbox"],[role="tooltip"],[data-slot="xds-popover-content"]'))continue;
-      if(!isReadingSurface(element)){nextPreserves.add(element);mark(element,'reading-preserve');}
-    }
-    if(stalePreserves)for(const previous of stalePreserves)if(!nextPreserves.has(previous))unmark(previous,'reading-preserve');
-    const candidates=scope.querySelectorAll(legacy?'span,a,div,svg,button,[role="button"]':'[style*="color"],.text-primary,.text-secondary,.text-tertiary');
-    for(const element of candidates){
-      if(element.closest('[data-xm-reading-preserve],[data-xm-download],[data-xm-screenshot]'))continue;
-      if(!element.style.color&&!element.matches('svg,button,[role="button"],.text-primary,.text-secondary,.text-tertiary')&&![...element.childNodes].some(node=>node.nodeType===3&&node.textContent.trim()))continue;
-      const control=element.closest('button,[role="button"],a');
-      const signature=themeKey+element.getAttribute('class')+element.getAttribute('style')+control?.getAttribute('class')+control?.getAttribute('style')+control?.getAttribute('aria-pressed')+control?.getAttribute('aria-selected');
-      let cached=readingRoles.get(element);
-      if(!cached||cached.signature!==signature){
-        unmark(element,'reading-color');
-        const rgb=colorRGB(element.style.color||getComputedStyle(element).color);
-        const key=rgb?.map(Math.round).join(' ');
-        const role=key===primaryRGB.map(Math.round).join(' ')?'primary':key===secondaryRGB.map(Math.round).join(' ')?'secondary':known[key];
-        cached={signature,role};readingRoles.set(element,cached);
+    const {primaryKey,secondaryKey,legacy,themeKey}=readingContext,known=READING_KNOWN;
+    const toPreserve=[];
+    for(const element of scope.querySelectorAll(PRESERVE_QUERY)){
+      const inlineBg=element.style.backgroundColor;
+      if(inlineBg&&!element.matches(PRESERVE_FIXED)){
+        const bg=inlineBg.includes('var(')?getComputedStyle(element).backgroundColor:inlineBg;
+        if(!colorRGB(bg))continue;
       }
-      if(cached.role){nextColors.add(element);mark(element,'reading-color',cached.role);}
+      if(!isReadingSurface(element))toPreserve.push(element);
+    }
+    for(const element of toPreserve){nextPreserves.add(element);mark(element,'reading-preserve');}
+    if(stalePreserves)for(const previous of stalePreserves)if(!nextPreserves.has(previous))unmark(previous,'reading-preserve');
+    const uncached=[];
+    const startPreserved=scope.closest?.('[data-xm-reading-preserve],[data-xm-download],[data-xm-screenshot]');
+    if(!startPreserved){
+      const startControl=scope.closest?.('button,[role="button"],a')||null;
+      const visit=(element,control)=>{
+        if(element.hasAttribute('data-xm-reading-preserve')||element.hasAttribute('data-xm-download')||element.hasAttribute('data-xm-screenshot')||element.classList.contains('lg-surface'))return;
+        const tag=element.tagName;
+        const isBtn=tag==='BUTTON'||element.getAttribute('role')==='button';
+        const nextControl=isBtn||tag==='A'?element:control;
+        let check=false;
+        if(legacy){
+          if(tag==='SPAN'||tag==='A'||tag==='DIV'||tag==='SVG'||isBtn){
+            check=!!element.style.color||tag==='SVG'||isBtn||element.classList.contains('text-primary')||element.classList.contains('text-secondary')||element.classList.contains('text-tertiary')||hasDirectText(element);
+          }
+        }else{
+          check=!!element.style.color||element.classList.contains('text-primary')||element.classList.contains('text-secondary')||element.classList.contains('text-tertiary');
+        }
+        if(check){
+          const signature=themeKey+element.getAttribute('class')+element.getAttribute('style')+nextControl?.getAttribute('class')+nextControl?.getAttribute('style')+nextControl?.getAttribute('aria-pressed')+nextControl?.getAttribute('aria-selected');
+          const cached=readingRoles.get(element);
+          if(cached&&cached.signature===signature){
+            if(cached.role){nextColors.add(element);mark(element,'reading-color',cached.role);}
+          }else uncached.push([element,signature,'']);
+        }
+        if(tag==='SVG')return;
+        for(let child=element.firstElementChild;child;child=child.nextElementSibling)visit(child,nextControl);
+      };
+      for(let child=scope.firstElementChild;child;child=child.nextElementSibling)visit(child,startControl);
+    }
+    if(uncached.length){
+      for(const item of uncached)unmark(item[0],'reading-color');
+      for(const item of uncached){
+        const element=item[0];
+        const rgb=colorRGB(element.style.color||getComputedStyle(element).color);
+        const key=rgb?`${Math.round(rgb[0])} ${Math.round(rgb[1])} ${Math.round(rgb[2])}`:'';
+        const role=key===primaryKey?'primary':key===secondaryKey?'secondary':known[key];
+        readingRoles.set(element,{signature:item[1],role});
+        item[2]=role;
+      }
+      for(const item of uncached)if(item[2]){nextColors.add(item[0]);mark(item[0],'reading-color',item[2]);}
     }
   }
   const backdropSupported=CSS.supports('backdrop-filter','blur(1px)')||CSS.supports('-webkit-backdrop-filter','blur(1px)');
@@ -301,7 +340,7 @@
         const ink=light?'#fff':'#000',readable=color=>contrastRatio(colorRGB(color),background)<4.5?ink:color;
         const vars={'--xm-reading-text':ink,'--xm-reading-muted':readable(light?'#e6edf2':'#1b242c'),'--xm-reading-tertiary':readable(light?'#d4dfe7':'#202830'),'--xm-native-fg-primary':nativePrimary,'--xm-native-fg-secondary':nativeSecondary,'--xm-native-fg-tertiary':nativeTertiary};
         for(const [key,value] of Object.entries(vars))if(root.style.getPropertyValue(key)!==value)root.style.setProperty(key,value);
-        readingContext={primaryRGB,secondaryRGB,legacy,themeKey:themeRGB.join(' ')+nativePrimary+nativeSecondary};
+        readingContext={primaryKey:`${Math.round(primaryRGB[0])} ${Math.round(primaryRGB[1])} ${Math.round(primaryRGB[2])}`,secondaryKey:`${Math.round(secondaryRGB[0])} ${Math.round(secondaryRGB[1])} ${Math.round(secondaryRGB[2])}`,legacy,themeKey:themeRGB.join(' ')+nativePrimary+nativeSecondary};
         scanReading(primary,nextColors,nextPreserves,readingPreserves);
       }
     }
