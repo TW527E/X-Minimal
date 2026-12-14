@@ -4,10 +4,14 @@
   let chatRoot=null,chatObserver=null,chatStyle=null,chatProbe=0;
   let lastRoute='',lastFullRefresh=0;
   let originalTitle='',cleanTitle='';
-  let activeNav=null,activeNavPanel=null,navPointerInside=false,navHoverReady=false,navHoverTimer=0;
+  let activeNav=null,activeNavPanel=null,navPointerInside=false,navHoverReady=false,navHoverTimer=0,navHeldByMenu=false;
+  // Menus opened from the sidebar (More, the account switcher) render outside it, in X's layers.
+  const NAV_MENU='#layers :is([role="menu"],[data-testid="Dropdown"],[data-testid="sheetDialog"],[data-testid="HoverCard"]:has([role="menuitem"])),[data-slot="xds-menu-content"]';
   const boundNavs=new WeakSet();
   function compactNavigation(){return settings.enabled&&(settings.navLabels!=='always'||innerWidth<Math.max(1280,settings.width+256+(settings.hideSidebar?0:380)));}
   function updateLauncherState(nav){
+    // The sidebar stays expanded while a menu it opened is showing, and folds once that menu closes.
+    if(navHeldByMenu&&!document.querySelector(NAV_MENU)){navHeldByMenu=false;navHoverReady=navPointerInside;}
     const compact=compactNavigation();
     const keyboard=!!nav?.querySelector(':focus-visible')||(shadow.activeElement===$('#launcher')&&$('#launcher').matches(':focus-visible'));
     const expanded=!compact||settings.navLabels!=='hidden'&&(navHoverReady||keyboard);
@@ -18,7 +22,11 @@
   function navigationPointer(inside){
     if(inside===navPointerInside)return;
     navPointerInside=inside;clearTimeout(navHoverTimer);navHoverTimer=0;
-    if(!inside){navHoverReady=false;updateLauncherState(activeNav);schedule();return;}
+    if(!inside){
+      if(navHoverReady&&document.querySelector(NAV_MENU)){navHeldByMenu=true;return;}
+      navHoverReady=false;updateLauncherState(activeNav);schedule();return;
+    }
+    navHeldByMenu=false;
     if(root.dataset.xmNavExpanded==='true'&&settings.navLabels!=='hidden'){navHoverReady=true;updateLauncherState(activeNav);return;}
     navHoverTimer=setTimeout(()=>{navHoverTimer=0;if(navPointerInside&&settings.navLabels!=='hidden'){navHoverReady=true;updateLauncherState(activeNav);schedule();}},240);
   }

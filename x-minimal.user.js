@@ -5802,8 +5802,8 @@ void main() {
       #search{flex:1;min-width:0;height:100%;padding:0;border:0;background:transparent;color:var(--xm-text);font-size:15px}#search:focus-visible{outline:0}#search::placeholder{color:var(--xm-muted)}
       #toc-list{list-style:none;margin:0;padding:8px 8px 16px;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
       #toc-list li[data-divider]::before{content:"";display:block;height:1px;margin:8px 12px;background:var(--xm-line)}
-      #toc-list button{width:100%;height:48px;display:flex;align-items:center;gap:16px;padding:0 12px;border:0;border-radius:9999px;background:transparent;text-align:left;font-weight:500}#toc-list button:hover,#toc-list button[aria-current=page]{background:var(--xm-hover)}
-      #toc-list svg{width:20px;height:20px;flex:none}#toc-list span{flex:1;min-width:0}#toc-list .chevron{display:none;width:18px;height:18px;color:var(--xm-muted)}
+      #toc-list button{width:100%;min-height:48px;display:flex;align-items:center;gap:16px;padding:0 12px;border:0;border-radius:9999px;background:transparent;text-align:left;font-weight:500}#toc-list button:hover,#toc-list button[aria-current=page]{background:var(--xm-hover)}
+      #toc-list svg{width:20px;height:20px;flex:none}#toc-list span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding:8px 0}#toc-list small{font-size:12px;line-height:15px;font-weight:400;color:var(--xm-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#toc-list .chevron{display:none;width:18px;height:18px;color:var(--xm-muted)}
       #toc-footer{flex:none;padding:8px;border-top:1px solid var(--xm-line)}
       #status{flex:none;padding:8px 20px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--xm-line);max-height:25dvh;overflow:auto;overflow-wrap:anywhere}#status:empty{display:none}
       #panel{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
@@ -5858,7 +5858,7 @@ void main() {
       @media(max-width:640px){
         dialog{width:100vw;height:100dvh;border:0;border-radius:0}#settings-body{flex-direction:column}
         #toc{width:100%;flex:1;border-right:0}#toc-header{display:grid}#search-box{margin-top:4px}
-        #toc-list{padding:4px 0}#toc-list li[data-divider]::before{margin:8px 16px}#toc-list button{height:52px;padding:0 16px;border-radius:0}#toc-list button[aria-current=page]{background:transparent}#toc-list button:hover{background:var(--xm-hover)}#toc-list .chevron{display:block}
+        #toc-list{padding:4px 0}#toc-list li[data-divider]::before{margin:8px 16px}#toc-list button{min-height:56px;padding:0 16px;border-radius:0}#toc-list button[aria-current=page]{background:transparent}#toc-list button:hover{background:var(--xm-hover)}#toc-list .chevron{display:block}
         #toc-footer{padding:8px 4px}
         dialog[data-view=list] #panel,dialog[data-view=detail] #toc{display:none}
         dialog[data-view=search] #toc{flex:none}dialog[data-view=search] :is(#toc-list,#toc-footer,#panel>header){display:none}
@@ -5886,18 +5886,16 @@ void main() {
         <header><button id="back" class="icon-button" type="button" aria-label="返回" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4M10 6l-6 6 6 6"/></svg></button><h2 id="panel-title" tabindex="-1"></h2><button id="close" class="icon-button" type="button" aria-label="關閉設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></header>
         <form method="dialog">
         <div class="fields" id="search-results"><p id="search-empty" hidden></p></div>
-        <section data-toc="快速設定" data-icon="M13 2 4 14h7l-1 8 10-13h-8z"><h2>快速設定</h2><div class="fields">
-          <h3 class="group-label" tabindex="-1">初次使用</h3>
-          <p class="note">預設會隱藏右側推薦欄、廣告、推薦追蹤與主題、瀏覽次數和 Grok，並收起 ${DEFAULTS.navHidden.length} 個導覽項目（${NAV.filter(([key])=>DEFAULTS.navHidden.includes(key)).map(([,name])=>name).join('、')}）。</p>
-          <p class="note">影片音量記憶與音量平衡、媒體下載按鈕和複製 FixupX 連結預設開啟。</p>
-          <h3 class="group-label">選擇預設組合</h3>
-          <p class="note">同一瀏覽器設定檔內的所有 X 帳號共用這些設定。開啟同步後，變更也可能同步到其他裝置。</p>
-          <p class="note">按一下就會套用，只變更下方列出的項目。可復原上一次套用的組合。</p>
+        <section data-toc="快速設定" data-overview data-summary="常用開關、預設組合" data-icon="M13 2 4 14h7l-1 8 10-13h-8z"><h2>快速設定</h2><p class="description">最常調整的開關都在這裡，其他設定依左側分類整理。找不到時可用上方搜尋。</p><div class="fields">
+          <h3 class="group-label" tabindex="-1">常用開關</h3><div class="fields" id="quick"></div>
+          <h3 class="group-label">預設組合</h3>
+          <p class="note">按一下就套用，只變更列出的項目，可復原上一次套用的組合。</p>
           <button type="button" class="link-row" id="preset-reading"><span><span>閱讀</span><small>開啟時間線水平置中，隱藏右側趨勢與推薦欄。</small></span><span class="value">套用</span></button>
           <button type="button" class="link-row" id="preset-low"><span><span>低特效</span><small>將時間線和側欄、分頁與浮窗背景改為實色，關閉磁吸與文字游標。</small></span><span class="value">套用</span></button>
           <div class="buttons"><button type="button" class="action" id="preset-undo" hidden>復原</button></div>
+          <p class="note">初次安裝時預設隱藏右側推薦欄、廣告、推薦追蹤與主題、瀏覽次數和 Grok，並收起 ${DEFAULTS.navHidden.length} 個導覽項目。同一瀏覽器設定檔內的 X 帳號共用這些設定。</p>
         </div></section>
-        <section data-toc="背景與時間線" data-icon="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM21 16l-5-5-9 9M11 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"><h2>背景與時間線</h2><p class="description">背景留在頁面兩側；中間可保留實色，或透出柔和的背景圖片。</p><div class="fields" id="appearance">
+        <section data-toc="外觀" data-summary="背景圖片、時間線與側欄材質、文字、游標" data-icon="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM21 16l-5-5-9 9M11 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"><h2>外觀</h2><p class="description">背景留在頁面兩側；時間線與側欄可分別保留實色，或透出背景。</p><div class="fields" id="appearance">
           <div id="preview" aria-label="時間線背景預覽"><article><strong>你的時間線</strong><p>保留清晰文字與原始媒體。</p></article></div>
           <h3 class="group-label">背景圖片</h3>
           <div id="image-row"><span id="image-thumb" aria-hidden="true"></span><span><span id="image-state"></span><small>本機圖片上限 6 MiB，與設定一起存在 Tampermonkey storage</small></span><button type="button" class="action" id="pick-image">選擇本機圖片</button><button type="button" class="action danger" id="clear-image">移除</button></div>
@@ -5907,36 +5905,44 @@ void main() {
           <fieldset class="choice"><legend>背景排列</legend><label class="option"><span>填滿畫面</span><input type="radio" name="backgroundFit" data-key="backgroundFit" value="cover"></label><label class="option"><span>完整顯示</span><input type="radio" name="backgroundFit" data-key="backgroundFit" value="contain"></label><label class="option"><span>原尺寸平鋪</span><input type="radio" name="backgroundFit" data-key="backgroundFit" value="repeat"></label></fieldset>
           <fieldset class="choice"><legend>背景位置</legend><label class="option"><span>置中</span><input type="radio" name="backgroundPosition" data-key="backgroundPosition" value="center"></label><label class="option"><span>靠上</span><input type="radio" name="backgroundPosition" data-key="backgroundPosition" value="top"></label><label class="option"><span>靠下</span><input type="radio" name="backgroundPosition" data-key="backgroundPosition" value="bottom"></label></fieldset>
           <label class="field slider">背景壓暗<span class="range"><input type="range" data-key="backgroundDim" min="0" max="80" step="1"><output></output></span></label>
-          <h3 class="group-label">時間線</h3>
+          <h3 class="group-label">時間線材質</h3>
           <fieldset class="choice"><legend>時間線背景</legend><label class="option"><span>保留實色背景</span><input type="radio" name="timelineMode" data-key="timelineMode" value="solid"></label><label class="option"><span>高斯模糊／毛玻璃</span><input type="radio" name="timelineMode" data-key="timelineMode" value="glass"></label><label class="option"><span><span>Liquid Glass</span><small>與導覽相同的折射效果</small></span><input type="radio" name="timelineMode" data-key="timelineMode" value="liquid"></label></fieldset>
           <div class="fields" id="liquid-options" hidden><fieldset class="choice" aria-describedby="liquid-state"><legend>效能</legend><label class="option"><span><span>自動</span><small>不夠流暢時依序降到第一層、第二層</small></span><input type="radio" name="liquidTier" data-key="liquidTier" value="auto"></label><label class="option"><span><span>永不降級</span><small>一律完整折射，捲動時也照常繪製</small></span><input type="radio" name="liquidTier" data-key="liquidTier" value="full"></label><label class="option"><span><span>第一層</span><small>玻璃移動時暫時隱藏折射邊，停下後恢復</small></span><input type="radio" name="liquidTier" data-key="liquidTier" value="move"></label><label class="option"><span><span>第二層</span><small>停用折射，只保留模糊</small></span><input type="radio" name="liquidTier" data-key="liquidTier" value="lite"></label></fieldset><p class="note" id="liquid-state" role="status"></p></div>
           <label class="field slider" data-glass>毛玻璃不透明度<span class="range"><input type="range" data-key="opacity" min="15" max="100" step="1"><output></output></span></label>
           <label class="field slider" data-glass>高斯模糊強度<span class="range"><input type="range" data-key="blur" min="0" max="60" step="1"><output></output></span></label>
-          <label class="field slider">時間線寬度<span class="range"><input type="range" data-key="width" min="480" max="1100" step="10"><output></output></span></label>
-          <p class="note" id="timeline-reduced-note" role="status" hidden>系統已開啟「減少透明度」，時間線目前以實色顯示。可到「顯示效果」選擇忽略這項系統設定。</p>
-          <p class="note">兩側導覽與推薦欄的效果在「顯示效果」獨立設定。</p>
-        </div></section>
-        <section data-toc="顯示效果" data-icon="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16v5M16.5 18.5h5"><h2>顯示效果</h2><p class="description">導覽、分頁與浮窗獨立於時間線，使用同款 Liquid Glass 折射。</p><div class="fields" id="effects">
+          <p class="note" id="timeline-reduced-note" role="status" hidden>系統已開啟「減少透明度」，時間線目前以實色顯示。可在下方「側欄、分頁與浮窗材質」選擇忽略這項系統設定。</p>
+          <h3 class="group-label">側欄、分頁與浮窗材質</h3>
           <fieldset class="choice"><legend>側欄、分頁與浮窗背景</legend><label class="option"><span><span>Liquid Glass</span><small>同款折射</small></span><input type="radio" name="sidebarMode" data-key="sidebarMode" value="liquid"></label><label class="option"><span>高斯模糊／毛玻璃</span><input type="radio" name="sidebarMode" data-key="sidebarMode" value="glass"></label><label class="option"><span>實色背景</span><input type="radio" name="sidebarMode" data-key="sidebarMode" value="solid"></label></fieldset>
           <div class="fields" id="sidebar-liquid-options"><fieldset class="choice" aria-describedby="sidebar-liquid-state"><legend>效能</legend><label class="option"><span><span>自動</span><small>不夠流暢時依序降到第一層、第二層</small></span><input type="radio" name="sidebarTier" data-key="sidebarTier" value="auto"></label><label class="option"><span><span>永不降級</span><small>一律完整折射，捲動時也照常繪製</small></span><input type="radio" name="sidebarTier" data-key="sidebarTier" value="full"></label><label class="option"><span><span>第一層</span><small>玻璃移動時暫時隱藏折射邊，停下後恢復</small></span><input type="radio" name="sidebarTier" data-key="sidebarTier" value="move"></label><label class="option"><span><span>第二層</span><small>停用折射，只保留模糊</small></span><input type="radio" name="sidebarTier" data-key="sidebarTier" value="lite"></label></fieldset><p class="note" id="sidebar-liquid-state" role="status"></p></div>
           <label class="field slider" data-sidebar-glass>介面不透明度<span class="range"><input type="range" data-key="sidebarOpacity" min="15" max="100" step="1"><output></output></span></label>
           <label class="field slider" data-sidebar-glass>介面模糊強度<span class="range"><input type="range" data-key="sidebarBlur" min="0" max="60" step="1"><output></output></span></label>
           <label class="row" id="reduced-transparency-row" hidden><span><span>忽略系統的「減少透明度」</span><small>系統要求減少透明度，毛玻璃與 Liquid Glass 目前改用實色。開啟後仍依你的選擇顯示透明效果。Windows 可在「設定 → 個人化 → 色彩 → 透明效果」調整，macOS 在「輔助使用 → 顯示 → 減少透明度」。</small></span><input type="checkbox" data-key="ignoreReducedTransparency"></label>
+          <h3 class="group-label">文字</h3>
+          <fieldset class="choice"><legend>透明時間線的文字配色</legend><label class="option"><span>依背景自動調整</span><input type="radio" name="readingTextTone" data-key="readingTextTone" value="auto"></label><label class="option"><span>淺色文字</span><input type="radio" name="readingTextTone" data-key="readingTextTone" value="light"></label><label class="option"><span>深色文字</span><input type="radio" name="readingTextTone" data-key="readingTextTone" value="dark"></label></fieldset>
+          <div class="fields" id="appearance-text"></div>
           <h3 class="group-label">游標</h3>
           <label class="row"><span><span>磁吸與文字游標</span><small>在系統游標旁加上玻璃游標，吸附連結與按鈕，移到文字時切換為文字光標。觸控、系統要求減少動態效果時不顯示。</small></span><input type="checkbox" data-key="magneticCursor"></label>
           <label class="row"><span><span>隱藏系統游標</span><small>需先開啟磁吸游標。只留下玻璃游標；下拉選單、影片等原生控制項上仍顯示系統游標。</small></span><input type="checkbox" data-key="hideNativeCursor"></label>
         </div></section>
-        <section data-toc="版面與行為" data-icon="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 4v16M9 10h12"><h2>版面與行為</h2><p class="description">新舊版介面自動辨識。時間線置中會在空間足夠時對齊視窗中央；窄視窗優先保留閱讀寬度。</p><div class="fields" id="reading">
-          <fieldset class="choice"><legend>透明時間線的文字配色</legend><label class="option"><span>依背景自動調整</span><input type="radio" name="readingTextTone" data-key="readingTextTone" value="auto"></label><label class="option"><span>淺色文字</span><input type="radio" name="readingTextTone" data-key="readingTextTone" value="light"></label><label class="option"><span>深色文字</span><input type="radio" name="readingTextTone" data-key="readingTextTone" value="dark"></label></fieldset>
-          <h3 class="group-label">版面</h3><div class="fields" id="reading-layout"></div>
-          <h3 class="group-label">行為</h3><div class="fields" id="reading-behavior"></div>
+        <section data-toc="版面" data-summary="時間線寬度與置中、兩側欄位、浮窗" data-icon="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 4v16M9 10h12"><h2>版面</h2><p class="description">新舊版介面自動辨識。空間足夠時，置中的時間線會對齊視窗中央。</p><div class="fields" id="layout">
+          <h3 class="group-label">時間線</h3>
+          <label class="field slider">時間線寬度<span class="range"><input type="range" data-key="width" min="480" max="1100" step="10"><output></output></span></label>
+          <div class="fields" id="layout-timeline"></div>
+          <h3 class="group-label">兩側欄位</h3>
+          <div class="fields" id="layout-sides"></div>
+          <h3 class="group-label">浮窗與分頁標題</h3>
+          <div class="fields" id="layout-other"></div>
         </div></section>
-        <section data-toc="隱藏介面元素" data-icon="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-2.6 3.2M6.6 6.6C4.3 8.1 3 12 3 12s4 6 9 6a9 9 0 0 0 3.4-.7M9.9 9.9a3 3 0 0 0 4.2 4.2"><h2>隱藏介面元素</h2><p class="description">移除廣告、推薦和不常用的入口。關閉開關即恢復 X 原本的顯示。</p><div class="fields" id="hiding">
-          <h3 class="group-label">時間線</h3><div class="fields" id="hiding-timeline"></div>
-          <h3 class="group-label">側欄</h3><div class="fields" id="hiding-side"></div>
-          <h3 class="group-label">浮窗與其他</h3><div class="fields" id="hiding-other"></div>
+        <section data-toc="側邊導覽" data-summary="顯示項目、導覽文字、標誌與徽章" data-icon="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 4v16M5.5 8h1M5.5 11h1M5.5 14h1"><h2>側邊導覽</h2><p class="description">點圖示切換顯示，藍色外圈表示顯示。「更多」一直保留，X 極簡的設定入口在它的選單裡。</p><div class="fields">
+          <div id="nav-options" role="group" aria-label="顯示於側邊導覽的項目"></div>
+          <fieldset class="choice"><legend>導覽文字</legend><label class="option"><span>持續顯示</span><input type="radio" name="navLabels" data-key="navLabels" value="always"></label><label class="option"><span><span>停留後展開</span><small>鍵盤聚焦時也會顯示</small></span><input type="radio" name="navLabels" data-key="navLabels" value="hover"></label><label class="option"><span>只顯示圖示</span><input type="radio" name="navLabels" data-key="navLabels" value="hidden"></label></fieldset>
+          <h3 class="group-label">其他</h3><div class="fields" id="navigation"></div>
         </div></section>
-        <section data-toc="貼文過濾" data-icon="M3 5h18l-7 8v6l-4 2v-8z"><h2>貼文過濾</h2><p class="description">以下六項適用於首頁的「為你推薦」、「正在跟隨」和列表。</p><div class="fields">
+        <section data-toc="時間線" data-divider data-summary="正在跟隨、廣告與推薦、貼文類型、關鍵字" data-icon="M3 5h18l-7 8v6l-4 2v-8z"><h2>時間線</h2><p class="description">關閉開關即恢復 X 原本的顯示。</p><div class="fields">
+          <h3 class="group-label">首頁</h3><div class="fields" id="timeline-home"></div>
+          <h3 class="group-label">隱藏的內容</h3><div class="fields" id="timeline-hide"></div>
+          <h3 class="group-label">貼文類型</h3>
+          <p class="note">適用於首頁的「為你推薦」、「正在跟隨」和列表。</p>
           <div class="fields" id="post-types"></div>
           <h3 class="group-label">關鍵字</h3>
           <label class="field">隱藏含有這些關鍵字的貼文
@@ -5948,32 +5954,38 @@ void main() {
           <div class="fields" id="quote-filter"></div>
           <div class="fields" id="muted-quotes"></div>
         </div></section>
-        <section data-toc="貼文計數" data-icon="M5 20V10M12 20V4M19 20v-7"><h2>貼文計數</h2><p class="description">隱藏數字時，保留按讚、回覆與轉發操作。</p><div class="fields" id="posts"></div></section>
-        <section data-toc="媒體下載與分享" data-icon="M12 3v12M7 10l5 5 5-5M4 20h16"><h2>媒體下載與分享</h2><p class="description">一般點擊略過已下載的媒體；按住 Shift 再點可重新下載全部。按住 Alt 再點可挑選影片畫質（預設最高）。</p><div class="fields" id="media">
-          <div class="fields" id="media-download"></div>
-          <h3 class="group-label">貼文截圖</h3><div class="fields" id="media-screenshot"></div>
+        <section data-toc="貼文" data-summary="時間、多圖排列、連結、排序、計數、分享選單" data-icon="M5 20V10M12 20V4M19 20v-7"><h2>貼文</h2><p class="description">貼文本身的顯示方式，適用於時間線、搜尋和貼文頁。</p><div class="fields" id="post">
+          <fieldset class="choice"><legend>貼文時間</legend><label class="option"><span>X 預設（相對時間）</span><input type="radio" name="postTimeMode" data-key="postTimeMode" value="relative"></label><label class="option"><span>絕對時間</span><input type="radio" name="postTimeMode" data-key="postTimeMode" value="absolute"></label><label class="option"><span><span>混合</span><small>未滿 24 小時顯示相對時間，之後改為絕對時間</small></span><input type="radio" name="postTimeMode" data-key="postTimeMode" value="mixed"></label></fieldset>
+          <h3 class="group-label">圖片與連結</h3><div class="fields" id="post-content"></div>
+          <h3 class="group-label">排序</h3><div class="fields" id="post-sort"></div>
+          <h3 class="group-label">計數</h3>
+          <p class="note">隱藏數字時，保留按讚、回覆與轉發操作。</p>
+          <div class="fields" id="posts"></div>
           <h3 class="group-label">分享選單</h3><div class="fields" id="media-share"></div>
-          <h3 class="group-label">紀錄</h3>
+        </div></section>
+        <section data-toc="下載與截圖" data-summary="媒體下載、檔名、貼文截圖、下載紀錄" data-icon="M12 3v12M7 10l5 5 5-5M4 20h16"><h2>下載與截圖</h2><p class="description">按鈕在每則貼文的操作列。</p><div class="fields" id="media">
+          <h3 class="group-label">媒體下載</h3>
+          <p class="note">一般點擊略過已下載的媒體；按住 Shift 再點可重新下載全部。按住 Alt 再點可挑選影片畫質（預設最高）。</p>
+          <div class="fields" id="media-download"></div>
           <button type="button" class="link-row" id="history-open"><span><span>下載紀錄</span><small>成功下載後保留，用來略過重複的媒體</small></span><span class="value" id="history-count"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+          <h3 class="group-label">貼文截圖</h3>
+          <p class="note">先選取貼文中的文字再按，會做成摘錄卡片。按住 Alt 再點，可只為這次挑選方式。</p>
+          <div class="fields" id="media-screenshot"></div>
         </div></section>
         <section id="history-page" data-sub data-toc="下載紀錄"><h2>下載紀錄</h2><p class="description" id="download-summary" role="status"></p><div class="fields">
           <ol id="download-history"></ol>
           <div class="buttons"><button type="button" class="action" id="history-more" hidden>顯示更多</button></div>
           <button type="button" class="link-row danger" id="history-clear" hidden><span><span>清空下載紀錄</span><small>已下載的檔案不受影響，之後再按下載會重新下載</small></span></button>
         </div></section>
-        <section id="audio-section" data-toc="影片音量" data-icon="M4 9h4l5-4v14l-5-4H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"><h2>影片音量</h2><p class="description">沿用你的音量曲線與平衡算法。首頁自動播放保留 X 的靜音設定。</p><div class="fields">
+        <section id="audio-section" data-toc="影片音量" data-summary="音量記憶、音量平衡" data-icon="M4 9h4l5-4v14l-5-4H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"><h2>影片音量</h2><p class="description">沿用你的音量曲線與平衡算法。首頁自動播放保留 X 的靜音設定。</p><div class="fields">
           <label class="row"><span><span>記憶影片音量</span><small>播放器調整的音量會套用到後續影片</small></span><input type="checkbox" data-key="rememberVideoVolume"></label>
           <label class="field slider">記憶音量<span class="range"><input id="video-volume" type="range" min="0" max="100" step="0.1"><output></output></span></label>
           <label class="row"><span><span>音量平衡</span><small>減少影片之間的大小聲差異，音訊在本機處理</small></span><input type="checkbox" data-key="balanceVideoAudio"></label>
           <p class="note" id="audio-state" role="status">播放影片後啟用音量平衡。</p>
           <p class="note">音量會存進 Tampermonkey。滑桿採三次方曲線，低音量更容易微調；50% 對應 12.5% 原始增益。</p>
         </div></section>
-        <section data-toc="側邊導覽" data-icon="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 4v16M5.5 8h1M5.5 11h1M5.5 14h1"><h2>側邊導覽</h2><p class="description">點圖示切換顯示，藍色外圈表示顯示。「更多」一直保留，X 極簡的設定入口在它的選單裡。</p><div class="fields">
-          <div id="nav-options" role="group" aria-label="顯示於側邊導覽的項目"></div>
-          <fieldset class="choice"><legend>導覽文字</legend><label class="option"><span>持續顯示</span><input type="radio" name="navLabels" data-key="navLabels" value="always"></label><label class="option"><span><span>停留後展開</span><small>鍵盤聚焦時也會顯示</small></span><input type="radio" name="navLabels" data-key="navLabels" value="hover"></label><label class="option"><span>只顯示圖示</span><input type="radio" name="navLabels" data-key="navLabels" value="hidden"></label></fieldset>
-          <h3 class="group-label">其他</h3><div class="fields" id="navigation"></div>
-        </div></section>
-        <section data-toc="跨裝置同步" data-divider data-icon="M7 18a5 5 0 0 1-.6-10A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9zM12 16v-5M9.5 13.5 12 11l2.5 2.5"><h2>跨裝置同步</h2><p class="description">同步外觀、背景、音量與下載紀錄。連線密鑰只保存在此裝置。</p><div class="fields">
+        <section data-toc="同步與備份" data-divider data-summary="跨裝置同步、匯出與匯入、自訂 CSS" data-icon="M7 18a5 5 0 0 1-.6-10A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9zM12 16v-5M9.5 13.5 12 11l2.5 2.5"><h2>同步與備份</h2><p class="description">同步外觀、背景、音量與下載紀錄；匯出的檔案也包含本機背景圖。連線密鑰只保存在此裝置。</p><div class="fields">
+          <h3 class="group-label">跨裝置同步</h3>
           <fieldset class="choice"><legend>同步服務</legend><label class="option"><span><span>Google Drive</span><small>使用配套 Apps Script</small></span><input type="radio" name="sync-provider" value="drive"></label><label class="option"><span><span>WebDAV</span><small>使用既有的同步檔案網址</small></span><input type="radio" name="sync-provider" value="webdav"></label></fieldset>
           <h3 class="group-label">連線</h3>
           <label class="field"><span id="sync-url-label">同步網址</span><input type="url" id="sync-url" placeholder="https://…" autocomplete="off" spellcheck="false"></label>
@@ -5985,15 +5997,14 @@ void main() {
           <p class="note" id="sync-state" role="status" aria-live="polite"></p>
           <label class="row"><span><span>自動同步</span><small>開頁、變更後與每分鐘</small></span><input type="checkbox" id="sync-auto" aria-describedby="sync-connection"></label>
           <p class="note">啟用後會將上述資料傳送至你設定的服務；X 分頁關閉時停止同步。修改連線或切換服務會先關閉自動同步。來自其他裝置的自訂 CSS 需要你確認後才會套用。</p>
-        </div></section>
-        <section data-toc="進階與備份" data-icon="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"><h2>進階與備份</h2><p class="description">匯出的檔案包含本機背景圖，可在其他電腦匯入。</p><div class="fields">
-          <label class="field">自訂 CSS<textarea data-key="customCSS" spellcheck="false"></textarea></label>
-          <div class="fields" id="css-pending" hidden><p class="note" id="css-pending-state" role="status"></p><details><summary>查看雲端的自訂 CSS</summary><pre id="css-pending-text"></pre></details><div class="buttons"><button type="button" class="action" id="css-accept">套用雲端 CSS</button><button type="button" class="action" id="css-keep">保留本機 CSS</button></div></div>
           <h3 class="group-label">備份</h3>
           <button type="button" class="link-row" id="export"><span><span>匯出設定</span><small>下載包含背景、音量與下載紀錄的 JSON 檔</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
           <button type="button" class="link-row" id="import"><span><span>匯入設定</span><small>從 X 極簡匯出的 JSON 檔還原</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
           <button type="button" class="link-row danger" id="reset"><span><span>恢復預設</span><small>清除設定、背景與影片音量；下載紀錄與同步連線保留</small></span></button>
           <input type="file" id="import-file" accept="application/json,.json" hidden>
+          <h3 class="group-label">進階</h3>
+          <label class="field">自訂 CSS<textarea data-key="customCSS" spellcheck="false"></textarea></label>
+          <div class="fields" id="css-pending" hidden><p class="note" id="css-pending-state" role="status"></p><details><summary>查看雲端的自訂 CSS</summary><pre id="css-pending-text"></pre></details><div class="buttons"><button type="button" class="action" id="css-accept">套用雲端 CSS</button><button type="button" class="action" id="css-keep">保留本機 CSS</button></div></div>
         </div></section>
         </form>
       </div>
@@ -6017,38 +6028,43 @@ void main() {
     }
     $(target).append(...rows);
   }
-  toggles('#reading-layout', [
-    ['centerTimeline','時間線水平置中'],['navAlignLeft','左側導覽靠齊視窗左緣'],['rightAlignSidebar','右側推薦欄靠齊視窗右緣'],
-    ['removeBorders','隱藏時間線兩側框線'],['removePostBorders','隱藏貼文分隔線'],['stickyHeader','固定頂部標頭'],
-    ['transparentSearch','透明搜尋列'],['systemFont','使用系統字體']
+  // Rows for each page. Each key has one home; 常用開關 repeats the most used ones.
+  toggles('#quick', [
+    ['centerTimeline','時間線水平置中'],['hideSidebar','隱藏右側趨勢與推薦欄'],['hideAds','隱藏廣告貼文'],['hideSuggestions','隱藏推薦追蹤與主題'],
+    ['defaultFollowing','預設進入正在跟隨'],['imageGrid','多圖以格狀排列'],['mediaDownloadEnabled','在貼文操作列顯示下載按鈕'],['postScreenshot','在貼文操作列顯示截圖按鈕']
   ]);
-  toggles('#reading-behavior', [
+  toggles('#appearance-text', [['systemFont','使用系統字體','以作業系統的字體取代 X 的 Chirp']]);
+  toggles('#layout-timeline', [['centerTimeline','時間線水平置中'],['removeBorders','隱藏時間線兩側框線'],['removePostBorders','隱藏貼文分隔線'],['stickyHeader','固定頂部標頭']]);
+  toggles('#layout-sides', [
+    ['navAlignLeft','左側導覽靠齊視窗左緣'],['rightAlignSidebar','右側推薦欄靠齊視窗右緣'],['hideSidebar','隱藏右側趨勢與推薦欄'],
+    ['hideSearch','隱藏右欄搜尋列'],['transparentSearch','透明搜尋列'],['hidePremiumUpsell','隱藏 Subscribe to Premium']
+  ]);
+  toggles('#layout-other', [['hideGrok','隱藏 Grok','浮窗與貼文上的 AI 按鈕'],['hideChatDrawer','隱藏右下角聊天浮窗','含按鈕'],['hideTitleCount','隱藏分頁標題的未讀數']]);
+  toggles('#timeline-home', [
     ['defaultFollowing','預設進入正在跟隨','新開頁面進首頁時選「正在跟隨」。你在這個頁面自己切到「為你推薦」就保留；X 自行切回推薦時會再切回來。'],
     ['followingRecent','正在跟隨依時間排序','有最新或熱門可選時維持最新。你手動改過就保留。'],
-    ['searchLatest','搜尋預設顯示最新','新的搜尋，或網址沒有帶篩選時，顯示最新。同一則查詢你改過就保留。'],
-    ['repliesLatest','回覆預設依最新排序','每則貼文選一次最新。你改過就保留。'],
-    ['zen','專注寫作模式','只保留發文框'],['linkHeadlines','在連結卡片下方顯示文章標題'],
+    ['hideTopTabs','隱藏首頁時間線分頁'],['hideComposer','隱藏首頁發文框'],['zen','專注寫作模式','只保留發文框']
+  ]);
+  toggles('#timeline-hide', [
+    ['hideAds','隱藏廣告貼文'],['hideSuggestions','隱藏推薦追蹤與主題'],['hideTimelineModules','隱藏「探索更多」等推薦區塊'],
+    ['hidePaidPartnerships','隱藏付費合作貼文'],['hideAIGenerated','隱藏標示為 AI 生成的貼文']
+  ]);
+  toggles('#post-types', [['hideReposts','隱藏轉發'],['hideQuotes','隱藏引用貼文'],['hideReplies','隱藏回覆']]);
+  toggles('#quote-filter', [['muteQuotes','隱藏引用指定貼文的貼文','在有引用的貼文分享選單中選擇「不看引用這則貼文的貼文」。最多保留最近 500 則。']]);
+  toggles('#post-content', [
     ['imageGrid','多圖以格狀排列','2～4 張沿用 X 舊版格線；超過 4 張顯示 +N'],
+    ['linkHeadlines','在連結卡片下方顯示文章標題'],
     ['skipTco','連結略過 t.co','僅在頁面上已顯示真實網址時改為直連，保留新分頁開啟'],
   ]);
-  {
-    const fieldset=document.createElement('fieldset');
-    fieldset.className='choice';
-    fieldset.innerHTML='<legend>貼文時間</legend><label class="option"><span>X 預設（相對時間）</span><input type="radio" name="postTimeMode" data-key="postTimeMode" value="relative"></label><label class="option"><span>絕對時間</span><input type="radio" name="postTimeMode" data-key="postTimeMode" value="absolute"></label><label class="option"><span><span>混合</span><small>未滿 24 小時顯示相對時間，之後改為絕對時間</small></span><input type="radio" name="postTimeMode" data-key="postTimeMode" value="mixed"></label>';
-    $('#reading-behavior').append(fieldset);
-  }
-  toggles('#hiding-timeline', [['hideAds','隱藏廣告貼文'],['hideSuggestions','隱藏推薦追蹤與主題'],['hideTopTabs','隱藏首頁時間線分頁'],['hideComposer','隱藏首頁發文框']]);
-  toggles('#hiding-side', [['hideSidebar','隱藏右側趨勢與推薦欄'],['hideSearch','隱藏右欄搜尋列'],['hidePremiumUpsell','隱藏 Subscribe to Premium'],['hidePostButton','隱藏側邊發文按鈕']]);
-  toggles('#hiding-other', [['hideGrok','隱藏 Grok','浮窗與貼文上的 AI 按鈕'],['hideChatDrawer','隱藏右下角聊天浮窗','含按鈕'],['hideTitleCount','隱藏分頁標題的未讀數']]);
-  toggles('#post-types', [
-    ['hideReposts','隱藏轉發'],['hideQuotes','隱藏引用貼文'],['hideReplies','隱藏回覆'],
-    ['hideTimelineModules','隱藏「探索更多」等推薦區塊'],['hidePaidPartnerships','隱藏付費合作貼文'],['hideAIGenerated','隱藏標示為 AI 生成的貼文']
+  toggles('#post-sort', [
+    ['searchLatest','搜尋預設顯示最新','新的搜尋，或網址沒有帶篩選時，顯示最新。同一則查詢你改過就保留。'],
+    ['repliesLatest','回覆預設依最新排序','每則貼文選一次最新。你改過就保留。'],
   ]);
-  toggles('#quote-filter', [['muteQuotes','隱藏引用指定貼文的貼文','在有引用的貼文分享選單中選擇「不看引用這則貼文的貼文」。最多保留最近 500 則。']]);
   toggles('#posts', [
-    ['linkPostCounts','將引用數和轉發數改為連結','只套用於貼文頁面上的純文字計數'],
-    ['hideViewCount','隱藏瀏覽次數'],['hideReplyCount','隱藏回覆數'],['hideRepostCount','隱藏轉發數'],['hideLikeCount','隱藏喜歡數'],['hideFollowCount','隱藏追蹤與粉絲數']
+    ['hideViewCount','隱藏瀏覽次數'],['hideReplyCount','隱藏回覆數'],['hideRepostCount','隱藏轉發數'],['hideLikeCount','隱藏喜歡數'],['hideFollowCount','隱藏追蹤與粉絲數'],
+    ['linkPostCounts','將引用數和轉發數改為連結','只套用於貼文頁面上的純文字計數']
   ]);
+  toggles('#media-share', [['fixupCopy','加入「複製 FixupX 連結」'],['hideNativeCopyLink','隱藏原本的「複製連結」']]);
   toggles('#media-download', [
     ['mediaDownloadEnabled','在貼文操作列顯示下載按鈕'],
     ['rightClickSaveOrig','右鍵存原圖','按住 Alt 再右鍵點擊時間線或檢視器中的圖片；一般右鍵仍為瀏覽器選單'],
@@ -6066,7 +6082,7 @@ void main() {
     });
   }
   toggles('#media-screenshot', [
-    ['postScreenshot','在貼文操作列顯示截圖按鈕','把整則貼文轉成 PNG，保留目前的主題與字型。按住 Alt 再點，可只為這次挑選下面的選項'],
+    ['postScreenshot','在貼文操作列顯示截圖按鈕','把整則貼文轉成 PNG，保留目前的主題與字型'],
     ['screenshotThread','包含被回覆的貼文','回覆會連同畫面上與它相連的上方貼文一起截圖'],
     ['screenshotFullText','先展開全文','有「顯示更多」時先展開再截圖；關閉則截取目前顯示的未展開版本'],
     ['screenshotExcerpt','選取文字時只截那一段','保留上下各兩行並漸隱，做成摘錄卡片'],
@@ -6077,8 +6093,7 @@ void main() {
     fieldset.innerHTML='<legend>按下截圖後</legend><label class="option"><span><span>複製到剪貼簿</span><small>按住 Shift 再點改為下載</small></span><input type="radio" name="screenshotAction" data-key="screenshotAction" value="copy"></label><label class="option"><span>下載 PNG</span><input type="radio" name="screenshotAction" data-key="screenshotAction" value="download"></label><label class="option"><span>複製並下載</span><input type="radio" name="screenshotAction" data-key="screenshotAction" value="both"></label>';
     $('#media-screenshot').append(fieldset);
   }
-  toggles('#media-share', [['fixupCopy','加入「複製 FixupX 連結」'],['hideNativeCopyLink','隱藏原本的「複製連結」']]);
-  toggles('#navigation', [['centerNav','垂直置中導覽'],['hideLogo','隱藏 X 標誌'],['hideUnread','隱藏導覽未讀徽章']]);
+  toggles('#navigation', [['centerNav','垂直置中導覽'],['hideLogo','隱藏 X 標誌'],['hideUnread','隱藏導覽未讀徽章'],['hidePostButton','隱藏側邊發文按鈕']]);
   for (const [key, title] of NAV) {
     const label = document.createElement('label'); label.className = 'nav-choice';
     const text = document.createElement('span'); text.textContent = title;
@@ -6121,7 +6136,9 @@ void main() {
     if(section.hasAttribute('data-divider'))item.dataset.divider='';
     button.type='button';
     button.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${section.dataset.icon}"/></svg><span></span><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>`;
-    button.querySelector('span').textContent=section.dataset.toc;
+    const label=button.querySelector('span');label.textContent=section.dataset.toc;
+    // A one-line list of what the page holds, so a setting can be found without opening each page.
+    if(section.dataset.summary){const summary=document.createElement('small');summary.textContent=section.dataset.summary;label.append(summary);}
     button.addEventListener('click',()=>showSection(section));
     item.append(button);$('#toc-list').append(item);return button;
   });
@@ -6151,7 +6168,8 @@ void main() {
     return null;
   }
   // Capture static labels before any saved values, sync messages or download history enter the form.
-  const searchItems=[...shadow.querySelectorAll('section:not([data-sub]) h2,section :is(h3,legend,label,button)')].map(item=>{
+  // 快速設定 repeats rows that live on other pages; search points at their home page instead.
+  const searchItems=[...shadow.querySelectorAll('section:not([data-sub]) h2,section :is(h3,legend,label,button)')].filter(item=>!item.closest('[data-overview]')||item.matches('[id^="preset-"]')).map(item=>{
     const section=item.closest('section'),heading=item.matches('h2');
     const title=item.querySelector(':scope > span > span')?.textContent||(item.matches('.field')?item.firstChild:item).textContent.trim();
     const button=document.createElement('button');
@@ -6173,7 +6191,7 @@ void main() {
     const text=[title,detail,control.dataset.key,control.id].join(' ').toLowerCase();
     return {button,item,title,text};
   });
-  const searchAliases=new Map([['ads','廣告'],['sync','同步'],['cursor','游標'],['download','下載'],['screenshot','截圖']]);
+  const searchAliases=new Map([['ads','廣告'],['sync','同步'],['cursor','游標'],['download','下載'],['screenshot','截圖'],['glass','材質'],['blur','模糊'],['background','背景'],['nav','導覽'],['font','字體'],['time','時間'],['volume','音量'],['filter','隱藏'],['mute','關鍵字'],['backup','備份'],['css','CSS'],['grok','Grok'],['tab','分頁'],['sort','排序'],['qr','QR']]);
   function renderPanel(){
     const raw=$('#search').value.trim(),query=raw.toLowerCase(),form=$('form');
     form.toggleAttribute('data-search',!!query);
@@ -6913,10 +6931,14 @@ void main() {
   let chatRoot=null,chatObserver=null,chatStyle=null,chatProbe=0;
   let lastRoute='',lastFullRefresh=0;
   let originalTitle='',cleanTitle='';
-  let activeNav=null,activeNavPanel=null,navPointerInside=false,navHoverReady=false,navHoverTimer=0;
+  let activeNav=null,activeNavPanel=null,navPointerInside=false,navHoverReady=false,navHoverTimer=0,navHeldByMenu=false;
+  // Menus opened from the sidebar (More, the account switcher) render outside it, in X's layers.
+  const NAV_MENU='#layers :is([role="menu"],[data-testid="Dropdown"],[data-testid="sheetDialog"],[data-testid="HoverCard"]:has([role="menuitem"])),[data-slot="xds-menu-content"]';
   const boundNavs=new WeakSet();
   function compactNavigation(){return settings.enabled&&(settings.navLabels!=='always'||innerWidth<Math.max(1280,settings.width+256+(settings.hideSidebar?0:380)));}
   function updateLauncherState(nav){
+    // The sidebar stays expanded while a menu it opened is showing, and folds once that menu closes.
+    if(navHeldByMenu&&!document.querySelector(NAV_MENU)){navHeldByMenu=false;navHoverReady=navPointerInside;}
     const compact=compactNavigation();
     const keyboard=!!nav?.querySelector(':focus-visible')||(shadow.activeElement===$('#launcher')&&$('#launcher').matches(':focus-visible'));
     const expanded=!compact||settings.navLabels!=='hidden'&&(navHoverReady||keyboard);
@@ -6927,7 +6949,11 @@ void main() {
   function navigationPointer(inside){
     if(inside===navPointerInside)return;
     navPointerInside=inside;clearTimeout(navHoverTimer);navHoverTimer=0;
-    if(!inside){navHoverReady=false;updateLauncherState(activeNav);schedule();return;}
+    if(!inside){
+      if(navHoverReady&&document.querySelector(NAV_MENU)){navHeldByMenu=true;return;}
+      navHoverReady=false;updateLauncherState(activeNav);schedule();return;
+    }
+    navHeldByMenu=false;
     if(root.dataset.xmNavExpanded==='true'&&settings.navLabels!=='hidden'){navHoverReady=true;updateLauncherState(activeNav);return;}
     navHoverTimer=setTimeout(()=>{navHoverTimer=0;if(navPointerInside&&settings.navLabels!=='hidden'){navHoverReady=true;updateLauncherState(activeNav);schedule();}},240);
   }
