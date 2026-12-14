@@ -205,7 +205,7 @@
   function tintPostAction(button,native){
     if(!native||button.hasAttribute('data-xm-native-action')||native.matches(':hover'))return;
     const icon=native.querySelector('svg')||native;
-    const key=`${themeRGB.join(' ')}|${root.dataset.xmReading||''}|${icon.getAttribute('class')||''}|${icon.style.color}|${native.getAttribute('class')||''}`;
+    const key=`${themeRGB.join(' ')}|${root.dataset.xmReading||''}|${icon.closest('[data-xm-reading-color]')?.getAttribute('data-xm-reading-color')||''}|${icon.getAttribute('class')||''}|${icon.style.color}|${native.getAttribute('class')||''}`;
     let cached=actionColorCache.get(native);
     if(!cached||cached.key!==key){
       cached={key,color:getComputedStyle(icon).color};

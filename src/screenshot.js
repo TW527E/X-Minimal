@@ -53,7 +53,7 @@
       let absolute;
       try{absolute=new URL(url,location.href);}catch{return Promise.resolve('');}
       if(absolute.protocol!=='https:'&&absolute.protocol!=='blob:')return Promise.resolve('');
-      if(!embedded.has(absolute.href))embedded.set(absolute.href,fetchImageBlob(absolute.href).then(blobDataURL).catch(()=>''));
+      if(!embedded.has(absolute.href))embedded.set(absolute.href,fetchImageBlob(absolute.href).then(shrinkImage).then(blobDataURL).catch(()=>''));
       return embedded.get(absolute.href);
     }
     function embedStyle(copy){
@@ -151,15 +151,17 @@
       const height=Math.ceil(bottom-rect.top);
       if(!width||!height)throw Error('這則貼文目前沒有顯示在畫面上。');
       skipNode=node=>actions&&!actions.contains(node)&&actions.compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING;
+      const tone=nativeColors();
       try{
         const node=clone(article,null);
         node.style.margin='0';node.style.transform='none';
         return {node,width,height};
-      }finally{skipNode=null;}
+      }finally{skipNode=null;tone();}
     }
     // A copy of any element on its own, with everything it inherits written out.
     function copyElement(element){
-      const node=clone(element,null);
+      const tone=nativeColors();
+      let node;try{node=clone(element,null);}finally{tone();}
       node.style.margin='0';node.style.transform='none';
       return node;
     }
@@ -179,14 +181,20 @@
         await Promise.all(pending);
         const markup=new XMLSerializer().serializeToString(frame);
         const svg=`<svg xmlns="${SVG_NS}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><foreignObject x="0" y="0" width="100%" height="100%">${markup}</foreignObject></svg>`;
-        const picture=new Image();
-        picture.src=`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-        await picture.decode();
+        const source=`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
         const scale=Math.max(1,Math.min(3,Math.max(2,devicePixelRatio||1),16000/height,16000/width));
         const canvas=document.createElement('canvas');
         canvas.width=Math.round(width*scale);canvas.height=Math.round(height*scale);
         const context=canvas.getContext('2d');
-        context.scale(scale,scale);context.drawImage(picture,0,0,width,height);
+        context.scale(scale,scale);
+        // Safari loads the images inside a foreignObject lazily: the first draw can leave them blank,
+        // so it draws the picture again until they are in. Other browsers draw it once.
+        for(let pass=0;pass<(SAFARI?3:1);pass++){
+          const picture=new Image();picture.src=source;
+          await picture.decode();
+          if(pass)await new Promise(resolve=>setTimeout(resolve,120));
+          context.clearRect(0,0,width,height);context.drawImage(picture,0,0,width,height);
+        }
         return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('瀏覽器無法輸出截圖。')),'image/png'));
       }finally{sandbox?.remove();sandbox=null;}
     }
@@ -357,6 +365,27 @@
         onload:response=>response.status===200&&response.response?resolve(response.response):reject(Error(response.status)),
         onerror:reject,ontimeout:reject});
     }));
+  }
+  const SAFARI=/^((?!chrome|chromium|crios|fxios|android).)*safari/i.test(navigator.userAgent);
+  // Large photos make the SVG huge, and Safari then drops them: anything over 2048 px is resized first.
+  async function shrinkImage(blob){
+    const MAX=2048;
+    if(!/^image\/(jpeg|png|webp)$/.test(blob.type)||typeof createImageBitmap!=='function')return blob;
+    let bitmap;try{bitmap=await createImageBitmap(blob);}catch{return blob;}
+    const ratio=MAX/Math.max(bitmap.width,bitmap.height);
+    if(ratio>=1){bitmap.close?.();return blob;}
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.round(bitmap.width*ratio);canvas.height=Math.round(bitmap.height*ratio);
+    canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
+    return await new Promise(resolve=>canvas.toBlob(out=>resolve(out||blob),blob.type==='image/png'?'image/png':'image/jpeg',0.92));
+  }
+  // A picture always uses X's own text colours: the light text of a see-through timeline would vanish on its solid card.
+  // The tone is lifted only while the copy reads styles, within one task, so the page never paints without it.
+  function nativeColors(){
+    const tone=root.getAttribute('data-xm-reading');
+    if(tone===null)return ()=>{};
+    root.removeAttribute('data-xm-reading');
+    return ()=>root.setAttribute('data-xm-reading',tone);
   }
   function blobDataURL(blob){
     return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob);});
