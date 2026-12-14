@@ -132,6 +132,7 @@
   });
   if(typeof matchMedia==='function')magneticCursor=createMagneticCursor(()=>settings.enabled&&settings.magneticCursor,()=>settings.hideNativeCursor);
   mediaDownloader=createMediaDownloader(()=>settings.enabled&&settings.mediaDownloadEnabled);
+  postScreenshot=createPostScreenshot(()=>settings.enabled&&settings.postScreenshot);
   syncController=createStorageSync();
   apply();
   // <body> appears while the page is still parsing: start then, so X's first render is already watched and marked.

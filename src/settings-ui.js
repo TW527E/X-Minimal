@@ -185,6 +185,7 @@
         <section data-toc="貼文計數" data-icon="M5 20V10M12 20V4M19 20v-7"><h2>貼文計數</h2><p class="description">隱藏數字時，保留按讚、回覆與轉發操作。</p><div class="fields" id="posts"></div></section>
         <section data-toc="媒體下載與分享" data-icon="M12 3v12M7 10l5 5 5-5M4 20h16"><h2>媒體下載與分享</h2><p class="description">一般點擊略過已下載的媒體；按住 Shift 再點可重新下載全部。按住 Alt 再點可挑選影片畫質（預設最高）。</p><div class="fields" id="media">
           <div class="fields" id="media-download"></div>
+          <h3 class="group-label">貼文截圖</h3><div class="fields" id="media-screenshot"></div>
           <h3 class="group-label">分享選單</h3><div class="fields" id="media-share"></div>
           <h3 class="group-label">紀錄</h3>
           <button type="button" class="link-row" id="history-open"><span><span>下載紀錄</span><small>成功下載後保留，用來略過重複的媒體</small></span><span class="value" id="history-count"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
@@ -298,6 +299,12 @@
       $('#download-template-preview').textContent=`預覽：${downloadFilenamePreview(value)}`;
     });
   }
+  toggles('#media-screenshot', [['postScreenshot','在貼文操作列顯示截圖按鈕','把整則貼文轉成 PNG，保留目前的主題與字型']]);
+  {
+    const fieldset=document.createElement('fieldset');
+    fieldset.innerHTML='<legend>按下截圖後</legend><label class="option"><span><span>複製到剪貼簿</span><small>按住 Shift 再點改為下載</small></span><input type="radio" name="screenshotAction" data-key="screenshotAction" value="copy"></label><label class="option"><span>下載 PNG</span><input type="radio" name="screenshotAction" data-key="screenshotAction" value="download"></label><label class="option"><span>複製並下載</span><input type="radio" name="screenshotAction" data-key="screenshotAction" value="both"></label>';
+    $('#media-screenshot').append(fieldset);
+  }
   toggles('#media-share', [['fixupCopy','加入「複製 FixupX 連結」'],['hideNativeCopyLink','隱藏原本的「複製連結」']]);
   toggles('#navigation', [['centerNav','垂直置中導覽'],['hideLogo','隱藏 X 標誌'],['hideUnread','隱藏導覽未讀徽章']]);
   for (const [key, title] of NAV) {
@@ -394,7 +401,7 @@
     const text=[title,detail,control.dataset.key,control.id].join(' ').toLowerCase();
     return {button,item,title,text};
   });
-  const searchAliases=new Map([['ads','廣告'],['sync','同步'],['cursor','游標'],['download','下載']]);
+  const searchAliases=new Map([['ads','廣告'],['sync','同步'],['cursor','游標'],['download','下載'],['screenshot','截圖']]);
   function renderPanel(){
     const raw=$('#search').value.trim(),query=raw.toLowerCase(),form=$('form');
     form.toggleAttribute('data-search',!!query);

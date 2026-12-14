@@ -163,20 +163,50 @@
     saveDownloadHistory({[post.id]:{author:post.author,total,files:{[url]:{index:item.index,name,downloadedAt:Date.now()}}}});
   }
 
+  // Buttons this script adds to a post's action bar; X's own last button is the one they line up with.
+  const OWN_POST_ACTIONS='[data-xm-download],[data-xm-screenshot]';
+  function postIdentity(article){
+    for(const link of article.querySelectorAll('a[href*="/status/"]')){
+      if(!ownsPostContent(article,link))continue;
+      try {
+        const url=new URL(link.href,location.href);
+        if(!/^(www\.)?(x\.com|twitter\.com)$/.test(url.hostname)||url.protocol!=='https:')continue;
+        const match=url.pathname.match(/^\/([a-z0-9_]+)\/status\/(\d+)(?:\/|$)/i);
+        if(match)return {author:match[1],id:match[2]};
+      }catch{}
+    }
+    return null;
+  }
+  function postActionSlot(article){
+    const groups=[...article.querySelectorAll('[role="group"]')].filter(group=>ownsPostContent(article,group)&&!group.querySelector('[role="slider"]'));
+    const actions=groups.find(group=>group.querySelector('[data-engagement-action],[data-testid="reply"],[data-testid="like"]'))||groups.at(-1);
+    const native=actions&&[...actions.querySelectorAll(`button:not(${OWN_POST_ACTIONS})`)].filter(element=>ownsPostContent(article,element)).at(-1);
+    return {actions,native};
+  }
+  // A round icon button styled like X's own actions; in the xds layout it copies the native pill.
+  function makePostAction(native,shape){
+    const button=document.createElement('button');button.type='button';button.className='xm-media-download';
+    const pill=native?.querySelector('.x-engagement-pill');
+    if(pill){button.className=`${native.className} xm-media-download`;button.setAttribute('data-xm-native-action','');}
+    button.innerHTML=`<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${shape}"/></svg><span class="xm-media-result" role="status" aria-live="polite"></span>`;
+    if(pill){const frame=document.createElement('span');frame.className=pill.className;frame.append(button.firstElementChild);button.prepend(frame);}
+    return button;
+  }
+  function tintPostAction(button,native){
+    if(native&&!button.hasAttribute('data-xm-native-action')&&!native.matches(':hover'))button.style.setProperty('--xm-action-muted',getComputedStyle(native.querySelector('svg')||native).color);
+  }
+  function placePostAction(article,button,{actions,native}){
+    tintPostAction(button,native);
+    const tail=native?.parentElement;
+    const destination=button.hasAttribute('data-xm-native-action')&&tail!==actions&&getComputedStyle(tail).display.includes('flex')?tail:actions||article;
+    destination.append(button);
+  }
+
   function createMediaDownloader(getEnabled) {
     const resolver=createMediaResolver();
     const ACTION='[data-xm-download]';
     function postMedia(article){
-      const links=[...article.querySelectorAll('a[href*="/status/"]')].filter(link=>ownsPostContent(article,link));
-      let identity;
-      for(const link of links){
-        try {
-          const url=new URL(link.href,location.href);
-          if(!/^(www\.)?(x\.com|twitter\.com)$/.test(url.hostname)||url.protocol!=='https:')continue;
-          const match=url.pathname.match(/^\/([a-z0-9_]+)\/status\/(\d+)(?:\/|$)/i);
-          if(match){identity={author:match[1],id:match[2]};break;}
-        }catch{}
-      }
+      const identity=postIdentity(article);
       if(!identity)return null;
       const photos=[],seen=new Set();let hasVideo=false;
       for(const element of article.querySelectorAll('img,video,[data-testid="videoPlayer"]')){
@@ -243,12 +273,8 @@
       });
     }
     function makeButton(article,post,native){
-      const button=document.createElement('button');button.type='button';button.dataset.xmDownload=post.id;
-      button.className='xm-media-download';button.title='下載這則貼文的所有媒體';button.setAttribute('aria-label','下載媒體');
-      const pill=native?.querySelector('.x-engagement-pill');
-      if(pill){button.className=`${native.className} xm-media-download`;button.setAttribute('data-xm-native-action','');}
-      button.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 3h2v10.17l3.59-3.58L18 11l-6 6-6-6 1.41-1.41L11 13.17V3ZM4 16h2v4h12v-4h2v6H4v-6Z"/></svg><span class="xm-media-result" role="status" aria-live="polite"></span>';
-      if(pill){const frame=document.createElement('span');frame.className=pill.className;frame.append(button.firstElementChild);button.prepend(frame);}
+      const button=makePostAction(native,ICON_DOWNLOAD);button.dataset.xmDownload=post.id;
+      button.title='下載這則貼文的所有媒體';button.setAttribute('aria-label','下載媒體');
       let busy=false;
       const output=button.querySelector('.xm-media-result');
       decorate(button,post);
@@ -313,19 +339,9 @@
         let button=buttons.find(button=>post&&button.dataset.xmDownload===post.id);
         for(const previous of buttons)if(previous!==button)previous.remove();
         if(!post){button?.remove();continue;}
-        const groups=[...article.querySelectorAll('[role="group"]')].filter(group=>ownsPostContent(article,group)&&!group.querySelector('[role="slider"]'));
-        const actions=groups.find(group=>group.querySelector('[data-engagement-action],[data-testid="reply"],[data-testid="like"]'))||groups.at(-1);
-        const native=actions&&[...actions.querySelectorAll('button:not([data-xm-download])')].filter(element=>ownsPostContent(article,element)).at(-1);
-        if(button){
-          decorate(button,post);
-          if(native&&!button.hasAttribute('data-xm-native-action')&&!native.matches(':hover'))button.style.setProperty('--xm-action-muted',getComputedStyle(native.querySelector('svg')||native).color);
-          continue;
-        }
-        button=makeButton(article,post,native);
-        if(native&&!button.hasAttribute('data-xm-native-action'))button.style.setProperty('--xm-action-muted',getComputedStyle(native.querySelector('svg')||native).color);
-        const tail=native?.parentElement;
-        const destination=button.hasAttribute('data-xm-native-action')&&tail!==actions&&getComputedStyle(tail).display.includes('flex')?tail:actions||article;
-        destination.append(button);
+        const slot=postActionSlot(article);
+        if(button){decorate(button,post);tintPostAction(button,slot.native);continue;}
+        placePostAction(article,makeButton(article,post,slot.native),slot);
       }
     }
     return {update};

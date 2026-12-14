@@ -209,7 +209,7 @@
     if(stalePreserves)for(const previous of stalePreserves)if(!nextPreserves.has(previous))unmark(previous,'reading-preserve');
     const candidates=scope.querySelectorAll(legacy?'span,a,div,svg,button,[role="button"]':'[style*="color"],.text-primary,.text-secondary,.text-tertiary');
     for(const element of candidates){
-      if(element.closest('[data-xm-reading-preserve],[data-xm-download]'))continue;
+      if(element.closest('[data-xm-reading-preserve],[data-xm-download],[data-xm-screenshot]'))continue;
       if(!element.style.color&&!element.matches('svg,button,[role="button"],.text-primary,.text-secondary,.text-tertiary')&&![...element.childNodes].some(node=>node.nodeType===3&&node.textContent.trim()))continue;
       const control=element.closest('button,[role="button"],a');
       const signature=themeKey+element.getAttribute('class')+element.getAttribute('style')+control?.getAttribute('class')+control?.getAttribute('style')+control?.getAttribute('aria-pressed')+control?.getAttribute('aria-selected');
@@ -500,7 +500,7 @@
     }
     for(const cell of cells){
       markSuggestions(cell,{home,peoplePage,primary,sidebar});markGrok(cell,nav);
-      scanReading(cell);scanVideos(cell);scanPostTimes(cell);scanMediaGrid(cell);mediaDownloader?.update(cell);
+      scanReading(cell);scanVideos(cell);scanPostTimes(cell);scanMediaGrid(cell);mediaDownloader?.update(cell);postScreenshot?.update(cell);
     }
   }
   // Home, Following sort, search and reply order. Remembered choices last for this document only.
@@ -934,7 +934,7 @@
     }else if(originalTitle){if(document.title===cleanTitle)document.title=originalTitle;originalTitle='';cleanTitle='';}
     if(alignSidebarEdges(primary,nav))updateNavTheme(nav);
     updateSidebarTheme(sidebar);
-    liquid?.update(primary);updateReadingTheme(primary);scanVideos();scanPostTimes(document);scanMediaGrid(document);ensurePostTimeTick();mediaDownloader?.update();
+    liquid?.update(primary);updateReadingTheme(primary);scanVideos();scanPostTimes(document);scanMediaGrid(document);ensurePostTimeTick();mediaDownloader?.update();postScreenshot?.update();
     for(const effect of sidebarLiquids){
       const panel=document.querySelector(effect.selector);
       // With only the floating search left of the sidebar, the search box draws its own glass instead of the panel.

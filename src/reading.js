@@ -179,7 +179,7 @@
   function onOrigImageMenu(event){
     if(!settings.enabled||!settings.rightClickSaveOrig||!event.isTrusted||!event.altKey)return;
     const img=event.target.closest?.('img[src*="pbs.twimg.com/media/"]');
-    if(!img||img.closest('[data-xm-download]'))return;
+    if(!img||img.closest('[data-xm-download],[data-xm-screenshot]'))return;
     const url=origPhotoUrl(img.currentSrc||img.src);
     if(!url||typeof GM_download!=='function')return;
     event.preventDefault();event.stopPropagation();

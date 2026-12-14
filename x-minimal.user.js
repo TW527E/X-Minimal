@@ -2,7 +2,7 @@
 // @name         X 極簡｜新舊介面・背景圖片・毛玻璃
 // @namespace    local.x-minimal
 // @version      1.14.0
-// @description  精簡 X 新舊介面，自訂背景與 Liquid Glass，附媒體下載與紀錄、影片音量記憶與平衡、選用跨裝置同步及繁體中文設定。
+// @description  精簡 X 新舊介面，自訂背景與 Liquid Glass，附貼文截圖、媒體下載與紀錄、影片音量記憶與平衡、選用跨裝置同步及繁體中文設定。
 // @author       TW527E
 // @homepageURL  https://github.com/TW527E/X-Minimal
 // @match        https://x.com/*
@@ -5673,6 +5673,7 @@ void main() {
     timelineMode: 'solid', liquidLite: false, liquidTier: 'auto', opacity: 78, blur: 20, customCSS: '',
     rememberVideoVolume: true, balanceVideoAudio: true, mediaDownloadEnabled: true,
     downloadFilenameTemplate: '{handle}_{id}_{index}.{ext}', rightClickSaveOrig: false,
+    postScreenshot: true, screenshotAction: 'copy',
     fixupCopy: true, hideNativeCopyLink: false,
     postTimeMode: 'relative', imageGrid: false, skipTco: false,
     navAlignLeft: false, rightAlignSidebar: false, readingTextTone: 'auto',
@@ -5699,7 +5700,7 @@ void main() {
     for (const [key, min, max] of [['width', 480, 1100], ['blur', 0, 60], ['opacity', 15, 100], ['backgroundDim', 0, 80], ['sidebarBlur', 0, 60], ['sidebarOpacity', 15, 100]]) {
       if (typeof value[key] === 'number' && Number.isFinite(value[key])) result[key] = Math.min(max, Math.max(min, value[key]));
     }
-    for (const [key, allowed] of Object.entries({navLabels:['always','hover','hidden'], timelineMode:['solid','glass','liquid'], sidebarMode:['solid','glass','liquid'], backgroundFit:['cover','contain','repeat'], backgroundPosition:['center','top','bottom'],readingTextTone:['auto','light','dark'],postTimeMode:['relative','absolute','mixed']})) {
+    for (const [key, allowed] of Object.entries({navLabels:['always','hover','hidden'], timelineMode:['solid','glass','liquid'], sidebarMode:['solid','glass','liquid'], backgroundFit:['cover','contain','repeat'], backgroundPosition:['center','top','bottom'],readingTextTone:['auto','light','dark'],postTimeMode:['relative','absolute','mixed'],screenshotAction:['copy','download','both']})) {
       if (allowed.includes(value[key])) result[key] = value[key];
     }
     if (typeof value.downloadFilenameTemplate === 'string') {
@@ -5735,7 +5736,7 @@ void main() {
   try { settings = normalize(GM_getValue(KEY, DEFAULTS)); }
   catch { settings = normalize(DEFAULTS); storageError = '讀取 Tampermonkey storage 失敗，暫用預設值。'; }
   const validVolume=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=1;
-  let videoVolume=null,audioBalance=null,mediaDownloader=null;
+  let videoVolume=null,audioBalance=null,mediaDownloader=null,postScreenshot=null;
   try { const value=GM_getValue(AUDIO_KEY,null);if(validVolume(value))videoVolume=value; }
   catch { storageError='讀取影片音量失敗，暫用播放器原始音量。'; }
   let syncMeta=loadSyncMeta(),syncConfig=loadSyncConfig(),syncMessage='';
@@ -5941,6 +5942,7 @@ void main() {
         <section data-toc="貼文計數" data-icon="M5 20V10M12 20V4M19 20v-7"><h2>貼文計數</h2><p class="description">隱藏數字時，保留按讚、回覆與轉發操作。</p><div class="fields" id="posts"></div></section>
         <section data-toc="媒體下載與分享" data-icon="M12 3v12M7 10l5 5 5-5M4 20h16"><h2>媒體下載與分享</h2><p class="description">一般點擊略過已下載的媒體；按住 Shift 再點可重新下載全部。按住 Alt 再點可挑選影片畫質（預設最高）。</p><div class="fields" id="media">
           <div class="fields" id="media-download"></div>
+          <h3 class="group-label">貼文截圖</h3><div class="fields" id="media-screenshot"></div>
           <h3 class="group-label">分享選單</h3><div class="fields" id="media-share"></div>
           <h3 class="group-label">紀錄</h3>
           <button type="button" class="link-row" id="history-open"><span><span>下載紀錄</span><small>成功下載後保留，用來略過重複的媒體</small></span><span class="value" id="history-count"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
@@ -6054,6 +6056,12 @@ void main() {
       $('#download-template-preview').textContent=`預覽：${downloadFilenamePreview(value)}`;
     });
   }
+  toggles('#media-screenshot', [['postScreenshot','在貼文操作列顯示截圖按鈕','把整則貼文轉成 PNG，保留目前的主題與字型']]);
+  {
+    const fieldset=document.createElement('fieldset');
+    fieldset.innerHTML='<legend>按下截圖後</legend><label class="option"><span><span>複製到剪貼簿</span><small>按住 Shift 再點改為下載</small></span><input type="radio" name="screenshotAction" data-key="screenshotAction" value="copy"></label><label class="option"><span>下載 PNG</span><input type="radio" name="screenshotAction" data-key="screenshotAction" value="download"></label><label class="option"><span>複製並下載</span><input type="radio" name="screenshotAction" data-key="screenshotAction" value="both"></label>';
+    $('#media-screenshot').append(fieldset);
+  }
   toggles('#media-share', [['fixupCopy','加入「複製 FixupX 連結」'],['hideNativeCopyLink','隱藏原本的「複製連結」']]);
   toggles('#navigation', [['centerNav','垂直置中導覽'],['hideLogo','隱藏 X 標誌'],['hideUnread','隱藏導覽未讀徽章']]);
   for (const [key, title] of NAV) {
@@ -6150,7 +6158,7 @@ void main() {
     const text=[title,detail,control.dataset.key,control.id].join(' ').toLowerCase();
     return {button,item,title,text};
   });
-  const searchAliases=new Map([['ads','廣告'],['sync','同步'],['cursor','游標'],['download','下載']]);
+  const searchAliases=new Map([['ads','廣告'],['sync','同步'],['cursor','游標'],['download','下載'],['screenshot','截圖']]);
   function renderPanel(){
     const raw=$('#search').value.trim(),query=raw.toLowerCase(),form=$('form');
     form.toggleAttribute('data-search',!!query);
@@ -7093,7 +7101,7 @@ void main() {
     if(stalePreserves)for(const previous of stalePreserves)if(!nextPreserves.has(previous))unmark(previous,'reading-preserve');
     const candidates=scope.querySelectorAll(legacy?'span,a,div,svg,button,[role="button"]':'[style*="color"],.text-primary,.text-secondary,.text-tertiary');
     for(const element of candidates){
-      if(element.closest('[data-xm-reading-preserve],[data-xm-download]'))continue;
+      if(element.closest('[data-xm-reading-preserve],[data-xm-download],[data-xm-screenshot]'))continue;
       if(!element.style.color&&!element.matches('svg,button,[role="button"],.text-primary,.text-secondary,.text-tertiary')&&![...element.childNodes].some(node=>node.nodeType===3&&node.textContent.trim()))continue;
       const control=element.closest('button,[role="button"],a');
       const signature=themeKey+element.getAttribute('class')+element.getAttribute('style')+control?.getAttribute('class')+control?.getAttribute('style')+control?.getAttribute('aria-pressed')+control?.getAttribute('aria-selected');
@@ -7384,7 +7392,7 @@ void main() {
     }
     for(const cell of cells){
       markSuggestions(cell,{home,peoplePage,primary,sidebar});markGrok(cell,nav);
-      scanReading(cell);scanVideos(cell);scanPostTimes(cell);scanMediaGrid(cell);mediaDownloader?.update(cell);
+      scanReading(cell);scanVideos(cell);scanPostTimes(cell);scanMediaGrid(cell);mediaDownloader?.update(cell);postScreenshot?.update(cell);
     }
   }
   // Home, Following sort, search and reply order. Remembered choices last for this document only.
@@ -7818,7 +7826,7 @@ void main() {
     }else if(originalTitle){if(document.title===cleanTitle)document.title=originalTitle;originalTitle='';cleanTitle='';}
     if(alignSidebarEdges(primary,nav))updateNavTheme(nav);
     updateSidebarTheme(sidebar);
-    liquid?.update(primary);updateReadingTheme(primary);scanVideos();scanPostTimes(document);scanMediaGrid(document);ensurePostTimeTick();mediaDownloader?.update();
+    liquid?.update(primary);updateReadingTheme(primary);scanVideos();scanPostTimes(document);scanMediaGrid(document);ensurePostTimeTick();mediaDownloader?.update();postScreenshot?.update();
     for(const effect of sidebarLiquids){
       const panel=document.querySelector(effect.selector);
       // With only the floating search left of the sidebar, the search box draws its own glass instead of the panel.
@@ -9045,20 +9053,50 @@ void main() {
     saveDownloadHistory({[post.id]:{author:post.author,total,files:{[url]:{index:item.index,name,downloadedAt:Date.now()}}}});
   }
 
+  // Buttons this script adds to a post's action bar; X's own last button is the one they line up with.
+  const OWN_POST_ACTIONS='[data-xm-download],[data-xm-screenshot]';
+  function postIdentity(article){
+    for(const link of article.querySelectorAll('a[href*="/status/"]')){
+      if(!ownsPostContent(article,link))continue;
+      try {
+        const url=new URL(link.href,location.href);
+        if(!/^(www\.)?(x\.com|twitter\.com)$/.test(url.hostname)||url.protocol!=='https:')continue;
+        const match=url.pathname.match(/^\/([a-z0-9_]+)\/status\/(\d+)(?:\/|$)/i);
+        if(match)return {author:match[1],id:match[2]};
+      }catch{}
+    }
+    return null;
+  }
+  function postActionSlot(article){
+    const groups=[...article.querySelectorAll('[role="group"]')].filter(group=>ownsPostContent(article,group)&&!group.querySelector('[role="slider"]'));
+    const actions=groups.find(group=>group.querySelector('[data-engagement-action],[data-testid="reply"],[data-testid="like"]'))||groups.at(-1);
+    const native=actions&&[...actions.querySelectorAll(`button:not(${OWN_POST_ACTIONS})`)].filter(element=>ownsPostContent(article,element)).at(-1);
+    return {actions,native};
+  }
+  // A round icon button styled like X's own actions; in the xds layout it copies the native pill.
+  function makePostAction(native,shape){
+    const button=document.createElement('button');button.type='button';button.className='xm-media-download';
+    const pill=native?.querySelector('.x-engagement-pill');
+    if(pill){button.className=`${native.className} xm-media-download`;button.setAttribute('data-xm-native-action','');}
+    button.innerHTML=`<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${shape}"/></svg><span class="xm-media-result" role="status" aria-live="polite"></span>`;
+    if(pill){const frame=document.createElement('span');frame.className=pill.className;frame.append(button.firstElementChild);button.prepend(frame);}
+    return button;
+  }
+  function tintPostAction(button,native){
+    if(native&&!button.hasAttribute('data-xm-native-action')&&!native.matches(':hover'))button.style.setProperty('--xm-action-muted',getComputedStyle(native.querySelector('svg')||native).color);
+  }
+  function placePostAction(article,button,{actions,native}){
+    tintPostAction(button,native);
+    const tail=native?.parentElement;
+    const destination=button.hasAttribute('data-xm-native-action')&&tail!==actions&&getComputedStyle(tail).display.includes('flex')?tail:actions||article;
+    destination.append(button);
+  }
+
   function createMediaDownloader(getEnabled) {
     const resolver=createMediaResolver();
     const ACTION='[data-xm-download]';
     function postMedia(article){
-      const links=[...article.querySelectorAll('a[href*="/status/"]')].filter(link=>ownsPostContent(article,link));
-      let identity;
-      for(const link of links){
-        try {
-          const url=new URL(link.href,location.href);
-          if(!/^(www\.)?(x\.com|twitter\.com)$/.test(url.hostname)||url.protocol!=='https:')continue;
-          const match=url.pathname.match(/^\/([a-z0-9_]+)\/status\/(\d+)(?:\/|$)/i);
-          if(match){identity={author:match[1],id:match[2]};break;}
-        }catch{}
-      }
+      const identity=postIdentity(article);
       if(!identity)return null;
       const photos=[],seen=new Set();let hasVideo=false;
       for(const element of article.querySelectorAll('img,video,[data-testid="videoPlayer"]')){
@@ -9125,12 +9163,8 @@ void main() {
       });
     }
     function makeButton(article,post,native){
-      const button=document.createElement('button');button.type='button';button.dataset.xmDownload=post.id;
-      button.className='xm-media-download';button.title='下載這則貼文的所有媒體';button.setAttribute('aria-label','下載媒體');
-      const pill=native?.querySelector('.x-engagement-pill');
-      if(pill){button.className=`${native.className} xm-media-download`;button.setAttribute('data-xm-native-action','');}
-      button.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 3h2v10.17l3.59-3.58L18 11l-6 6-6-6 1.41-1.41L11 13.17V3ZM4 16h2v4h12v-4h2v6H4v-6Z"/></svg><span class="xm-media-result" role="status" aria-live="polite"></span>';
-      if(pill){const frame=document.createElement('span');frame.className=pill.className;frame.append(button.firstElementChild);button.prepend(frame);}
+      const button=makePostAction(native,ICON_DOWNLOAD);button.dataset.xmDownload=post.id;
+      button.title='下載這則貼文的所有媒體';button.setAttribute('aria-label','下載媒體');
       let busy=false;
       const output=button.querySelector('.xm-media-result');
       decorate(button,post);
@@ -9195,19 +9229,273 @@ void main() {
         let button=buttons.find(button=>post&&button.dataset.xmDownload===post.id);
         for(const previous of buttons)if(previous!==button)previous.remove();
         if(!post){button?.remove();continue;}
-        const groups=[...article.querySelectorAll('[role="group"]')].filter(group=>ownsPostContent(article,group)&&!group.querySelector('[role="slider"]'));
-        const actions=groups.find(group=>group.querySelector('[data-engagement-action],[data-testid="reply"],[data-testid="like"]'))||groups.at(-1);
-        const native=actions&&[...actions.querySelectorAll('button:not([data-xm-download])')].filter(element=>ownsPostContent(article,element)).at(-1);
-        if(button){
-          decorate(button,post);
-          if(native&&!button.hasAttribute('data-xm-native-action')&&!native.matches(':hover'))button.style.setProperty('--xm-action-muted',getComputedStyle(native.querySelector('svg')||native).color);
-          continue;
+        const slot=postActionSlot(article);
+        if(button){decorate(button,post);tintPostAction(button,slot.native);continue;}
+        placePostAction(article,makeButton(article,post,slot.native),slot);
+      }
+    }
+    return {update};
+  }
+  // One-click post screenshots. The post is copied with its computed styles written inline and its
+  // images, video posters and web fonts embedded as data URLs, then drawn through an SVG
+  // foreignObject onto a canvas, so the picture matches what is on screen without a server.
+  const SHOT_SKIP=`${OWN_POST_ACTIONS},[data-testid="caret"],[aria-label*="Grok"],script,style,noscript,template,link,iframe`;
+  // Properties that only matter for motion, input or compositing against the live page.
+  // Custom properties are already resolved into the values that use them, and logical properties repeat the physical ones.
+  const SHOT_IGNORED=/^(--|transition|animation|will-change|cursor|pointer-events|user-select|-webkit-user-select|caret-color|backdrop-filter|-webkit-backdrop-filter|content-visibility|contain-intrinsic|view-transition|touch-action|-webkit-tap-highlight-color|overscroll-behavior|scroll-|inset-|block-size|inline-size|(min|max)-(block|inline)-size|(margin|padding|border|overflow|scroll-padding|scroll-margin)-(block|inline))/;
+  // A computed border or outline width reads 0px while its style is none, but the copy starts from medium (3px).
+  const SHOT_WIDTHS=[...['top','right','bottom','left'].map(side=>[`border-${side}-width`,`border-${side}-style`]),['outline-width','outline-style'],['column-rule-width','column-rule-style']];
+  const SVG_NS='http://www.w3.org/2000/svg';
+  const BLANK_IMAGE='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  function screenshotFilename(post){
+    return `${sanitizeFilenamePart(post.author,'user')}_${sanitizeFilenamePart(post.id,'0')}_screenshot.png`;
+  }
+
+  function capturePost(article){
+    const defaults=new Map(),embedded=new Map(),references=new Set(),families=new Set(),pending=[];
+    // On a post's own page the reply sort menu sits after the action bar, inside the article.
+    const {actions}=postActionSlot(article);
+    const trailing=node=>actions&&!actions.contains(node)&&actions.compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING;
+    let sandbox=null;
+    function defaultStyle(element,pseudo){
+      const namespace=pseudo?document.documentElement.namespaceURI:element.namespaceURI,name=pseudo?'span':element.localName,key=`${namespace} ${name}`;
+      if(defaults.has(key))return defaults.get(key);
+      if(!sandbox){
+        sandbox=document.createElement('iframe');sandbox.setAttribute('aria-hidden','true');sandbox.tabIndex=-1;
+        sandbox.style.cssText='position:fixed;left:-10000px;top:0;width:600px;height:400px;border:0;visibility:hidden';
+        document.body.append(sandbox);
+      }
+      const doc=sandbox.contentDocument,probe=doc.createElementNS(namespace,name);
+      let host=doc.body;
+      if(namespace===SVG_NS&&name!=='svg'){host=doc.createElementNS(SVG_NS,'svg');doc.body.append(host);}
+      host.append(probe);
+      const style=sandbox.contentWindow.getComputedStyle(probe),values=Object.create(null);
+      for(let i=0;i<style.length;i++)values[style[i]]=style.getPropertyValue(style[i]);
+      (host===doc.body?probe:host).remove();defaults.set(key,values);return values;
+    }
+    // Write what differs from a bare element of the same kind, and anything the copy would otherwise inherit wrongly.
+    function inlineStyle(style,base,parent){
+      const out=[];
+      for(let i=0;i<style.length;i++){
+        const name=style[i];
+        if(SHOT_IGNORED.test(name))continue;
+        const value=style.getPropertyValue(name);
+        if(value===base[name]&&(!parent||value===parent.getPropertyValue(name)))continue;
+        out.push(`${name}:${value}`);
+      }
+      for(const [width,line] of SHOT_WIDTHS)if(style.getPropertyValue(line)!=='none')out.push(`${width}:${style.getPropertyValue(width)}`);
+      for(const family of style.fontFamily.split(','))families.add(family.trim().replace(/^["']|["']$/g,'').toLowerCase());
+      return out.join(';');
+    }
+    function embed(url){
+      if(!url||url.startsWith('data:'))return Promise.resolve(url||'');
+      let absolute;
+      try{absolute=new URL(url,location.href);}catch{return Promise.resolve('');}
+      if(absolute.protocol!=='https:'&&absolute.protocol!=='blob:')return Promise.resolve('');
+      if(!embedded.has(absolute.href))embedded.set(absolute.href,fetchImageBlob(absolute.href).then(blobDataURL).catch(()=>''));
+      return embedded.get(absolute.href);
+    }
+    function embedStyle(copy){
+      const text=copy.getAttribute('style');
+      if(!text||!text.includes('url('))return;
+      const urls=[...new Set([...text.matchAll(/url\("([^"]+)"\)/g)].map(match=>match[1]))];
+      pending.push(Promise.all(urls.map(embed)).then(data=>{
+        let next=copy.getAttribute('style');
+        urls.forEach((url,i)=>{next=next.replaceAll(`url("${url}")`,data[i]?`url("${data[i]}")`:'none');});
+        copy.setAttribute('style',next);
+      }));
+    }
+    function setImage(copy,url){
+      copy.setAttribute('src',BLANK_IMAGE);
+      pending.push(embed(url).then(data=>{if(data)copy.setAttribute('src',data);}));
+    }
+    function pseudo(element,which,parent){
+      const style=getComputedStyle(element,which),content=style.content;
+      if(!content||content==='none'||content==='normal'||style.display==='none')return null;
+      const span=document.createElement('span');
+      span.setAttribute('style',inlineStyle(style,defaultStyle(element,true),parent));
+      const text=content.match(/^"((?:[^"\\]|\\.)*)"$/)?.[1];
+      if(text)span.textContent=text.replace(/\\(.)/g,'$1');
+      embedStyle(span);return span;
+    }
+    function clone(node,parent){
+      if(node.nodeType===Node.TEXT_NODE)return document.createTextNode(node.data);
+      if(node.nodeType!==Node.ELEMENT_NODE||node.matches(SHOT_SKIP)||trailing(node))return null;
+      const style=getComputedStyle(node);
+      if(style.display==='none')return null;
+      const name=node.localName;
+      let copy;
+      if(name==='video'||name==='canvas'){
+        copy=document.createElement('img');
+        let source=name==='video'?node.poster:'';
+        if(name==='canvas')try{source=node.toDataURL();}catch{}
+        if(!source)source=node.closest('[data-testid="videoPlayer"]')?.querySelector('img')?.currentSrc||'';
+        copy.setAttribute('style',`${inlineStyle(style,defaultStyle(node),parent)};object-fit:${style.objectFit==='fill'?'cover':style.objectFit}`);
+        setImage(copy,source);return copy;
+      }
+      copy=document.createElementNS(node.namespaceURI,name);
+      for(const attribute of node.attributes){
+        if(/^(on|data-)|^(style|srcset|sizes|loading|tabindex|contenteditable|autofocus)$/i.test(attribute.name))continue;
+        try{copy.setAttributeNS(attribute.namespaceURI,attribute.name,attribute.value);}catch{}
+      }
+      if(name==='use'){
+        const target=(node.getAttribute('href')||node.getAttribute('xlink:href')||'').trim();
+        if(target.startsWith('#'))references.add(target.slice(1));
+      }
+      copy.setAttribute('style',inlineStyle(style,defaultStyle(node),parent));
+      embedStyle(copy);
+      if(name==='img'){setImage(copy,node.currentSrc||node.src);return copy;}
+      if(name==='image'&&node.namespaceURI===SVG_NS){
+        const href=node.getAttribute('href')||node.getAttribute('xlink:href');
+        pending.push(embed(href).then(data=>{copy.setAttribute('href',data||BLANK_IMAGE);copy.removeAttribute('xlink:href');}));
+      }
+      if(name==='input'||name==='textarea')copy.setAttribute('value',node.value);
+      const before=pseudo(node,'::before',style);if(before)copy.append(before);
+      // A static copy cannot scroll: move the children instead, so a swiped photo carousel stays where it was.
+      const shift=node.scrollLeft||node.scrollTop?`${-node.scrollLeft}px ${-node.scrollTop}px`:'';
+      for(const child of node.childNodes){
+        const part=clone(child,style);if(!part)continue;
+        if(shift&&part.nodeType===Node.ELEMENT_NODE)part.style.translate=shift;
+        copy.append(part);
+      }
+      const after=pseudo(node,'::after',style);if(after)copy.append(after);
+      return copy;
+    }
+    async function fontFaces(){
+      const faces=[];
+      for(const sheet of document.styleSheets){
+        let rules;try{rules=sheet.cssRules;}catch{continue;}
+        for(const rule of rules){
+          if(!(rule instanceof CSSFontFaceRule))continue;
+          const family=rule.style.getPropertyValue('font-family').trim().replace(/^["']|["']$/g,'').toLowerCase();
+          const url=rule.style.getPropertyValue('src').match(/url\(\s*["']?([^"')]+)["']?\s*\)/)?.[1];
+          if(!families.has(family)||!url)continue;
+          faces.push(embed(new URL(url,sheet.href||location.href).href).then(data=>{
+            if(!data)return '';
+            const descriptors=['font-family','font-style','font-weight','font-stretch','unicode-range','font-display'].map(name=>[name,rule.style.getPropertyValue(name)]).filter(([,value])=>value);
+            return `@font-face{${descriptors.map(([name,value])=>`${name}:${value}`).join(';')};src:url("${data}")}`;
+          }));
         }
-        button=makeButton(article,post,native);
-        if(native&&!button.hasAttribute('data-xm-native-action'))button.style.setProperty('--xm-action-muted',getComputedStyle(native.querySelector('svg')||native).color);
-        const tail=native?.parentElement;
-        const destination=button.hasAttribute('data-xm-native-action')&&tail!==actions&&getComputedStyle(tail).display.includes('flex')?tail:actions||article;
-        destination.append(button);
+      }
+      return (await Promise.all(faces)).join('\n');
+    }
+    async function draw(){
+      try{
+        const rect=article.getBoundingClientRect(),width=Math.ceil(rect.width);
+        let bottom=rect.bottom;
+        if(actions)for(let node=actions;node&&node!==article;node=node.parentElement)if(node.nextElementSibling){bottom=Math.min(bottom,actions.getBoundingClientRect().bottom+12);break;}
+        const height=Math.ceil(bottom-rect.top);
+        if(!width||!height)throw Error('這則貼文目前沒有顯示在畫面上。');
+        const copy=clone(article,null);
+        copy.style.margin='0';copy.style.transform='none';
+        const frame=document.createElement('div');
+        frame.setAttribute('style',`width:${width}px;height:${height}px;overflow:hidden;background:rgb(${themeRGB.join(',')})`);
+        const styleSheet=document.createElement('style');frame.append(styleSheet);
+        if(references.size){
+          const defs=document.createElementNS(SVG_NS,'svg');defs.setAttribute('style','position:absolute;width:0;height:0;overflow:hidden');
+          for(const id of references){const symbol=document.getElementById(id);if(symbol)defs.append(clone(symbol,null)||symbol.cloneNode(true));}
+          frame.append(defs);
+        }
+        frame.append(copy);
+        styleSheet.textContent=await fontFaces();
+        await Promise.all(pending);
+        const markup=new XMLSerializer().serializeToString(frame);
+        const svg=`<svg xmlns="${SVG_NS}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><foreignObject x="0" y="0" width="100%" height="100%">${markup}</foreignObject></svg>`;
+        const image=new Image();
+        image.src=`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+        await image.decode();
+        const scale=Math.max(1,Math.min(3,Math.max(2,devicePixelRatio||1),16000/height,16000/width));
+        const canvas=document.createElement('canvas');
+        canvas.width=Math.round(width*scale);canvas.height=Math.round(height*scale);
+        const context=canvas.getContext('2d');
+        context.scale(scale,scale);context.drawImage(image,0,0,width,height);
+        return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('瀏覽器無法輸出截圖。')),'image/png'));
+      }finally{sandbox?.remove();}
+    }
+    return draw();
+  }
+  function fetchImageBlob(url){
+    return fetch(url,{credentials:'omit',mode:'cors'}).then(response=>{if(!response.ok)throw Error(response.status);return response.blob();}).catch(()=>new Promise((resolve,reject)=>{
+      if(typeof GM_xmlhttpRequest!=='function'||!url.startsWith('https:')){reject(Error('fetch failed'));return;}
+      GM_xmlhttpRequest({method:'GET',url,responseType:'blob',anonymous:true,timeout:20000,
+        onload:response=>response.status===200&&response.response?resolve(response.response):reject(Error(response.status)),
+        onerror:reject,ontimeout:reject});
+    }));
+  }
+  function blobDataURL(blob){
+    return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob);});
+  }
+  function saveScreenshot(blob,name){
+    const url=URL.createObjectURL(blob),link=document.createElement('a');
+    link.href=url;link.download=name;link.style.display='none';
+    document.body.append(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }
+
+  function createPostScreenshot(getEnabled){
+    const ACTION='[data-xm-screenshot]';
+    const ICON_CAMERA='M9.4 4h5.2l1.5 2H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h3.9l1.5-2Zm1 2-1.5 2H4v10h16V8h-4.9l-1.5-2h-3.2ZM12 9.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Zm0 2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z';
+    const ICON_DONE='m9.5 18.5-6-6L5 11l4.5 4.5L20 5l1.5 1.5z';
+    const ICON_ERROR='M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm-1 3h2v7h-2V7Zm0 9h2v2h-2v-2Z';
+    const TITLE={copy:'截圖這則貼文並複製；按住 Shift 再點改為下載',download:'截圖這則貼文並下載 PNG',both:'截圖這則貼文，複製並下載 PNG'};
+    function setIcon(button,shape){const path=button.querySelector('svg path');if(path&&path.getAttribute('d')!==shape)path.setAttribute('d',shape);}
+    function reset(button){
+      if(button.disabled)return;
+      button.removeAttribute('data-xm-download-error');button.removeAttribute('data-xm-shot-result');setIcon(button,ICON_CAMERA);
+      // Writing an unchanged title still queues a mutation, and the page observer would answer it.
+      const title=TITLE[settings.screenshotAction]||TITLE.copy,output=button.querySelector('.xm-media-result');
+      if(button.title!==title)button.title=title;
+      if(button.getAttribute('aria-label')!=='截圖貼文')button.setAttribute('aria-label','截圖貼文');
+      if(output.textContent)output.textContent='';
+    }
+    function copyImage(blob){
+      if(!navigator.clipboard?.write||typeof ClipboardItem!=='function')return Promise.reject(Error('unsupported'));
+      // Handing the clipboard a promise keeps the click's user activation while the picture is drawn.
+      return navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);
+    }
+    function makeButton(article,post,native){
+      const button=makePostAction(native,ICON_CAMERA);button.dataset.xmScreenshot=post.id;
+      const output=button.querySelector('.xm-media-result');
+      let timer=0;reset(button);
+      button.addEventListener('click',async event=>{
+        event.preventDefault();event.stopPropagation();
+        if(button.disabled||!getEnabled())return;
+        const current=postIdentity(article);if(!current)return;
+        const action=event.shiftKey?'download':settings.screenshotAction;
+        clearTimeout(timer);button.removeAttribute('data-xm-download-error');
+        button.disabled=true;button.setAttribute('aria-busy','true');output.textContent='…';button.title='正在截圖…';
+        const blob=capturePost(article);
+        let message;
+        try{
+          let copied=false;
+          if(action!=='download')copied=await copyImage(blob).then(()=>true,error=>{if(error?.message!=='unsupported')console.warn('[X 極簡] 複製截圖失敗',error);return false;});
+          const saved=action!=='copy'||!copied;
+          if(saved)saveScreenshot(await blob,screenshotFilename(current));
+          else await blob;
+          message=copied&&saved?'已複製並下載截圖':copied?'已複製截圖':action==='download'?'已下載截圖':'無法複製圖片，已改為下載';
+          setIcon(button,ICON_DONE);output.textContent='';
+        }catch(error){
+          console.warn('[X 極簡] 截圖失敗',error);
+          message=`截圖失敗：${error?.message||'請重試'}`;
+          button.setAttribute('data-xm-download-error','');setIcon(button,ICON_ERROR);output.textContent='!';
+        }finally{button.disabled=false;button.removeAttribute('aria-busy');}
+        button.title=message;button.setAttribute('aria-label',message);button.setAttribute('data-xm-shot-result','');
+        timer=setTimeout(()=>reset(button),2500);
+      });
+      return button;
+    }
+    function update(scope=document){
+      if(!getEnabled()){for(const button of scope.querySelectorAll(ACTION))button.remove();return;}
+      for(const article of scope.querySelectorAll('article')){
+        const post=postIdentity(article);
+        const buttons=[...article.querySelectorAll(ACTION)].filter(button=>button.closest('article')===article);
+        const button=buttons.find(button=>post&&button.dataset.xmScreenshot===post.id);
+        for(const previous of buttons)if(previous!==button)previous.remove();
+        if(!post)continue;
+        const slot=postActionSlot(article);
+        if(!slot.actions)continue;
+        if(button){if(!button.disabled&&!button.hasAttribute('data-xm-shot-result'))reset(button);tintPostAction(button,slot.native);continue;}
+        placePostAction(article,makeButton(article,post,slot.native),slot);
       }
     }
     return {update};
@@ -9393,7 +9681,7 @@ void main() {
   function onOrigImageMenu(event){
     if(!settings.enabled||!settings.rightClickSaveOrig||!event.isTrusted||!event.altKey)return;
     const img=event.target.closest?.('img[src*="pbs.twimg.com/media/"]');
-    if(!img||img.closest('[data-xm-download]'))return;
+    if(!img||img.closest('[data-xm-download],[data-xm-screenshot]'))return;
     const url=origPhotoUrl(img.currentSrc||img.src);
     if(!url||typeof GM_download!=='function')return;
     event.preventDefault();event.stopPropagation();
@@ -9548,6 +9836,7 @@ void main() {
   });
   if(typeof matchMedia==='function')magneticCursor=createMagneticCursor(()=>settings.enabled&&settings.magneticCursor,()=>settings.hideNativeCursor);
   mediaDownloader=createMediaDownloader(()=>settings.enabled&&settings.mediaDownloadEnabled);
+  postScreenshot=createPostScreenshot(()=>settings.enabled&&settings.postScreenshot);
   syncController=createStorageSync();
   apply();
   // <body> appears while the page is still parsing: start then, so X's first render is already watched and marked.
