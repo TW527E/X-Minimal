@@ -23,6 +23,7 @@
   let lastRoute='',lastFullRefresh=0;
   let originalTitle='',cleanTitle='';
   let activeNav=null,activeNavPanel=null,navPointerInside=false,navHoverReady=false,navHoverTimer=0,navHeldByMenu=false;
+  let navInstantFrame=0;
   // Menus opened from the sidebar (More, the account switcher) render outside it, in X's layers.
   const NAV_MENU='#layers :is([role="menu"],[data-testid="Dropdown"],[data-testid="sheetDialog"],[data-testid="HoverCard"]:has([role="menuitem"])),[data-slot="xds-menu-content"]';
   const boundNavs=new WeakSet();
@@ -37,10 +38,24 @@
     if(!settings.floatingSidebars)return width<1265;
     return settings.navLabels!=='always'||settings.autoCollapseNav&&width<Math.max(1280,settings.width+256+(settings.hideSidebar?0:380));
   }
+  function clearNavInstant(){
+    cancelAnimationFrame(navInstantFrame);navInstantFrame=0;
+    delete root.dataset.xmNavInstant;
+  }
+  function snapNavInstant(){
+    if(!settings.enabled||!settings.floatingSidebars)return;
+    root.dataset.xmNavInstant='true';
+    cancelAnimationFrame(navInstantFrame);
+    navInstantFrame=requestAnimationFrame(()=>{navInstantFrame=requestAnimationFrame(clearNavInstant);});
+  }
   function updateLauncherState(nav){
     // The sidebar stays expanded while a menu it opened is showing, and folds once that menu closes.
     if(navHeldByMenu&&!document.querySelector(NAV_MENU)){navHeldByMenu=false;navHoverReady=navPointerInside;}
-    const compact=compactNavigation();
+    const compact=compactNavigation(),previous=root.dataset.xmNavCompact;
+    if(previous!==String(compact)){
+      clearTimeout(navHoverTimer);navHoverTimer=0;navHoverReady=navHeldByMenu=false;
+      snapNavInstant();
+    }
     const keyboard=!!nav?.querySelector(':focus-visible')||(launcherShadow.activeElement===launcherBtn&&launcherBtn.matches(':focus-visible'));
     const expanded=!compact||settings.floatingSidebars&&settings.navLabels!=='hidden'&&(navHoverReady||keyboard);
     root.dataset.xmNavCompact=String(compact);root.dataset.xmNavExpanded=String(expanded);
@@ -380,6 +395,7 @@
         navPanels.set(nav,{parent:nav.parentElement,panel});
       }
     }
+    if(panel&&panel!==markedNavPanel&&settings.floatingSidebars&&compactNavigation())snapNavInstant();
     markedNavPanel=setSingleMark(markedNavPanel,panel,'nav-panel');
     for(const account of panel?.querySelectorAll('[data-testid="SideNav_AccountSwitcher_Button"],button[aria-label="Account menu"]')||[]){
       mark(account,'nav-account');mark(account.parentElement,'account-wrap');
@@ -515,7 +531,28 @@
       if(role)mark(element,'rail-color',role);else unmark(element,'rail-color');
     }
   }
+  function clearNavExpansion(){
+    root.style.removeProperty('--xm-nav-expand-x');
+    root.style.removeProperty('--xm-nav-expand-w');
+    root.removeAttribute('data-xm-nav-no-room');
+  }
+  function updateNavExpansion(panel){
+    if(!settings.enabled||!settings.floatingSidebars||settings.navAlignLeft||root.dataset.xmNavCompact!=='true'||!panel?.getClientRects().length){
+      clearNavExpansion();return;
+    }
+    // Recover the resting rail edge even during an interrupted width/translate transition.
+    const rect=panel.getBoundingClientRect(),offset=parseFloat(getComputedStyle(panel).translate)||0;
+    const {leftInset,rightInset}=editorInsets(),rtl=getComputedStyle(root).direction==='rtl';
+    const room=rtl?(root.clientWidth||innerWidth)-rightInset-(rect.right-offset):rect.left-offset-leftInset;
+    const grow=room<20?0:Math.min(256-72,room);
+    root.toggleAttribute('data-xm-nav-no-room',!grow);
+    for(const [key,size] of [['--xm-nav-expand-x',rtl?grow:-grow],['--xm-nav-expand-w',72+grow]]){
+      const value=`${Math.round(size*1000)/1000}px`;
+      if(root.style.getPropertyValue(key)!==value)root.style.setProperty(key,value);
+    }
+  }
   function alignSidebarEdges(primary,nav){
+    updateNavExpansion(markedNavPanel);
     const wantsAlign=settings.enabled&&(settings.navAlignLeft||settings.rightAlignSidebar);
     if(!wantsAlign&&!hasEdgeAlign)return false;
     const panel=nav?.closest('[data-xm-nav-panel]')||markedNavPanel||document.querySelector('[data-xm-nav-panel]');
@@ -541,32 +578,54 @@
     hasEdgeAlign=anyActive;
     return moved;
   }
+  // X can keep animating its native rail after the last window resize event.
+  let observedNavBox=null;
+  const navBoxObserver=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{
+    if(!entries.some(entry=>entry.target===observedNavBox))return;
+    guard('centering',()=>measureCentering(markedPrimary,markedNav));
+    guard('edgeAlign',()=>alignSidebarEdges(markedPrimary,markedNav));
+  }):null;
+  function observeNativeNav(box){
+    if(observedNavBox===box)return;
+    navBoxObserver?.disconnect();
+    observedNavBox=box;
+    if(box)navBoxObserver?.observe(box,{box:'border-box'});
+  }
   function measureCentering(primary,nav){
-    if(!primary||!settings.enabled||!settings.centerTimeline)return;
+    if(!primary||!settings.enabled||!settings.centerTimeline){observeNativeNav(null);return;}
     const legacy=primary.tagName!=='MAIN';
-    const main=primary.closest('main');
-    const header=legacy?main?.parentElement?.querySelector(':scope > header[role="banner"]'):null;
+    const header=legacy?markedOldHeader:null;
     const sidebar=findSidebarAnchor(document,primary);
-    const navBox=legacy?header?.firstElementChild:primary.parentElement?.parentElement?.firstElementChild;
+    const navBox=legacy?header&&([...header.children].find(child=>child.contains(nav))||header.firstElementChild):primary.parentElement?.parentElement?.firstElementChild;
+    // Let native in-flow rails size themselves before measuring, including after a floating-to-native switch.
+    const floatingNav=settings.floatingSidebars&&nav&&!nav.hasAttribute('data-xm-tabbar')&&nav.getClientRects().length;
+    const navCSS=navBox&&getComputedStyle(navBox);
+    const outOfFlow=navCSS&&['fixed','absolute'].includes(navCSS.position);
+    observeNativeNav(!settings.floatingSidebars&&!outOfFlow?navBox:null);
+    const navTrack=floatingNav||outOfFlow?'var(--xm-nav-width)':'auto';
+    if(root.style.getPropertyValue('--xm-nav-track')!==navTrack)root.style.setProperty('--xm-nav-track',navTrack);
     // Signed-out XDS still reserves the navigation track even without a primary <nav>.
     let navWidth=!legacy&&navBox?.hasAttribute('data-app-frame-nav')?navBox.getBoundingClientRect().width:
       nav?.getClientRects().length?navBox?.getBoundingClientRect().width||nav.getBoundingClientRect().width:0;
-    if(navWidth&&header){const css=getComputedStyle(header);navWidth+=['paddingInlineStart','paddingInlineEnd','borderInlineStartWidth','borderInlineEndWidth'].reduce((sum,key)=>sum+(parseFloat(css[key])||0),0);}
-    if(nav&&navWidth&&settings.floatingSidebars&&compactNavigation())navWidth=72;
+    if(floatingNav)navWidth=compactNavigation()?72:256;
+    else if(navWidth){
+      if(navCSS&&!outOfFlow)navWidth+=(parseFloat(navCSS.marginInlineStart)||0)+(parseFloat(navCSS.marginInlineEnd)||0);
+      if(header){const css=getComputedStyle(header);navWidth+=['paddingInlineStart','paddingInlineEnd','borderInlineStartWidth','borderInlineEndWidth'].reduce((sum,key)=>sum+(parseFloat(css[key])||0),0);}
+    }
+    const available=previewViewportWidth(),sideRoom=(available-settings.width)/2;
+    // Leave room for the full timeline when native cards can still fit a 240px search field.
+    const fitNative=!settings.floatingSidebars&&!settings.hideSidebar&&sideRoom>=240+(legacy?24:36);
+    const limit=legacy&&fitNative?`${sideRoom-24}px`:'';
+    if(root.style.getPropertyValue('--xm-native-side-limit')!==limit)root.style.setProperty('--xm-native-side-limit',limit);
     let sideWidth=0;
     if(sidebar&&!settings.hideSidebar&&getComputedStyle(sidebar).display!=='none'){
       const css=getComputedStyle(sidebar);
-      sideWidth=legacy?sidebar.getBoundingClientRect().width+(parseFloat(css.marginInlineStart)||0)+(parseFloat(css.marginInlineEnd)||0)+(parseFloat(getComputedStyle(sidebar.parentElement).columnGap)||0):380;
+      sideWidth=legacy?sidebar.getBoundingClientRect().width+(parseFloat(css.marginInlineStart)||0)+(parseFloat(css.marginInlineEnd)||0)+(parseFloat(getComputedStyle(sidebar.parentElement).columnGap)||0):fitNative?Math.min(380,sideRoom):380;
     }
     const rail=Math.max(navWidth,sideWidth);
-    const balanced=previewViewportWidth()>=settings.width+2*rail||rail===0;
+    const balanced=available>=settings.width+2*rail||rail===0;
     const vars={'--xm-nav-width':navWidth,'--xm-side-width':sideWidth,'--xm-center-max':settings.width+(balanced?2*rail:navWidth+sideWidth),'--xm-center-pad-start':balanced?Math.max(0,sideWidth-navWidth):0,'--xm-center-pad-end':balanced?Math.max(0,navWidth-sideWidth):0};
     for(const [key,value] of Object.entries(vars))if(root.style.getPropertyValue(key)!==`${value}px`)root.style.setProperty(key,`${value}px`);
-    if(legacy&&header){
-      markedOldShell=setSingleMark(markedOldShell,main.parentElement,'old-shell');
-      markedOldHeader=setSingleMark(markedOldHeader,header,'old-header');
-      markedOldColumns=setSingleMark(markedOldColumns,primary.parentElement,'old-columns');
-    }
   }
   const SURFACE='[data-testid="cellInnerDiv"], [data-testid="tweet"], [data-testid="primaryColumn"] > div, .bg-primary, [class~="bg-primary/80"]';
   function collectSurfaces(scope,into){
@@ -994,6 +1053,10 @@
     return constrained;
   }
   function clearLayoutMarkers(){
+    clearNavInstant();
+    clearNavExpansion();
+    root.style.removeProperty('--xm-native-side-limit');
+    observeNativeNav(null);
     markedPrimary=setSingleMark(markedPrimary,null,'primary');
     markedSidebar=setSingleMark(markedSidebar,null,'sidebar');
     markedSidebarSurface=setSingleMark(markedSidebarSurface,null,'sidebar-surface');
@@ -1081,8 +1144,8 @@
     }
     const narrowPreview=previewViewportWidth()<1024;
     if(root.dataset.xmNarrowPreview!==String(narrowPreview))root.dataset.xmNarrowPreview=String(narrowPreview);
-    guard('centering',()=>measureCentering(primary,nav));
     markedPrimary=setSingleMark(markedPrimary,primary,'primary');
+    markedSidebar=setSingleMark(markedSidebar,sidebar,'sidebar');
     const oldLayout=!!primary&&primary.tagName!=='MAIN';
     const xdsGrid=!oldLayout&&primary?.parentElement?.querySelector(':scope > aside')?primary.parentElement:null;
     markedGrid=setSingleMark(markedGrid,xdsGrid,'layout');
@@ -1090,11 +1153,11 @@
     markedShell=setSingleMark(markedShell,xdsGrid?.parentElement||null,'shell');
     markedOldMain=setSingleMark(markedOldMain,oldLayout?primary.closest('main'):null,'layout');
     if(oldLayout&&markedOldMain)mark(markedOldMain,'layout','old-main');
-    if(!oldLayout){
-      markedOldShell=setSingleMark(markedOldShell,null,'old-shell');
-      markedOldHeader=setSingleMark(markedOldHeader,null,'old-header');
-      markedOldColumns=setSingleMark(markedOldColumns,null,'old-columns');
-    }
+    const oldHeader=markedOldMain?.parentElement?.querySelector(':scope > header[role="banner"]')||null;
+    markedOldShell=setSingleMark(markedOldShell,oldHeader?.parentElement||null,'old-shell');
+    markedOldHeader=setSingleMark(markedOldHeader,oldHeader,'old-header');
+    markedOldColumns=setSingleMark(markedOldColumns,oldHeader?primary.parentElement:null,'old-columns');
+    guard('centering',()=>measureCentering(primary,nav));
     const nextPaths=new Set(),nextSurfaces=new Set(),nextDividers=new Set();
     const nextHeaders=new Set(),nextHomeTabs=new Set(),nextComposers=new Set(),nextComposerToolbars=new Set(),nextFeeds=new Set(),nextColumnWraps=new Set(),nextPromptRoots=new Set(),nextPromptBoxes=new Set(),nextPostRows=new Set(),nextAdRows=new Set();
     if(primary){
@@ -1172,7 +1235,6 @@
     dividers=syncMarks(dividers,nextDividers,'post-divider');
     paths=syncMarks(paths,nextPaths,'path');
     surfaces=syncMarks(surfaces,nextSurfaces,'surface');
-    markedSidebar=setSingleMark(markedSidebar,sidebar,'sidebar');
     // When sidebar becomes visible, clear floating-search overrides BEFORE measuring sidebar panels so outer sticky wrappers are never forced static.
     if(!settings.enabled||!settings.hideSidebar){
       if(root.getAttribute('data-xm-floating-search')!=='false')root.setAttribute('data-xm-floating-search','false');
