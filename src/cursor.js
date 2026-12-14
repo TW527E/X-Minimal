@@ -58,26 +58,28 @@
       }
       if(slider)return {getBoundingClientRect:()=>sliderRail(hit).rect};
       if(hit.closest('[data-xm-nav]'))return hit.querySelector(':scope > .outline-focus,:scope > div,:scope > span')||hit;
-      return hit;
+      // Snap onto X's own circle so the ring lines up with X's hover highlight and tooltip.
+      return roundLayer(hit)||hit;
     }
-    // X draws round buttons and avatars on an inner layer, so the target itself has square corners.
-    // When the target or a layer filling most of its height is fully rounded, snap with a pill.
-    function radius(target){
-      if(!(target instanceof Element))return undefined;
+    // X draws round buttons and avatars on an inner layer (the like/repost circle sits around the icon,
+    // wider than the button's own box), so the target itself has square corners. Find that layer.
+    function roundLayer(target){
+      if(!(target instanceof Element))return null;
       const box=target.getBoundingClientRect();
-      if(!box.height)return undefined;
+      if(!box.height)return null;
       const round=element=>{
         const r=element.getBoundingClientRect(),corner=parseFloat(getComputedStyle(element).borderTopLeftRadius)||0;
-        return r.height>=box.height*.6&&corner>=Math.min(r.width,r.height)/2-1;
+        return r.width>0&&r.height>=box.height*.6&&corner>=Math.min(r.width,r.height)/2-1;
       };
-      if(round(target))return 999;
+      if(round(target))return target;
       let depth=0;
       for(const element of target.querySelectorAll('div,span,img,svg')){
         if(++depth>12)break;
-        if(round(element))return 999;
+        if(round(element))return element;
       }
-      return undefined;
+      return null;
     }
+    function radius(target){return roundLayer(target)?999:undefined;}
     function variant(target){return target.closest?.('[data-xm-nav]')?'nav':target.matches?.(SLIDER)?'slider':undefined;}
     function update(){
       if(disposed)return;
