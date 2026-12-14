@@ -6961,7 +6961,23 @@ void main() {
   }
   function mark(element,name,value='') { if(element&&element.getAttribute(`data-xm-${name}`)!==value)element.setAttribute(`data-xm-${name}`,value); }
   function unmark(element,name) { if(element?.hasAttribute(`data-xm-${name}`))element.removeAttribute(`data-xm-${name}`); }
-  let paths=new Set(),surfaces=new Set();
+  function syncMarks(previous,next,name){
+    for(const element of previous)if(!next.has(element))unmark(element,name);
+    for(const element of next)mark(element,name);
+    return next;
+  }
+  function setSingleMark(previous,next,name){
+    if(previous&&previous!==next)unmark(previous,name);
+    if(next)mark(next,name);
+    return next||null;
+  }
+  let paths=new Set(),surfaces=new Set(),dividers=new Set(),headers=new Set(),homeTabs=new Set(),composers=new Set(),feeds=new Set();
+  let suggestions=new Set(),groks=new Set(),chatDocks=new Set(),premiumUpsells=new Set(),navStacks=new Set();
+  let searchHosts=new Set(),searchPaths=new Set(),searchLists=new Set(),searchSpacers=new Set(),searchBoxes=new Set();
+  let pageGlasses=new Set(),utilityPaths=new Set();
+  let markedPrimary=null,markedTabbar=null,markedNavPanel=null,markedSidebarSurface=null,hasEdgeAlign=false;
+  const stickyCache=new WeakMap(),postRowCache=new WeakMap(),sidebarPanels=new WeakMap(),navPanels=new WeakMap(),postInkCache=new WeakMap();
+  let wallpaperSampleCache=null;
   let chatRoot=null,chatObserver=null,chatStyle=null,chatProbe=0;
   let lastRoute='',lastFullRefresh=0;
   let originalTitle='',cleanTitle='';
@@ -7013,6 +7029,11 @@ void main() {
   for(const event of ['focus','blur'])$('#launcher').addEventListener(event,()=>queueMicrotask(()=>updateLauncherState(activeNav)));
   function xPath(element){
     const href=element.getAttribute('href');if(!href)return '';
+    if(href.charCodeAt(0)===47&&href.charCodeAt(1)!==47){
+      const cut=href.search(/[?#]/);
+      const path=cut<0?href:href.slice(0,cut);
+      return path.length>1?path.replace(/\/+$/,'')||'/':'/';
+    }
     try{const url=new URL(href,location.origin);return url.origin===location.origin||['x.com','www.x.com','twitter.com','www.twitter.com'].includes(url.hostname)?url.pathname.replace(/\/+$/,'')||'/':'';}catch{return '';}
   }
   function ownsPostContent(article,element){
@@ -7122,9 +7143,10 @@ void main() {
       if(row.isConnected&&trigger?.getAttribute('aria-expanded')==='true')trigger.focus();
     },60);
   }
-  function markControl(control,name){
+  function markControl(control,name,into=null){
     const dock=control.closest('[data-slot="xds-dock-window"],[data-slot="xds-dock-item"]');
-    mark(control.closest('[data-slot="xds-dock-panel"]')?control:dock||control,name);
+    const target=control.closest('[data-slot="xds-dock-panel"]')?control:dock||control;
+    if(into)into.add(target);else mark(target,name);
   }
   function isReadingSurface(element){
     // Liquid Glass layers paint the theme colour themselves when solid; clearing them would let the page show through.
@@ -7133,27 +7155,42 @@ void main() {
     return true;
   }
   function sampleWallpaper(rect){
-    let rgb=themeRGB;
-    if(settings.enabled&&settings.background&&navImage?.naturalWidth&&rect){
+    if(!settings.enabled||!settings.background||!navImage?.naturalWidth||!rect)return themeRGB;
+    const w=innerWidth,h=innerHeight;
+    if(!w||!h)return themeRGB;
+    let cache=wallpaperSampleCache;
+    if(!cache||cache.image!==navImage||cache.source!==navImageSource||cache.w!==w||cache.h!==h||cache.fit!==settings.backgroundFit||cache.pos!==settings.backgroundPosition){
+      const scale=96/w,cw=96,ch=Math.max(1,Math.round(h*scale));
+      cache={image:navImage,source:navImageSource,w,h,fit:settings.backgroundFit,pos:settings.backgroundPosition,scale,cw,ch,data:null,tainted:false};
       try{
-        const scale=96/innerWidth,canvas=document.createElement('canvas');
-        canvas.width=96;canvas.height=Math.max(1,Math.round(innerHeight*scale));
+        const canvas=document.createElement('canvas');
+        canvas.width=cw;canvas.height=ch;
         const context=canvas.getContext('2d',{willReadFrequently:true});
-        const size=settings.backgroundFit==='repeat'?1:settings.backgroundFit==='contain'?Math.min(innerWidth/navImage.naturalWidth,innerHeight/navImage.naturalHeight):Math.max(innerWidth/navImage.naturalWidth,innerHeight/navImage.naturalHeight);
+        const size=settings.backgroundFit==='repeat'?1:settings.backgroundFit==='contain'?Math.min(w/navImage.naturalWidth,h/navImage.naturalHeight):Math.max(w/navImage.naturalWidth,h/navImage.naturalHeight);
         const width=navImage.naturalWidth*size,height=navImage.naturalHeight*size;
-        const x=(innerWidth-width)/2,y=settings.backgroundPosition==='top'?0:settings.backgroundPosition==='bottom'?innerHeight-height:(innerHeight-height)/2;
+        const x=(w-width)/2,y=settings.backgroundPosition==='top'?0:settings.backgroundPosition==='bottom'?h-height:(h-height)/2;
         if(settings.backgroundFit==='repeat'){
           context.save();context.scale(scale,scale);context.translate(x,y);
-          context.fillStyle=context.createPattern(navImage,'repeat');context.fillRect(-x,-y,innerWidth,innerHeight);context.restore();
+          context.fillStyle=context.createPattern(navImage,'repeat');context.fillRect(-x,-y,w,h);context.restore();
         }else context.drawImage(navImage,x*scale,y*scale,width*scale,height*scale);
-        const left=Math.max(0,Math.min(95,Math.floor(rect.left*scale))),top=Math.max(0,Math.min(canvas.height-1,Math.floor(rect.top*scale)));
-        const pixels=context.getImageData(left,top,Math.max(1,Math.min(96-left,Math.ceil(rect.width*scale))),Math.max(1,Math.min(canvas.height-top,Math.ceil(rect.height*scale)))).data;
-        const sum=[0,0,0],dim=1-settings.backgroundDim/100;
-        for(let i=0;i<pixels.length;i+=4)for(let c=0;c<3;c++)sum[c]+=pixels[i+c]*dim*pixels[i+3]/255+themeRGB[c]*(1-pixels[i+3]/255);
-        rgb=sum.map(value=>value/(pixels.length/4));
-      }catch{ /* Unreadable remote images can use the manual text tone. */ }
+        cache.data=context.getImageData(0,0,cw,ch).data;
+      }catch{cache.tainted=true;}
+      wallpaperSampleCache=cache;
     }
-    return rgb;
+    if(cache.tainted||!cache.data)return themeRGB;
+    const {scale,cw,ch,data}=cache;
+    const left=Math.max(0,Math.min(cw-1,Math.floor(rect.left*scale))),top=Math.max(0,Math.min(ch-1,Math.floor(rect.top*scale)));
+    const sw=Math.max(1,Math.min(cw-left,Math.ceil(rect.width*scale))),sh=Math.max(1,Math.min(ch-top,Math.ceil(rect.height*scale)));
+    const dim=1-settings.backgroundDim/100,t0=themeRGB[0],t1=themeRGB[1],t2=themeRGB[2];
+    let r=0,g=0,b=0,count=0;
+    for(let py=top,yEnd=top+sh;py<yEnd;py++){
+      let idx=(py*cw+left)*4;
+      for(let px=0;px<sw;px++,idx+=4){
+        const a=data[idx+3]/255,inv=1-a,f=dim*a;
+        r+=data[idx]*f+t0*inv;g+=data[idx+1]*f+t1*inv;b+=data[idx+2]*f+t2*inv;count++;
+      }
+    }
+    return count?[r/count,g/count,b/count]:themeRGB;
   }
   function colorRGB(value){
     if(typeof value!=='string')return null;
@@ -7240,13 +7277,20 @@ void main() {
   }
   function updateNavTheme(nav){
     // The bottom tab bar keeps X's own background; the glass rail is only for the side navigation.
-    let panel=nav?.hasAttribute('data-xm-tabbar')?null:nav?.closest('header[role="banner"]')?.firstElementChild||nav;
-    for(let parent=panel&&nav?.parentElement;parent&&parent!==document.body;parent=parent.parentElement){
-      if(parent.matches('header[role="banner"]'))break;
-      if(['sticky','fixed'].includes(getComputedStyle(parent).position)){panel=parent;break;}
+    let panel=null;
+    if(nav&&!nav.hasAttribute('data-xm-tabbar')){
+      const cached=navPanels.get(nav);
+      if(cached&&cached.parent===nav.parentElement&&cached.panel?.isConnected&&cached.panel.contains(nav))panel=cached.panel;
+      else{
+        panel=nav.closest('header[role="banner"]')?.firstElementChild||nav;
+        for(let parent=panel&&nav.parentElement;parent&&parent!==document.body;parent=parent.parentElement){
+          if(parent.matches('header[role="banner"]'))break;
+          if(['sticky','fixed'].includes(getComputedStyle(parent).position)){panel=parent;break;}
+        }
+        navPanels.set(nav,{parent:nav.parentElement,panel});
+      }
     }
-    for(const previous of document.querySelectorAll('[data-xm-nav-panel]'))if(previous!==panel)unmark(previous,'nav-panel');
-    mark(panel,'nav-panel');
+    markedNavPanel=setSingleMark(markedNavPanel,panel,'nav-panel');
     for(const account of panel?.querySelectorAll('[data-testid="SideNav_AccountSwitcher_Button"],button[aria-label="Account menu"]')||[]){
       mark(account,'nav-account');mark(account.parentElement,'account-wrap');
       const accountHost=account.parentElement.parentElement;
@@ -7257,8 +7301,9 @@ void main() {
         for(const sibling of branch.parentElement.children)if(sibling!==branch&&(sibling.textContent.trim()||sibling.querySelector('svg')))mark(sibling,'account-detail');
       }
     }
-    for(const previous of document.querySelectorAll('[data-xm-nav-stack]'))unmark(previous,'nav-stack');
-    for(let parent=panel&&nav?.parentElement;parent&&parent!==panel&&!parent.querySelector('[data-xm-nav-account]');parent=parent.parentElement)mark(parent,'nav-stack');
+    const nextStacks=new Set();
+    for(let parent=panel&&nav?.parentElement;parent&&parent!==panel&&!parent.querySelector('[data-xm-nav-account]');parent=parent.parentElement)nextStacks.add(parent);
+    navStacks=syncMarks(navStacks,nextStacks,'nav-stack');
     const dark=darkRail(panel,'nav');
     const fill=dark?'15 20 25':'255 255 255';
     const vars={'--xm-nav-rgb':fill,'--xm-nav-fill':`rgb(${fill})`,'--xm-nav-text':dark?'#eff3f4':'#0f1419','--xm-nav-muted':dark?'#b1b8bd':'#4e5962','--xm-nav-hover':dark?'rgb(255 255 255 / .12)':'rgb(0 0 0 / .08)','--xm-nav-opacity':String(settings.sidebarOpacity/100)};
@@ -7337,14 +7382,22 @@ void main() {
     return luminance(transparent?sampleWallpaper(panel?.getBoundingClientRect()):themeRGB)<.179;
   }
   function updateSidebarTheme(sidebar){
-    const native=sidebar&&[...sidebar.querySelectorAll('div,section')].filter(e=>!e.closest('.lg-surface'));
-    const panel=native?.find(e=>['sticky','fixed'].includes(getComputedStyle(e).position))||native?.find(e=>e.parentElement===sidebar)||null;
-    for(const previous of document.querySelectorAll('[data-xm-sidebar-surface]'))if(previous!==panel)unmark(previous,'sidebar-surface');
-    mark(panel,'sidebar-surface');
+    let panel=null;
+    if(sidebar){
+      const cached=sidebarPanels.get(sidebar);
+      if(cached&&cached.isConnected&&sidebar.contains(cached)&&!cached.closest('.lg-surface'))panel=cached;
+      else{
+        const native=[...sidebar.querySelectorAll('div,section')].filter(e=>!e.closest('.lg-surface'));
+        panel=native.find(e=>['sticky','fixed'].includes(getComputedStyle(e).position))||native.find(e=>e.parentElement===sidebar)||null;
+        if(panel)sidebarPanels.set(sidebar,panel);
+      }
+    }
+    markedSidebarSurface=setSingleMark(markedSidebarSurface,panel,'sidebar-surface');
     if(!sidebar)return;
     const dark=darkRail(sidebar,'right');
     const vars={'--xm-rail-rgb':dark?'15 20 25':'255 255 255','--xm-rail-text':dark?'#eff3f4':'#0f1419','--xm-rail-muted':dark?'#b1b8bd':'#4e5962','--xm-rail-opacity':String(settings.sidebarOpacity/100)};
     for(const [key,value] of Object.entries(vars))if(sidebar.style.getPropertyValue(key)!==value)sidebar.style.setProperty(key,value);
+    if(settings.enabled&&settings.hideSidebar)return;
     const cards=new Set(sidebar.querySelectorAll('section,aside,[style*="background-color"],[data-xm-sidebar-card]'));
     for(const heading of sidebar.querySelectorAll('h2,h3,aside[role="complementary"][aria-label]')){const module=sidebarModule(heading,sidebar);if(module)cards.add(module);}
     for(const element of cards){
@@ -7358,9 +7411,11 @@ void main() {
     }
   }
   function alignSidebarEdges(primary,nav){
-    const panel=nav?.closest('[data-xm-nav-panel]')||document.querySelector('[data-xm-nav-panel]');
+    const wantsAlign=settings.enabled&&(settings.navAlignLeft||settings.rightAlignSidebar);
+    if(!wantsAlign&&!hasEdgeAlign)return false;
+    const panel=nav?.closest('[data-xm-nav-panel]')||markedNavPanel||document.querySelector('[data-xm-nav-panel]');
     const sidebar=primary?.matches('[data-testid="primaryColumn"]')?document.querySelector('[data-testid="sidebarColumn"]'):primary?.parentElement.querySelector(':scope > aside');
-    let moved=false;
+    let moved=false,anyActive=false;
     for(const [element,name,active,direction] of [[panel,'edge-nav',settings.enabled&&settings.navAlignLeft&&nav?.getClientRects().length,'left'],[sidebar,'edge-sidebar',settings.enabled&&settings.rightAlignSidebar,'right']]){
       for(const previous of document.querySelectorAll(`[data-xm-${name}]`))if(previous!==element){unmark(previous,name);previous.style.removeProperty('--xm-edge-x');}
       if(!element)continue;
@@ -7369,16 +7424,18 @@ void main() {
         if(previous)moved=true;
         unmark(element,name);element.style.removeProperty('--xm-edge-x');continue;
       }
+      anyActive=true;
       mark(element,name);
       const rect=element.getBoundingClientRect();
       const shift=direction==='left'?Math.min(0,previous-rect.left):Math.max(0,(document.documentElement.clientWidth||innerWidth)-rect.right+previous);
       const value=Math.round(shift*1000)/1000;
       if(value!==previous){element.style.setProperty('--xm-edge-x',`${value}px`);moved=true;}
     }
+    hasEdgeAlign=anyActive;
     return moved;
   }
   function measureCentering(primary,nav){
-    if(!primary)return;
+    if(!primary||!settings.enabled||!settings.centerTimeline)return;
     const legacy=primary.matches('[data-testid="primaryColumn"]');
     const main=primary.closest('main');
     const header=legacy?main?.parentElement.querySelector(':scope > header[role="banner"]'):null;
@@ -7400,6 +7457,8 @@ void main() {
   }
   const SURFACE='[data-testid="cellInnerDiv"], [data-testid="tweet"], [data-testid="primaryColumn"] > div, .bg-primary, [class~="bg-primary/80"]';
   function collectSurfaces(scope,into){
+    if(!settings.enabled||!settings.background||settings.timelineMode==='solid')return;
+    const themeBg=`rgb(${themeRGB.join(',')})`;
     if(scope.matches(SURFACE)&&isReadingSurface(scope))into.add(scope);
     for(const element of scope.querySelectorAll(SURFACE))if(isReadingSurface(element))into.add(element);
     // Legacy React Native wrappers paint the page background inline; media and cards keep theirs.
@@ -7407,44 +7466,67 @@ void main() {
       if(!isReadingSurface(element))continue;
       // The inline colour, not the computed one: once marked, the surface computes as transparent and would flip back.
       const inline=element.style.backgroundColor,bg=inline&&!inline.includes('var(')?inline:getComputedStyle(element).backgroundColor;
-      if(bg.replace(/\s/g,'')===`rgb(${themeRGB.join(',')})`)into.add(element);
+      if(bg.replace(/\s/g,'')===themeBg)into.add(element);
     }
   }
   function postRow(article,primary){
-    const row=article.closest('[data-testid="cellInnerDiv"]')||article.closest('[data-href]')||article;
-    let divider=null;
-    for(let edge=article;edge&&edge!==primary;edge=edge.parentElement){
-      if(edge!==article&&edge.matches('article'))break;
-      const css=getComputedStyle(edge);
-      if(parseFloat(css.borderRadius)===0&&(parseFloat(css.borderBottomWidth)>0||parseFloat(css.borderTopWidth)>0)){divider=edge;break;}
-      if(edge!==article&&[...edge.children].filter(child=>child.matches('article')||child.querySelector('article')).length>1)break;
+    let row,divider;
+    const cached=postRowCache.get(article);
+    if(cached&&cached.primary===primary&&cached.row.isConnected&&(!cached.divider||cached.divider.isConnected)){
+      row=cached.row;divider=cached.divider;
+    }else{
+      row=article.closest('[data-testid="cellInnerDiv"]')||article.closest('[data-href]')||article;
+      divider=null;
+      for(let edge=article;edge&&edge!==primary;edge=edge.parentElement){
+        if(edge!==article&&edge.matches('article'))break;
+        const css=getComputedStyle(edge);
+        if(parseFloat(css.borderRadius)===0&&(parseFloat(css.borderBottomWidth)>0||parseFloat(css.borderTopWidth)>0)){divider=edge;break;}
+        if(edge!==article){
+          let count=0;
+          for(const child of edge.children){if(child.matches('article')||child.querySelector('article')){if(++count>1)break;}}
+          if(count>1)break;
+        }
+      }
+      postRowCache.set(article,{primary,row,divider});
     }
     const ad=!!(article.closest('[data-testid="placementTracking"]')||article.querySelector('[data-ad-disclosure],[class*="data-ad-disclosure"],a[href*="twclid="]'));
     return [row,divider,ad];
   }
   // Hides follow and topic suggestions in the whole page, or only inside new timeline cells.
-  function markSuggestions(scope,{home,peoplePage,primary,sidebar}){
-    for(const suggestion of scope.querySelectorAll('[data-testid="topicsToFollow"],a[href^="/i/connect_people"],a[href^="/i/topics/suggested"],a[href*="/i/flow/topics_selector"],a[href*="/i/topics/picker/home"]')){
+  function markSuggestions(scope,{home,peoplePage,primary,sidebar},into=null){
+    if(!settings.enabled||!settings.hideSuggestions)return;
+    const add=el=>{if(into)into.add(el);else{suggestions.add(el);mark(el,'suggestion');}};
+    const checkSidebar=sidebar&&!settings.hideSidebar;
+    const searchRoot=scope===document&&!checkSidebar?primary:scope;
+    if(!searchRoot)return;
+    for(const suggestion of searchRoot.querySelectorAll('[data-testid="topicsToFollow"],a[href^="/i/connect_people"],a[href^="/i/topics/suggested"],a[href*="/i/flow/topics_selector"],a[href*="/i/topics/picker/home"]')){
       if(suggestion.closest('article'))continue;
       const cell=suggestion.closest('[data-testid="cellInnerDiv"]');
-      const module=suggestion.closest('aside section,aside [class*="rounded"], [data-testid="sidebarColumn"] aside');
-      if(module||home&&!peoplePage)mark(cell||module||suggestion.closest('li[data-index]')||suggestion,'suggestion');
+      const module=checkSidebar?suggestion.closest('aside section,aside [class*="rounded"], [data-testid="sidebarColumn"] aside'):null;
+      if(module||home&&!peoplePage)add(cell||module||suggestion.closest('li[data-index]')||suggestion);
     }
     if(home&&primary)for(const user of (scope===document?primary:scope).querySelectorAll('[data-testid="UserCell"]')){
-      if(!user.closest('article'))mark(user.closest('[data-testid="cellInnerDiv"]')||user,'suggestion');
+      if(!user.closest('article'))add(user.closest('[data-testid="cellInnerDiv"]')||user);
     }
-    for(const heading of scope.querySelectorAll('h2,h3')){
+    for(const heading of searchRoot.querySelectorAll('h2,h3')){
       if(!/^(who to follow|topics to follow|you might like|推薦跟隨|推薦追蹤|你可能喜歡|你可能會喜歡|你可能感興趣|推荐关注|感兴趣的话题|おすすめユーザー|おすすめトピック)$/i.test(heading.textContent.trim()))continue;
-      const module=sidebar?.contains(heading)?sidebarModule(heading,sidebar)||heading.closest('[data-testid="cellInnerDiv"],aside section,aside [class*="rounded"],li[data-index]'):heading.closest('[data-testid="cellInnerDiv"],aside section,aside [class*="rounded"],li[data-index]');
-      if(module&&(home||sidebar?.contains(module)))mark(module,'suggestion');
+      const inSide=checkSidebar&&sidebar.contains(heading);
+      const module=inSide?sidebarModule(heading,sidebar)||heading.closest('[data-testid="cellInnerDiv"],aside section,aside [class*="rounded"],li[data-index]'):heading.closest('[data-testid="cellInnerDiv"],aside section,aside [class*="rounded"],li[data-index]');
+      if(module&&(home||inSide))add(module);
     }
   }
-  function markGrok(scope,nav){
+  const GROK_LINKS='a[href="/i/grok"],a[href="/i/ai"],a[href^="https://x.com/i/grok"],a[href^="https://x.com/i/ai"],a[href^="https://twitter.com/i/grok"],a[href^="https://twitter.com/i/ai"]';
+  function markGrok(scope,nav,into=null){
+    if(!settings.enabled||!settings.hideGrok)return;
+    const record=control=>{
+      if(into){markControl(control,'grok',into);}
+      else{const dock=control.closest('[data-slot="xds-dock-window"],[data-slot="xds-dock-item"]');const target=control.closest('[data-slot="xds-dock-panel"]')?control:dock||control;groks.add(target);mark(target,'grok');}
+    };
     for(const icon of scope.querySelectorAll('[data-icon*="grok"],use[href*="grok"],path[d^="M12.745 20.54"]')){
-      const control=icon.closest('button,a,[role="button"]');if(control&&!nav?.contains(control))markControl(control,'grok');
+      const control=icon.closest('button,a,[role="button"]');if(control&&!nav?.contains(control))record(control);
     }
-    for(const control of scope.querySelectorAll('[data-testid="GrokButton"],[data-testid="grokButton"],[data-testid="grokImgGen"],button[aria-label*="Grok"],button[aria-label="Explain this post"],button[aria-label="解釋這則貼文"]'))if(!nav?.contains(control))markControl(control,'grok');
-    for(const link of scope.querySelectorAll(scope===document?'article a[href],[data-testid="tweet"] a[href]':'a[href]'))if(['/i/grok','/i/ai'].includes(xPath(link)))markControl(link,'grok');
+    for(const control of scope.querySelectorAll('[data-testid="GrokButton"],[data-testid="grokButton"],[data-testid="grokImgGen"],button[aria-label*="Grok"],button[aria-label="Explain this post"],button[aria-label="解釋這則貼文"]'))if(!nav?.contains(control))record(control);
+    for(const link of scope.querySelectorAll(scope===document?`article ${GROK_LINKS},[data-testid="tweet"] ${GROK_LINKS}`:GROK_LINKS))if(['/i/grok','/i/ai'].includes(xPath(link)))record(link);
   }
   let pendingCells=new Set(),cellFrame=0;
   // New timeline cells only need their own markers; the full refresh is for changes to the page layout.
@@ -7469,7 +7551,7 @@ void main() {
     filterTimeline(primary,cells);
     for(const element of found){surfaces.add(element);mark(element,'surface');}
     for(const [row,divider,ad] of posts){
-      mark(row,'post');if(divider)mark(divider,'post-divider');
+      mark(row,'post');if(divider){dividers.add(divider);mark(divider,'post-divider');}
       if(ad)mark(row,'ad');else unmark(row,'ad');
     }
     for(const cell of cells){
@@ -7726,6 +7808,18 @@ void main() {
     enforceReplies();
   }
   const isPeoplePage=route=>/\/(followers|following|verified_followers)(\/|$)/.test(route)||route==='/search'||route.startsWith('/i/connect_people');
+  function isNativeSticky(element){
+    const key=`${element.getAttribute('class')||''}|${element.style.position}`;
+    const cached=stickyCache.get(element);
+    if(cached&&cached.key===key)return cached.sticky;
+    // If sticky-header=false forced position:relative via [data-xm-header], unmark briefly to read X's own position.
+    const hadHeader=element.hasAttribute('data-xm-header')&&settings.enabled&&!settings.stickyHeader;
+    if(hadHeader)unmark(element,'header');
+    const sticky=getComputedStyle(element).position==='sticky';
+    if(hadHeader)mark(element,'header');
+    stickyCache.set(element,{key,sticky});
+    return sticky;
+  }
   function refresh() {
     if(!booted)return;
     lastFullRefresh=performance.now();
@@ -7734,10 +7828,7 @@ void main() {
     updateTheme();
     const route=location.pathname;
     const home=route==='/home'||route==='/';
-    root.dataset.xmHome=String(home);
-    for(const element of document.querySelectorAll('[data-xm-home-tabs],[data-xm-composer],[data-xm-feed],[data-xm-suggestion]')){
-      for(const name of ['home-tabs','composer','feed','suggestion'])unmark(element,name);
-    }
+    if(root.dataset.xmHome!==String(home))root.dataset.xmHome=String(home);
     const utility=/^\/(settings|messages|i\/chat)(\/|$)/.test(route);
     const excluded=utility||/^\/i\/(grok|calls)(\/|$)/.test(route);
     updateUtilityGlass(utility);
@@ -7746,8 +7837,7 @@ void main() {
     const navVisible=nav&&nav.getClientRects().length>0;
     // Narrow windows turn the side navigation into a bottom tab bar; the launcher then joins it as one more tab.
     const tabbar=navVisible&&getComputedStyle(nav).flexDirection.startsWith('row');
-    for(const previous of document.querySelectorAll('[data-xm-tabbar]'))if(previous!==nav||!tabbar)unmark(previous,'tabbar');
-    if(tabbar)mark(nav,'tabbar');
+    markedTabbar=setSingleMark(markedTabbar,tabbar?nav:null,'tabbar');
     // The launcher lives in X's More menu (injectMenuLauncher). A tab bar has no More menu, so it keeps its own tab there.
     // While the navigation is missing (page loading, media viewer) nothing floats over X; the Tampermonkey menu still opens settings.
     const moreButton=navVisible&&!tabbar?navMoreButton(nav):null;
@@ -7759,24 +7849,23 @@ void main() {
     updateNavTheme(nav);bindNavigation(nav);
     const primary=excluded?null:document.querySelector('[data-testid="primaryColumn"]')||document.querySelector('main');
     measureCentering(primary,nav);
-    for(const old of document.querySelectorAll('[data-xm-primary]'))if(old!==primary)unmark(old,'primary');
-    for(const old of document.querySelectorAll('[data-xm-layout],[data-xm-shell],[data-xm-old-shell],[data-xm-old-header],[data-xm-old-columns]')){if(excluded)for(const name of ['layout','shell','old-shell','old-header','old-columns'])unmark(old,name);}
-    const nextPaths=new Set(),nextSurfaces=new Set();
-    const nextDividers=new Set();
+    markedPrimary=setSingleMark(markedPrimary,primary,'primary');
+    if(excluded)for(const old of document.querySelectorAll('[data-xm-layout],[data-xm-shell],[data-xm-old-shell],[data-xm-old-header],[data-xm-old-columns]')){for(const name of ['layout','shell','old-shell','old-header','old-columns'])unmark(old,name);}
+    const nextPaths=new Set(),nextSurfaces=new Set(),nextDividers=new Set();
+    const nextHeaders=new Set(),nextHomeTabs=new Set(),nextComposers=new Set(),nextFeeds=new Set();
     if(primary){
-      mark(primary,'primary');
       const old=primary.hasAttribute('data-testid');
       const grid=primary.parentElement;
       if(!old&&grid.querySelector(':scope > aside')){mark(grid,'layout','new-grid');mark(grid.parentElement,'shell');}
       if(old){const main=primary.closest('main');mark(main,'layout','old-main');}
-      let parent=primary.parentElement;
-      while(parent&&parent!==document.body){nextPaths.add(parent);parent=parent.parentElement;}
+      let p=primary.parentElement;
+      while(p&&p!==document.body){nextPaths.add(p);p=p.parentElement;}
       collectSurfaces(primary,nextSurfaces);
-      for(const previous of primary.querySelectorAll('[data-xm-header]'))unmark(previous,'header');
-      const header=primary.querySelector('[data-page-header]');
-      mark(header,'header');
+      const pageHeader=primary.querySelector('[data-page-header]');
+      if(pageHeader)nextHeaders.add(pageHeader);
       const tabs=home?primary.querySelector('[role="tablist"]'):null;
-      mark(tabs?.parentElement,'home-tabs');
+      if(tabs?.parentElement)nextHomeTabs.add(tabs.parentElement);
+      let composerContainer=null;
       if(home||/\/status\/\d+\/?$/.test(route)){
         const composer=primary.querySelector(':is([data-testid="tweetTextarea_0"],textarea[aria-multiline="true"]):not(article *,[role="dialog"] *)');
         let container=composer;
@@ -7786,74 +7875,90 @@ void main() {
           container=upper;
         }
         if(container&&container!==composer&&(home||container.querySelector('[data-testid="tweetButtonInline"]'))){
-          mark(container,'composer');nextSurfaces.add(container);
+          composerContainer=container;nextComposers.add(container);nextSurfaces.add(container);
         }
       }
       if(home){
-        for(const feed of primary.querySelectorAll('[id^="urt:"],section[role="region"]:has([data-testid="cellInnerDiv"])'))mark(feed,'feed');
+        for(const feed of primary.querySelectorAll('[id^="urt:"],section[role="region"]:has([data-testid="cellInnerDiv"])'))nextFeeds.add(feed);
       }
       // Read every computed style first and write the markers afterwards, so the browser lays out once per pass.
-      const stickyHeaders=[],walker=document.createTreeWalker(primary,NodeFilter.SHOW_ELEMENT,{acceptNode:node=>
-        node.matches('article,.lg-surface,[role=dialog],[role=menu],[data-xm-composer],[data-testid="cellInnerDiv"]')?NodeFilter.FILTER_REJECT:node.tagName==='DIV'?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_SKIP});
+      const walker=document.createTreeWalker(primary,NodeFilter.SHOW_ELEMENT,{acceptNode:node=>
+        node===composerContainer||node.matches('article,.lg-surface,[role=dialog],[role=menu],[data-xm-composer],[data-testid="cellInnerDiv"]')?NodeFilter.FILTER_REJECT:node.tagName==='DIV'?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_SKIP});
       for(let element=walker.nextNode();element;element=walker.nextNode()){
-        if(getComputedStyle(element).position!=='sticky')continue;
+        if(!isNativeSticky(element))continue;
         const height=element.getBoundingClientRect().height;
-        if(height>0&&height<=180)stickyHeaders.push(element);
+        if(height>0&&height<=180)nextHeaders.add(element);
       }
       const posts=[...primary.querySelectorAll('article')].map(article=>postRow(article,primary));
       filterTimeline(primary);
-      for(const element of stickyHeaders)mark(element,'header');
       for(const [row,divider,ad] of posts){
         mark(row,'post');if(divider)nextDividers.add(divider);
         if(ad)mark(row,'ad');else unmark(row,'ad');
       }
     }
-    for(const previous of document.querySelectorAll('[data-xm-post-divider]'))if(!nextDividers.has(previous))unmark(previous,'post-divider');
-    for(const element of nextDividers)mark(element,'post-divider');
-    for(const element of paths)if(!nextPaths.has(element))unmark(element,'path');
-    for(const element of nextPaths)mark(element,'path');paths=nextPaths;
-    for(const element of surfaces)if(!nextSurfaces.has(element))unmark(element,'surface');
-    for(const element of nextSurfaces)mark(element,'surface');surfaces=nextSurfaces;
+    homeTabs=syncMarks(homeTabs,nextHomeTabs,'home-tabs');
+    composers=syncMarks(composers,nextComposers,'composer');
+    feeds=syncMarks(feeds,nextFeeds,'feed');
+    headers=syncMarks(headers,nextHeaders,'header');
+    dividers=syncMarks(dividers,nextDividers,'post-divider');
+    paths=syncMarks(paths,nextPaths,'path');
+    surfaces=syncMarks(surfaces,nextSurfaces,'surface');
     const sidebar=document.querySelector('[data-testid="sidebarColumn"]')||document.querySelector('main + aside');mark(sidebar,'sidebar');
-    for(const previous of document.querySelectorAll('[data-xm-search-host],[data-xm-search-path],[data-xm-search-list],[data-xm-search-spacer],[data-xm-search-box]'))for(const name of ['search-host','search-path','search-list','search-spacer','search-box'])unmark(previous,name);
+    const nextSearchHosts=new Set(),nextSearchPaths=new Set(),nextSearchLists=new Set(),nextSearchSpacers=new Set(),nextSearchBoxes=new Set();
+    const searchFills=[],searchMarks=[];
     for(const search of sidebar?.querySelectorAll('form[role="search"],[data-testid="SearchBox_Search_Input"]')||[]){
       const form=search.closest('form')||search;
-      for(let parent=form.querySelector('input')?.parentElement;parent&&form.contains(parent);parent=parent.parentElement){
-        if(parseFloat(getComputedStyle(parent).borderRadius)>=8){mark(parent,'search-fill');break;}
+      for(let p=form.querySelector('input')?.parentElement;p&&form.contains(p);p=p.parentElement){
+        if(p.hasAttribute('data-xm-search-fill')||parseFloat(getComputedStyle(p).borderRadius)>=8){searchFills.push(p);break;}
       }
-      mark(form.closest('[class~="bg-primary"]')||form,'search');
-      if(sidebar.matches('[data-testid="sidebarColumn"]'))for(let parent=form.parentElement;parent&&parent!==sidebar;parent=parent.parentElement){
-        if(parent.hasAttribute('data-xm-sidebar-surface'))break;
-        if(['fixed','sticky'].includes(getComputedStyle(parent).position)){
-          mark(parent,'search-host');
-          if(!parent.parentElement.hasAttribute('data-xm-sidebar-surface'))mark(parent.parentElement,'search-list');
-          const spacer=parent.nextElementSibling;
-          if(spacer&&!spacer.childElementCount&&!spacer.textContent.trim())mark(spacer,'search-spacer');
+      searchMarks.push(form.closest('[class~="bg-primary"]')||form);
+      let hostEl=null;
+      if(sidebar.matches('[data-testid="sidebarColumn"]'))for(let p=form.parentElement;p&&p!==sidebar;p=p.parentElement){
+        if(p.hasAttribute('data-xm-sidebar-surface'))break;
+        if(p.hasAttribute('data-xm-search-host')||['fixed','sticky'].includes(getComputedStyle(p).position)){
+          hostEl=p;nextSearchHosts.add(p);
+          if(!p.parentElement.hasAttribute('data-xm-sidebar-surface'))nextSearchLists.add(p.parentElement);
+          const spacer=p.nextElementSibling;
+          if(spacer&&!spacer.childElementCount&&!spacer.textContent.trim())nextSearchSpacers.add(spacer);
           break;
         }
-        mark(parent,'search-path');
+        nextSearchPaths.add(p);
       }
       // The sticky box around the field (and its suggestions) is what stays on screen when the sidebar is hidden.
-      // It is found after search-host is marked, since that marker is what keeps the legacy box sticky.
-      let box=null;for(let parent=form.parentElement;parent&&parent!==sidebar;parent=parent.parentElement)if(['fixed','sticky'].includes(getComputedStyle(parent).position)){box=parent;break;}
+      let box=hostEl;
+      if(!box)for(let p=form.parentElement;p&&p!==sidebar;p=p.parentElement)if(['fixed','sticky'].includes(getComputedStyle(p).position)){box=p;break;}
       if(!box){box=form;while(box.parentElement&&box.parentElement!==sidebar&&!box.parentElement.hasAttribute('data-xm-sidebar-surface'))box=box.parentElement;}
-      mark(box,'search-box');
+      nextSearchBoxes.add(box);
     }
-    // A hidden sidebar still leaves its search box in the top-right corner while the timeline leaves room for it.
-    const timelineEdge=document.querySelector('[data-xm-primary]')?.getBoundingClientRect().right||0,searchRoom=timelineEdge?(document.documentElement.clientWidth||innerWidth)-timelineEdge-48:0;
-    const floatingSearch=settings.enabled&&settings.hideSidebar&&!settings.hideSearch&&!!sidebar?.querySelector('[data-xm-search-box]')&&searchRoom>=240;
+    // Measure timelineEdge before writing search markers so layout is not dirtied yet.
+    const timelineEdge=primary?.getBoundingClientRect().right||0,searchRoom=timelineEdge?(document.documentElement.clientWidth||innerWidth)-timelineEdge-48:0;
+    const floatingSearch=settings.enabled&&settings.hideSidebar&&!settings.hideSearch&&nextSearchBoxes.size>0&&searchRoom>=240;
+    for(const p of searchFills)mark(p,'search-fill');
+    for(const s of searchMarks)mark(s,'search');
+    searchHosts=syncMarks(searchHosts,nextSearchHosts,'search-host');
+    searchPaths=syncMarks(searchPaths,nextSearchPaths,'search-path');
+    searchLists=syncMarks(searchLists,nextSearchLists,'search-list');
+    searchSpacers=syncMarks(searchSpacers,nextSearchSpacers,'search-spacer');
+    searchBoxes=syncMarks(searchBoxes,nextSearchBoxes,'search-box');
     if(root.getAttribute('data-xm-floating-search')!==String(floatingSearch))root.setAttribute('data-xm-floating-search',String(floatingSearch));
     const searchWidth=`${Math.round(Math.min(350,searchRoom))}px`;if(floatingSearch&&root.style.getPropertyValue('--xm-floating-search-width')!==searchWidth)root.style.setProperty('--xm-floating-search-width',searchWidth);
-    for(const previous of document.querySelectorAll('[data-xm-premium-upsell]'))unmark(previous,'premium-upsell');
-    for(const item of sidebar?.querySelectorAll('h2,h3,aside[role="complementary"][aria-label],a[href]')||[]){
-      if(!(/premium/i.test(item.getAttribute('aria-label')||item.matches('h2,h3')&&item.textContent||'')||/^\/i\/premium(?:_|\/|$)/.test(xPath(item))))continue;
-      const card=sidebarModule(item,sidebar)||item.closest('[data-xm-sidebar-card]');
-      if(card&&card!==sidebar)mark(card,'premium-upsell');
+    const nextUpsells=new Set();
+    if(settings.enabled&&settings.hidePremiumUpsell&&sidebar&&!settings.hideSidebar){
+      for(const item of sidebar.querySelectorAll('h2,h3,aside[role="complementary"][aria-label],a[href]')){
+        if(!(/premium/i.test(item.getAttribute('aria-label')||item.matches('h2,h3')&&item.textContent||'')||/^\/i\/premium(?:_|\/|$)/.test(xPath(item))))continue;
+        const card=sidebarModule(item,sidebar)||item.closest('[data-xm-sidebar-card]');
+        if(card&&card!==sidebar)nextUpsells.add(card);
+      }
     }
+    premiumUpsells=syncMarks(premiumUpsells,nextUpsells,'premium-upsell');
     const peoplePage=isPeoplePage(route);
-    markSuggestions(document,{home,peoplePage,primary,sidebar});
-    for(const link of document.querySelectorAll('a[href$="/followers"],a[href$="/verified_followers"],a[href$="/following"]')){
-      const count=[...link.querySelectorAll('span,div')].find(e=>/^\s*[\d,.]+\s*[KMB萬万億亿]?\s*$/.test(e.textContent)&&e.children.length===0);mark(count,'follow-count');
+    const nextSuggestions=new Set();
+    markSuggestions(document,{home,peoplePage,primary,sidebar},nextSuggestions);
+    suggestions=syncMarks(suggestions,nextSuggestions,'suggestion');
+    if(settings.enabled&&settings.hideFollowCount){
+      for(const link of document.querySelectorAll('a[href$="/followers"],a[href$="/verified_followers"],a[href$="/following"]')){
+        const count=[...link.querySelectorAll('span,div')].find(e=>/^\s*[\d,.]+\s*[KMB萬万億亿]?\s*$/.test(e.textContent)&&e.children.length===0);mark(count,'follow-count');
+      }
     }
     if(nav){
       for(const link of nav.querySelectorAll('a,button,[role="button"]')){
@@ -7878,30 +7983,47 @@ void main() {
         mark(label,'nav-label');
       }
     }
-    for(const button of document.querySelectorAll('[data-testid="SideNav_NewTweet_Button"],#sidebar-compose-post,[data-compose-fab]')){
+    const postButtons=[...document.querySelectorAll('[data-testid="SideNav_NewTweet_Button"],#sidebar-compose-post,[data-compose-fab]')];
+    const themeInkKey=themeRGB.join(' ');
+    const postButtonData=postButtons.map(button=>{
+      const panel=button.closest('[data-xm-nav-panel]');
+      const label=panel?[...button.children].find(e=>e.textContent.trim()):null;
+      const target=label||button;
+      let ink='';
+      if(panel){
+        const key=themeInkKey+'|'+(target.getAttribute('class')||'')+'|'+target.style.color;
+        const cached=postInkCache.get(button);
+        if(cached&&cached.key===key)ink=cached.ink;
+        else{ink=getComputedStyle(target).color;postInkCache.set(button,{key,ink});}
+      }
+      return {button,panel,label,ink};
+    });
+    for(const {button,panel,label,ink} of postButtonData){
       mark(button,'post-button');
-      const panel=button.closest('[data-xm-nav-panel]');if(!panel)continue;
+      if(!panel)continue;
       const wrap=button.parentElement;
       if(wrap!==panel&&!wrap.matches('[data-xm-nav]')&&!wrap.querySelector('[data-xm-nav],[data-xm-nav-account]'))mark(wrap,'post-host');
-      const label=[...button.children].find(e=>e.textContent.trim());
       mark(button,'post-icon-only',String(!label));
       if(!button.hasAttribute('aria-label'))button.setAttribute('aria-label',button.textContent.trim()||'發文');
-      const ink=getComputedStyle(label||button).color;
       if(button.style.getPropertyValue('--xm-post-ink')!==ink)button.style.setProperty('--xm-post-ink',ink);
     }
     // The newer layout puts the logo inside <nav>, so a /home link that is the X mark counts there too;
     // other X-shaped links in the nav (Premium) stay unmarked.
     for(const logo of document.querySelectorAll(`a:has(${LOGO_ICON}),a[href="/home"][aria-label="X"],header[role="banner"] a[href="/home"]:not([data-testid="AppTabBar_Home_Link"])`))
       if(!nav?.contains(logo)||logo.matches(`a[href="/home"]:not([data-testid="AppTabBar_Home_Link"]):is([aria-label="X"],:has(${LOGO_ICON}))`))mark(logo,'logo');
-    for(const previous of document.querySelectorAll('[data-xm-grok],[data-xm-chat-dock]')){unmark(previous,'grok');unmark(previous,'chat-dock');}
-    markGrok(document,nav);
-    for(const dock of document.querySelectorAll('[data-slot="xds-dock-window"],[data-slot="xds-dock-item"]')){
-      const launcher=dock.querySelector('[data-slot="xds-dock-launcher"]');if(!launcher)continue;
-      const label=launcher.getAttribute('aria-label')||'';
-      if(launcher.querySelector('[data-icon*="grok"],use[href*="grok"]')||/grok/i.test(label))mark(dock,'grok');
-      else if(launcher.querySelector('[data-icon^="icon-chat"],use[href^="#icon-chat"]')||/chat|messages|聊天|訊息|消息|チャット|メッセージ/i.test(label))mark(dock,'chat-dock');
+    const nextGroks=new Set(),nextChatDocks=new Set();
+    markGrok(document,nav,nextGroks);
+    if(settings.enabled&&(settings.hideGrok||settings.hideChatDrawer)){
+      for(const dock of document.querySelectorAll('[data-slot="xds-dock-window"],[data-slot="xds-dock-item"]')){
+        const launcher=dock.querySelector('[data-slot="xds-dock-launcher"]');if(!launcher)continue;
+        const label=launcher.getAttribute('aria-label')||'';
+        if(settings.hideGrok&&(launcher.querySelector('[data-icon*="grok"],use[href*="grok"]')||/grok/i.test(label)))nextGroks.add(dock);
+        else if(settings.hideChatDrawer&&(launcher.querySelector('[data-icon^="icon-chat"],use[href^="#icon-chat"]')||/chat|messages|聊天|訊息|消息|チャット|メッセージ/i.test(label)))nextChatDocks.add(dock);
+      }
+      if(settings.hideChatDrawer)for(const control of document.querySelectorAll('button[aria-label="Chat"],button[aria-label="聊天"],button[aria-label="訊息"]'))if(!control.closest('nav,main'))markControl(control,'chat-dock',nextChatDocks);
     }
-    for(const control of document.querySelectorAll('button[aria-label="Chat"],button[aria-label="聊天"],button[aria-label="訊息"]'))if(!control.closest('nav,main'))markControl(control,'chat-dock');
+    groks=syncMarks(groks,nextGroks,'grok');
+    chatDocks=syncMarks(chatDocks,nextChatDocks,'chat-dock');
     if(settings.enabled&&settings.hideTitleCount){
       if(document.title!==cleanTitle){originalTitle=document.title;cleanTitle=document.title.replace(/^\(\d+\+?\)\s*/,'');}
       if(cleanTitle!==document.title)document.title=cleanTitle;
@@ -7910,7 +8032,7 @@ void main() {
     updateSidebarTheme(sidebar);
     liquid?.update(primary);updateReadingTheme(primary);scanVideos();scanPostTimes(document);scanMediaGrid(document);ensurePostTimeTick();mediaDownloader?.update();postScreenshot?.update();starPrompt?.update();
     for(const effect of sidebarLiquids){
-      const panel=document.querySelector(effect.selector);
+      const panel=effect.kind==='nav'?markedNavPanel:markedSidebarSurface;
       // With only the floating search left of the sidebar, the search box draws its own glass instead of the panel.
       effect.controller.update(panel?.getClientRects().length&&!(effect.kind==='right'&&root.getAttribute('data-xm-floating-search')==='true')?panel:null);
       mark(panel,'rail-renderer',sidebarStates.get(effect.kind)?.renderer||'off');
@@ -10198,13 +10320,16 @@ void main() {
   let liquid=null,magneticCursor=null;
   const sidebarStates=new Map(),sidebarLiquids=[],interfaceGlass=new Map();
   let interfacePaints=new Set();
+  const uiClearCache=new WeakMap();
   function glassEngineName(state){return state.engine==='composite'?'完整折射（合成器）':'完整折射（WebGL）';}
   function syncSidebarLiquidUI(){
     const names={blur:'毛玻璃',solid:'實色背景',off:'未顯示'};
-    $('#sidebar-liquid-state').textContent=(!settings.background?'兩側：設定背景圖片後才會套用折射':sidebarLiquids.map(effect=>{
+    const text=(!settings.background?'兩側：設定背景圖片後才會套用折射':sidebarLiquids.map(effect=>{
       const state=sidebarStates.get(effect.kind);
       return `${effect.label}：${state?.renderer==='webgl'?glassEngineName(state):names[state?.renderer||'off']}${state?.reason?' · '+state.reason:''}`;
     }).join('；'))+([...interfaceGlass.values()].some(record=>['blur','solid'].includes(record.state?.renderer))?'；浮窗／分頁：輕量模式':'');
+    const el=$('#sidebar-liquid-state');
+    if(el.textContent!==text)el.textContent=text;
   }
   liquid=createLiquidGlass(()=>settings,()=>navImage,()=>themeRGB,state=>{
     const reason=state.reason;
@@ -10215,7 +10340,7 @@ void main() {
     $('#liquid-state').textContent=`目前：${name}${reason?' · '+reason:''}`;
   },{radius:()=>settings.timelineRadius});
   function updateUtilityGlass(utility){
-    for(const old of document.querySelectorAll('[data-xm-page-glass],[data-xm-utility-path]')){unmark(old,'page-glass');unmark(old,'utility-path');}
+    const nextPageGlasses=new Set(),nextUtilityPaths=new Set();
     const main=utility?document.querySelector('main'):null;
     const next=main?.querySelector('[data-testid="xchatEmbedRoute"]')?.shadowRoot||[...main?.querySelectorAll('div')||[]].find(e=>e.shadowRoot&&(e.className.includes('--dm-bottom-inset')||e.shadowRoot.querySelector('[data-testid="dm-container"]')))?.shadowRoot||null;
     if(!next&&main&&/^\/i\/chat(\/|$)/.test(location.pathname)&&!chatProbe){
@@ -10244,46 +10369,68 @@ void main() {
         if(fade.closest('[data-testid="dm-conversation-header"],[data-testid="dm-conversation-content"]')&&getComputedStyle(fade).backgroundImage.includes('gradient'))mark(fade,'chat-fade');
       }
     }
-    if(!main)return;
-    const page=chatRoot&&[...chatRoot.children].find(e=>e.tagName==='DIV')||main;
-    mark(page,'page-glass');
-    if(settings.enabled&&settings.background&&settings.sidebarMode!=='solid'){
-      for(let e=page===main?main:chatRoot.host;e&&e!==document.body;e=e.parentElement)mark(e,'utility-path');
+    if(main){
+      const page=chatRoot&&[...chatRoot.children].find(e=>e.tagName==='DIV')||main;
+      nextPageGlasses.add(page);
+      if(settings.enabled&&settings.background&&settings.sidebarMode!=='solid'){
+        for(let e=page===main?main:chatRoot.host;e&&e!==document.body;e=e.parentElement)nextUtilityPaths.add(e);
+      }
     }
+    pageGlasses=syncMarks(pageGlasses,nextPageGlasses,'page-glass');
+    utilityPaths=syncMarks(utilityPaths,nextUtilityPaths,'utility-path');
   }
   function updateInterfaceGlass(){
+    const active=settings.enabled&&settings.sidebarMode!=='solid';
+    if(!active&&!interfaceGlass.size&&!interfacePaints.size){syncSidebarLiquidUI();return;}
     // The search box left behind by a hidden sidebar floats on the page; with 透明搜尋列 it carries its own pane.
-    const floatingSearch=settings.transparentSearch&&root.getAttribute('data-xm-floating-search')==='true'?[...document.querySelectorAll('[data-xm-sidebar] [data-xm-search]')].map(search=>parseFloat(getComputedStyle(search).borderRadius)>=8?search:search.querySelector('[data-xm-search-fill]')||search):[];
-    const candidates=[...document.querySelectorAll(INTERFACE_GLASS),...chatRoot?.querySelectorAll(INTERFACE_GLASS)||[],...floatingSearch,dialog].map(element=>{
+    const floatingSearch=active&&settings.transparentSearch&&root.getAttribute('data-xm-floating-search')==='true'?[...document.querySelectorAll('[data-xm-sidebar] [data-xm-search]')].map(search=>parseFloat(getComputedStyle(search).borderRadius)>=8?search:search.querySelector('[data-xm-search-fill]')||search):[];
+    const candidates=active?[...document.querySelectorAll(INTERFACE_GLASS),...chatRoot?.querySelectorAll(INTERFACE_GLASS)||[],...floatingSearch,dialog].map(element=>{
       if(element!==dialog&&!element.matches('[data-testid="HoverCard"],[data-slot],[data-rootownerid],[role="dialog"],[role="menu"],[role="tooltip"]'))return element;
-      return [element,...element.querySelectorAll('div')].find(e=>{const c=getComputedStyle(e),r=e.getBoundingClientRect();return (e.hasAttribute('data-xm-ui-glass')||parseFloat(c.borderRadius)>=8&&c.backgroundColor!=='rgba(0, 0, 0, 0)')&&r.width>=160&&r.height>=32;})||element;
-    });
-    const visible=settings.enabled&&settings.sidebarMode!=='solid'?candidates.filter(e=>{
-      if(!e.isConnected||!e.getClientRects().length||!floatingSearch.includes(e)&&e.closest('[data-xm-nav-panel],[data-xm-sidebar-surface],article')||e.closest('[data-xm-composer]')&&!e.hasAttribute('data-xm-composer'))return false;
-      const b=e.getBoundingClientRect();return b.width>0&&b.height>0&&b.right>0&&b.left<innerWidth&&b.bottom>0&&b.top<innerHeight;
+      return [element,...element.querySelectorAll('div')].find(e=>{const r=e.getBoundingClientRect();if(r.width<160||r.height<32)return false;if(e.hasAttribute('data-xm-ui-glass'))return true;const c=getComputedStyle(e);return parseFloat(c.borderRadius)>=8&&c.backgroundColor!=='rgba(0, 0, 0, 0)';})||element;
+    }):[];
+    const boxes=new Map();
+    const visible=active?candidates.filter(e=>{
+      if(!e.isConnected||!floatingSearch.includes(e)&&e.closest('[data-xm-nav-panel],[data-xm-sidebar-surface],article')||e.closest('[data-xm-composer]')&&!e.hasAttribute('data-xm-composer'))return false;
+      const b=e.getBoundingClientRect();
+      if(!(b.width>0&&b.height>0&&b.right>0&&b.left<innerWidth&&b.bottom>0&&b.top<innerHeight))return false;
+      boxes.set(e,b);return true;
     }):[];
     const targets=new Set(visible.filter((e,i)=>visible.indexOf(e)===i&&!visible.some(parent=>parent!==e&&!parent.hasAttribute('data-xm-page-glass')&&parent.contains(e))));
+    // Stacked sticky headers (Explore's search row over its tabs) share one pane: the lower one's glass reaches up behind the upper one.
+    const headers=[...targets].filter(e=>e.hasAttribute('data-xm-header')),zByHeader=new Map(),covers=new Map();
+    if(headers.length>1)for(const h of headers)zByHeader.set(h,parseInt(getComputedStyle(h).zIndex)||0);
+    for(const lower of headers)for(const upper of headers){
+      const a=boxes.get(upper),b=boxes.get(lower);
+      if(upper!==lower&&Math.abs(a.bottom-b.top)<=1.5&&Math.abs(a.left-b.left)<=1.5&&Math.abs(a.right-b.right)<=1.5&&zByHeader.get(upper)>zByHeader.get(lower))covers.set(lower,upper);
+    }
+    const merged=new Set(covers.values());
+    // Read inner clear candidates and initial border radii before writing markers to avoid layout thrash.
+    const themeKey=themeRGB.join(' '),nextPaints=new Set(),radii=new Map();
+    for(const element of targets){
+      if(!interfaceGlass.has(element))radii.set(element,parseFloat(getComputedStyle(element).borderTopLeftRadius)||0);
+      if(element.matches('[data-xm-composer],[data-xm-header],[data-xm-home-tabs],[data-xm-page-glass],[role="tablist"]')){
+        for(const child of element.querySelectorAll('div,header')){
+          if(child.classList.contains('lg-surface')||!isReadingSurface(child))continue;
+          const ownGlass=child.closest('[data-xm-ui-glass]');
+          if(ownGlass&&ownGlass!==element)continue;
+          if(child.hasAttribute('data-xm-ui-clear')){nextPaints.add(child);continue;}
+          const key=`${themeKey}|${child.getAttribute('class')||''}|${child.style.cssText}`;
+          let cached=uiClearCache.get(child);
+          if(!cached||cached.key!==key){
+            const css=getComputedStyle(child),rgb=colorRGB(css.backgroundColor);
+            const clear=css.backdropFilter!=='none'||!!rgb?.every((c,i)=>c===themeRGB[i]);
+            cached={key,clear};uiClearCache.set(child,cached);
+          }
+          if(cached.clear)nextPaints.add(child);
+        }
+      }
+    }
     for(const [element,record] of interfaceGlass)if(!targets.has(element)){
       record.controller.dispose();unmark(element,'ui-glass');unmark(element,'glass-renderer');unmark(element,'timeline-menu');unmark(element,'ui-floating');unmark(element,'glass-merged');interfaceGlass.delete(element);
     }
-    // Stacked sticky headers (Explore's search row over its tabs) share one pane: the lower one's glass reaches up behind the upper one.
-    const headers=[...targets].filter(e=>e.hasAttribute('data-xm-header')),boxes=new Map(headers.map(e=>[e,e.getBoundingClientRect()])),covers=new Map();
-    for(const lower of headers)for(const upper of headers){
-      const a=boxes.get(upper),b=boxes.get(lower);
-      if(upper!==lower&&Math.abs(a.bottom-b.top)<=1.5&&Math.abs(a.left-b.left)<=1.5&&Math.abs(a.right-b.right)<=1.5&&(parseInt(getComputedStyle(upper).zIndex)||0)>(parseInt(getComputedStyle(lower).zIndex)||0))covers.set(lower,upper);
-    }
-    const merged=new Set(covers.values());
-    const nextPaints=new Set();
     for(const element of targets){
       mark(element,'ui-glass');
       if(merged.has(element))mark(element,'glass-merged');else unmark(element,'glass-merged');
-      if(element.matches('[data-xm-composer],[data-xm-header],[data-xm-home-tabs],[data-xm-page-glass],[role="tablist"]')){
-        for(const child of element.querySelectorAll('div,header')){
-          if(child.classList.contains('lg-surface')||child.closest('[data-xm-ui-glass]')!==element||!isReadingSurface(child))continue;
-          const css=getComputedStyle(child),rgb=colorRGB(css.backgroundColor);
-          if(child.hasAttribute('data-xm-ui-clear')||css.backdropFilter!=='none'||rgb?.every((c,i)=>c===themeRGB[i])){nextPaints.add(child);mark(child,'ui-clear');}
-        }
-      }
       const floating=element===dialog||!!element.closest('[role="menu"],[role="dialog"],[role="tooltip"],[data-testid="HoverCard"],[data-slot$="-content"],[data-base-ui-focusable][data-open][data-side]');
       if(floating)mark(element,'ui-floating');else unmark(element,'ui-floating');
       const owner=document.getElementById(element.getAttribute('aria-labelledby'));
@@ -10291,7 +10438,7 @@ void main() {
       let record=interfaceGlass.get(element);
       if(!record){
         record={state:null,controller:null,above:null};interfaceGlass.set(element,record);
-        const radius=parseFloat(getComputedStyle(element).borderTopLeftRadius)||0;
+        const radius=radii.get(element)||0;
         record.controller=createLiquidGlass(()=>({...settings,timelineMode:settings.sidebarMode,liquidLite:settings.sidebarLite,tier:settings.sidebarTier,opacity:element===dialog?Math.max(92,settings.sidebarOpacity):floating?Math.max(80,settings.sidebarOpacity):settings.sidebarOpacity,blur:floating?Math.max(12,settings.sidebarBlur):settings.sidebarBlur}),()=>navImage,()=>themeRGB,state=>{
           record.state=state;mark(element,'glass-renderer',state.renderer);syncSidebarLiquidUI();
         },{group:'ui',inset:0,radius,local:true,zIndex:-1,compactEdges:true,highlight:!element.hasAttribute('data-xm-composer'),extendTop:()=>{
@@ -10302,8 +10449,8 @@ void main() {
       record.above=covers.get(element)||null;
       record.controller.update(element);
     }
-    for(const element of interfacePaints)if(!nextPaints.has(element))unmark(element,'ui-clear');
-    interfacePaints=nextPaints;syncSidebarLiquidUI();
+    interfacePaints=syncMarks(interfacePaints,nextPaints,'ui-clear');
+    syncSidebarLiquidUI();
   }
   for(const [kind,label,selector] of [['nav','左側','[data-xm-nav-panel]'],['right','右側','[data-xm-sidebar-surface]']]){
     const controller=createLiquidGlass(()=>({...settings,timelineMode:settings.floatingSidebars?settings.sidebarMode:'solid',liquidLite:settings.sidebarLite,tier:settings.sidebarTier,opacity:settings.sidebarOpacity,blur:settings.sidebarBlur}),()=>navImage,()=>{
