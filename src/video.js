@@ -54,6 +54,9 @@
   let draggingVolume=false,volumeGesture=0;
   function isVolumeControl(element){
     if(!element.matches('[role="slider"],input[type="range"],[data-testid*="volume" i]'))return false;
+    // A slider inside a player counts even when X leaves it unlabelled. The other one there is the seek bar,
+    // and treating that as a volume gesture only lets X's own writes through while it is dragged.
+    if(element.closest('[data-xm-video-frame],[data-testid="videoPlayer"],[data-testid="videoComponent"]'))return true;
     const labelled=(element.getAttribute('aria-labelledby')||'').split(/\s+/).map(id=>document.getElementById(id)?.textContent||'').join(' ');
     return /volume|音量|ボリューム|볼륨/i.test([element.getAttribute('aria-label'),element.title,element.id,element.getAttribute('data-testid'),labelled].join(' '));
   }

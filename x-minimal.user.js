@@ -6580,6 +6580,9 @@ void main() {
   let draggingVolume=false,volumeGesture=0;
   function isVolumeControl(element){
     if(!element.matches('[role="slider"],input[type="range"],[data-testid*="volume" i]'))return false;
+    // A slider inside a player counts even when X leaves it unlabelled. The other one there is the seek bar,
+    // and treating that as a volume gesture only lets X's own writes through while it is dragged.
+    if(element.closest('[data-xm-video-frame],[data-testid="videoPlayer"],[data-testid="videoComponent"]'))return true;
     const labelled=(element.getAttribute('aria-labelledby')||'').split(/\s+/).map(id=>document.getElementById(id)?.textContent||'').join(' ');
     return /volume|音量|ボリューム|볼륨/i.test([element.getAttribute('aria-label'),element.title,element.id,element.getAttribute('data-testid'),labelled].join(' '));
   }
@@ -8810,6 +8813,9 @@ void main() {
     const RATIO = 20;
     // DynamicsCompressorNode adds a fixed make-up gain (Web Audio spec); take it back out of our gain.
     const MAKEUP = -0.6 * (LIMIT + (0 - LIMIT) / RATIO);
+    // The analyser holds ~85 ms of audio, so right after the player volume changes it still contains the old
+    // level while the correction below uses the new one. Hold the measurement (and so the gain) until it settles.
+    const VOLUME_SETTLE_MS = 400;
     const events = ['loadeddata', 'play', 'playing', 'pause', 'volumechange', 'emptied'];
     const byVideo = new WeakMap();
     const entries = new Set();
@@ -8920,6 +8926,7 @@ void main() {
     function measure(entry) {
       const video = entry.video;
       if (!entry.routed || video.paused || video.muted || video.volume <= 0 || video.seeking) return;
+      if (performance.now() - entry.volumeAt < VOLUME_SETTLE_MS) return;
       if (!buffer || buffer.length !== entry.analyser.fftSize) buffer = new Float32Array(entry.analyser.fftSize);
       entry.analyser.getFloatTimeDomainData(buffer);
       let power = 0;
@@ -8960,6 +8967,7 @@ void main() {
     function sync(entry, event) {
       if (disposed) return;
       if (event?.type === 'emptied' && entry.routed) resetLevel(entry);
+      if (event?.type === 'volumechange') entry.volumeAt = performance.now();
       const enabled = Boolean(getEnabled());
       if (!entry.source) {
         // Routing before the context runs would silence the video, so wait for a user gesture to start it.
@@ -8981,7 +8989,7 @@ void main() {
       if (disposed || !(video instanceof HTMLMediaElement)) return;
       let entry = byVideo.get(video);
       if (!entry) {
-        entry = { video, source: null, gain: null, limiter: null, analyser: null, routed: false, connected: false, error: '', energy: null, blocks: 0, applied: 0, listening: false };
+        entry = { video, source: null, gain: null, limiter: null, analyser: null, routed: false, connected: false, error: '', energy: null, blocks: 0, applied: 0, volumeAt: -Infinity, listening: false };
         entry.sync = event => sync(entry, event);
         byVideo.set(video, entry);
       }

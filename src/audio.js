@@ -14,6 +14,9 @@
     const RATIO = 20;
     // DynamicsCompressorNode adds a fixed make-up gain (Web Audio spec); take it back out of our gain.
     const MAKEUP = -0.6 * (LIMIT + (0 - LIMIT) / RATIO);
+    // The analyser holds ~85 ms of audio, so right after the player volume changes it still contains the old
+    // level while the correction below uses the new one. Hold the measurement (and so the gain) until it settles.
+    const VOLUME_SETTLE_MS = 400;
     const events = ['loadeddata', 'play', 'playing', 'pause', 'volumechange', 'emptied'];
     const byVideo = new WeakMap();
     const entries = new Set();
@@ -124,6 +127,7 @@
     function measure(entry) {
       const video = entry.video;
       if (!entry.routed || video.paused || video.muted || video.volume <= 0 || video.seeking) return;
+      if (performance.now() - entry.volumeAt < VOLUME_SETTLE_MS) return;
       if (!buffer || buffer.length !== entry.analyser.fftSize) buffer = new Float32Array(entry.analyser.fftSize);
       entry.analyser.getFloatTimeDomainData(buffer);
       let power = 0;
@@ -164,6 +168,7 @@
     function sync(entry, event) {
       if (disposed) return;
       if (event?.type === 'emptied' && entry.routed) resetLevel(entry);
+      if (event?.type === 'volumechange') entry.volumeAt = performance.now();
       const enabled = Boolean(getEnabled());
       if (!entry.source) {
         // Routing before the context runs would silence the video, so wait for a user gesture to start it.
@@ -185,7 +190,7 @@
       if (disposed || !(video instanceof HTMLMediaElement)) return;
       let entry = byVideo.get(video);
       if (!entry) {
-        entry = { video, source: null, gain: null, limiter: null, analyser: null, routed: false, connected: false, error: '', energy: null, blocks: 0, applied: 0, listening: false };
+        entry = { video, source: null, gain: null, limiter: null, analyser: null, routed: false, connected: false, error: '', energy: null, blocks: 0, applied: 0, volumeAt: -Infinity, listening: false };
         entry.sync = event => sync(entry, event);
         byVideo.set(video, entry);
       }
