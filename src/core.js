@@ -64,7 +64,7 @@
     timelineMode: 'solid', liquidLite: false, liquidTier: 'auto', opacity: 78, blur: 20, customCSS: '',
     rememberVideoVolume: true, balanceVideoAudio: true, mediaDownloadEnabled: true,
     downloadFilenameTemplate: '{handle}_{id}_{index}.{ext}', rightClickSaveOrig: false,
-    postScreenshot: true, screenshotAction: 'copy',
+    postScreenshot: true, screenshotAction: 'copy', screenshotThread: false, screenshotFullText: true, screenshotExcerpt: true, screenshotFooter: false,
     fixupCopy: true, hideNativeCopyLink: false,
     postTimeMode: 'relative', imageGrid: false, skipTco: false,
     navAlignLeft: false, rightAlignSidebar: false, readingTextTone: 'auto',

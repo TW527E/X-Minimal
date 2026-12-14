@@ -13,12 +13,11 @@
     return `${sanitizeFilenamePart(post.author,'user')}_${sanitizeFilenamePart(post.id,'0')}_screenshot.png`;
   }
 
-  function capturePost(article){
+  // One capture: the computed-style defaults, embedded files and fonts it collected, and the hidden
+  // iframe that measures defaults. Copies of several articles or parts of one share it.
+  function createShotRenderer(){
     const defaults=new Map(),embedded=new Map(),references=new Set(),families=new Set(),pending=[];
-    // On a post's own page the reply sort menu sits after the action bar, inside the article.
-    const {actions}=postActionSlot(article);
-    const trailing=node=>actions&&!actions.contains(node)&&actions.compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING;
-    let sandbox=null;
+    let sandbox=null,skipNode=null;
     function defaultStyle(element,pseudo){
       const namespace=pseudo?document.documentElement.namespaceURI:element.namespaceURI,name=pseudo?'span':element.localName,key=`${namespace} ${name}`;
       if(defaults.has(key))return defaults.get(key);
@@ -82,7 +81,7 @@
     }
     function clone(node,parent){
       if(node.nodeType===Node.TEXT_NODE)return document.createTextNode(node.data);
-      if(node.nodeType!==Node.ELEMENT_NODE||node.matches(SHOT_SKIP)||trailing(node))return null;
+      if(node.nodeType!==Node.ELEMENT_NODE||node.matches(SHOT_SKIP)||skipNode?.(node))return null;
       const style=getComputedStyle(node);
       if(style.display==='none')return null;
       const name=node.localName;
@@ -141,41 +140,216 @@
       }
       return (await Promise.all(faces)).join('\n');
     }
-    async function draw(){
+    function noteFamily(value){for(const family of value.split(','))families.add(family.trim().replace(/^["']|["']$/g,'').toLowerCase());}
+    // A copy of a whole post. On a post's own page the reply sort menu sits after the action bar,
+    // inside the article: it is left out and the picture ends just below the action bar.
+    function copyArticle(article){
+      const {actions}=postActionSlot(article);
+      const rect=article.getBoundingClientRect(),width=Math.ceil(rect.width);
+      let bottom=rect.bottom;
+      if(actions)for(let node=actions;node&&node!==article;node=node.parentElement)if(node.nextElementSibling){bottom=Math.min(bottom,actions.getBoundingClientRect().bottom+12);break;}
+      const height=Math.ceil(bottom-rect.top);
+      if(!width||!height)throw Error('這則貼文目前沒有顯示在畫面上。');
+      skipNode=node=>actions&&!actions.contains(node)&&actions.compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING;
       try{
-        const rect=article.getBoundingClientRect(),width=Math.ceil(rect.width);
-        let bottom=rect.bottom;
-        if(actions)for(let node=actions;node&&node!==article;node=node.parentElement)if(node.nextElementSibling){bottom=Math.min(bottom,actions.getBoundingClientRect().bottom+12);break;}
-        const height=Math.ceil(bottom-rect.top);
-        if(!width||!height)throw Error('這則貼文目前沒有顯示在畫面上。');
-        const copy=clone(article,null);
-        copy.style.margin='0';copy.style.transform='none';
-        const frame=document.createElement('div');
-        frame.setAttribute('style',`width:${width}px;height:${height}px;overflow:hidden;background:rgb(${themeRGB.join(',')})`);
-        const styleSheet=document.createElement('style');frame.append(styleSheet);
+        const node=clone(article,null);
+        node.style.margin='0';node.style.transform='none';
+        return {node,width,height};
+      }finally{skipNode=null;}
+    }
+    // A copy of any element on its own, with everything it inherits written out.
+    function copyElement(element){
+      const node=clone(element,null);
+      node.style.margin='0';node.style.transform='none';
+      return node;
+    }
+    function image(url,style){
+      const img=document.createElement('img');img.setAttribute('style',style);img.setAttribute('alt','');
+      setImage(img,url);return img;
+    }
+    async function render(frame,width,height){
+      try{
+        const styleSheet=document.createElement('style');frame.prepend(styleSheet);
         if(references.size){
           const defs=document.createElementNS(SVG_NS,'svg');defs.setAttribute('style','position:absolute;width:0;height:0;overflow:hidden');
           for(const id of references){const symbol=document.getElementById(id);if(symbol)defs.append(clone(symbol,null)||symbol.cloneNode(true));}
-          frame.append(defs);
+          frame.prepend(defs);
         }
-        frame.append(copy);
         styleSheet.textContent=await fontFaces();
         await Promise.all(pending);
         const markup=new XMLSerializer().serializeToString(frame);
         const svg=`<svg xmlns="${SVG_NS}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><foreignObject x="0" y="0" width="100%" height="100%">${markup}</foreignObject></svg>`;
-        const image=new Image();
-        image.src=`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-        await image.decode();
+        const picture=new Image();
+        picture.src=`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+        await picture.decode();
         const scale=Math.max(1,Math.min(3,Math.max(2,devicePixelRatio||1),16000/height,16000/width));
         const canvas=document.createElement('canvas');
         canvas.width=Math.round(width*scale);canvas.height=Math.round(height*scale);
         const context=canvas.getContext('2d');
-        context.scale(scale,scale);context.drawImage(image,0,0,width,height);
+        context.scale(scale,scale);context.drawImage(picture,0,0,width,height);
         return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('瀏覽器無法輸出截圖。')),'image/png'));
-      }finally{sandbox?.remove();}
+      }finally{sandbox?.remove();sandbox=null;}
     }
-    return draw();
+    return {copyArticle,copyElement,image,noteFamily,render};
   }
+
+  const SHOW_MORE='[data-testid="tweet-text-show-more-link"]';
+  function ownedPart(article,selector){return [...article.querySelectorAll(selector)].find(element=>ownsPostContent(article,element))||null;}
+  // X joins a reply to the post above it with a short line through the avatar column: above the
+  // reply's avatar, and below the replied-to post's avatar.
+  function threadLine(article,upward){
+    const avatar=ownedPart(article,'[data-testid="Tweet-User-Avatar"]');
+    if(!avatar)return false;
+    const box=avatar.getBoundingClientRect(),center=(box.left+box.right)/2;
+    for(const line of article.querySelectorAll('div')){
+      const rect=line.getBoundingClientRect();
+      if(rect.width<=0||rect.width>3||rect.height<4||Math.abs((rect.left+rect.right)/2-center)>4||!ownsPostContent(article,line))continue;
+      if(upward?rect.bottom<=box.top+2:rect.top>=box.bottom-2)return true;
+    }
+    return false;
+  }
+  // The posts above this one in the same thread, oldest first, as far as they are on the page.
+  function threadParents(article){
+    const parents=[];
+    for(let current=article;parents.length<8&&threadLine(current,true);){
+      const previous=current.closest('[data-testid="cellInnerDiv"]')?.previousElementSibling?.querySelector('article');
+      if(!previous||!threadLine(previous,false))break;
+      parents.unshift(previous);current=previous;
+    }
+    return parents;
+  }
+  function showMoreButton(article){
+    const control=ownedPart(article,SHOW_MORE);
+    return control&&(control.localName==='button'||control.getAttribute('role')==='button')?control:null;
+  }
+  // X's "Show more" on a long post expands it in place; wait for the button to go away.
+  function expandPost(article){
+    const button=showMoreButton(article);
+    if(!button)return Promise.resolve(false);
+    return new Promise(resolve=>{
+      let timer=0;
+      const observer=new MutationObserver(()=>{if(!button.isConnected)finish();});
+      function finish(){observer.disconnect();clearTimeout(timer);setTimeout(()=>resolve(true),60);}
+      observer.observe(article,{childList:true,subtree:true});
+      timer=setTimeout(finish,3000);
+      button.click();
+    });
+  }
+  function postSelection(article){
+    const selection=getSelection();
+    if(!selection||selection.isCollapsed||!selection.rangeCount)return null;
+    const range=selection.getRangeAt(0),text=ownedPart(article,POST_TEXT);
+    if(!text||!text.contains(range.startContainer)||!text.contains(range.endContainer))return null;
+    return {range:range.cloneRange(),text};
+  }
+  function postDetails(article){
+    const identity=postIdentity(article),names=ownedPart(article,'[data-testid="User-Name"]');
+    const name=(names?.querySelector('a')?.textContent||'').trim()||identity?.author||'';
+    const time=ownedPart(article,'time[datetime]')?.getAttribute('datetime');
+    const date=time&&!Number.isNaN(Date.parse(time))?new Date(time).toLocaleDateString('zh-TW',{year:'numeric',month:'long',day:'numeric'}):'';
+    const text=(ownedPart(article,POST_TEXT)?.textContent||'').replace(/\s+/g,' ').trim();
+    return {...identity,name,date,text,url:identity?`https://x.com/${identity.author}/status/${identity.id}`:''};
+  }
+  function shotPalette(article){
+    const vars=getComputedStyle(root),text=ownedPart(article,POST_TEXT)||ownedPart(article,'[data-testid="User-Name"] span')||article;
+    const style=getComputedStyle(text);
+    return {
+      background:`rgb(${themeRGB.join(',')})`,text:style.color,font:style.fontFamily,
+      muted:vars.getPropertyValue('--xm-muted').trim()||'#536471',line:vars.getPropertyValue('--xm-line').trim()||'#cfd9de'
+    };
+  }
+  function element(tag,style,text){const node=document.createElement(tag);node.setAttribute('style',style);if(text)node.textContent=text;return node;}
+  const SHOT_FOOTER=112;
+  // A footer like a shared article card: the post's opening words, author and date, and a QR code to the post.
+  function shotFooter(details,palette,width,top,padding){
+    const footer=element('div',`position:absolute;left:0;top:${top}px;width:${width}px;height:${SHOT_FOOTER}px;box-sizing:border-box;padding:16px ${padding}px;border-top:1px solid ${palette.line};display:flex;align-items:center;gap:16px;font-family:${palette.font};color:${palette.text}`);
+    const info=element('div','flex:1;min-width:0;display:flex;flex-direction:column;gap:6px');
+    info.append(
+      element('div','font-size:15px;line-height:20px;font-weight:700;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere',details.text||`${details.name} 的貼文`),
+      element('div',`font-size:13px;line-height:16px;color:${palette.muted};white-space:nowrap;overflow:hidden;text-overflow:ellipsis`,[details.name,details.author&&`@${details.author}`].filter(Boolean).join(' ')+(details.date?` · ${details.date}`:'')),
+      element('div',`font-size:12px;line-height:16px;color:${palette.muted}`,'掃描 QR code 在 X 查看原文')
+    );
+    footer.append(info);
+    const grid=details.url&&qrMatrix(details.url);
+    if(grid){
+      const box=element('div','flex:none;width:80px;height:80px;box-sizing:border-box;padding:4px;border-radius:8px;background:#fff');
+      const svg=document.createElementNS(SVG_NS,'svg'),path=document.createElementNS(SVG_NS,'path');
+      svg.setAttribute('viewBox',`0 0 ${grid.length} ${grid.length}`);svg.setAttribute('width','72');svg.setAttribute('height','72');svg.setAttribute('shape-rendering','crispEdges');
+      let d='';grid.forEach((row,y)=>row.forEach((dark,x)=>{if(dark)d+=`M${x} ${y}h1v1h-1z`;}));
+      path.setAttribute('d',d);path.setAttribute('fill','#000');svg.append(path);box.append(svg);footer.append(box);
+    }
+    return footer;
+  }
+  // The whole post, or the thread down to it, stacked as on the page.
+  async function shootPosts(articles,main,footer){
+    const renderer=createShotRenderer(),palette=shotPalette(main);
+    const copies=articles.map(article=>renderer.copyArticle(article));
+    const width=Math.max(...copies.map(copy=>copy.width));
+    const frame=element('div','');
+    let top=0;
+    for(const copy of copies){
+      const slot=element('div',`position:absolute;left:0;top:${top}px;width:${copy.width}px;height:${copy.height}px;overflow:hidden`);
+      slot.append(copy.node);frame.append(slot);top+=copy.height;
+    }
+    if(footer){frame.append(shotFooter(postDetails(main),palette,width,top,16));top+=SHOT_FOOTER;}
+    frame.setAttribute('style',`position:relative;width:${width}px;height:${top}px;overflow:hidden;background:${palette.background}`);
+    renderer.noteFamily(palette.font);
+    return renderer.render(frame,width,top);
+  }
+  // A passage card: the author, then the selected lines with two lines above and below fading out.
+  async function shootExcerpt(article,{range,text},footer){
+    const renderer=createShotRenderer(),palette=shotPalette(article),details=postDetails(article);
+    const box=text.getBoundingClientRect(),style=getComputedStyle(text);
+    const lineHeight=parseFloat(style.lineHeight)||parseFloat(style.fontSize)*1.3||20;
+    const rects=[...range.getClientRects()].filter(rect=>rect.width>0&&rect.height>0);
+    if(!rects.length)throw Error('選取的文字目前沒有顯示在畫面上。');
+    const first=Math.max(box.top,Math.min(...rects.map(rect=>rect.top))-3),last=Math.min(box.bottom,Math.max(...rects.map(rect=>rect.bottom))+3);
+    // Two lines of text on each side, skipping the empty lines between paragraphs.
+    const lines=[];
+    const walker=document.createTreeWalker(text,NodeFilter.SHOW_TEXT);
+    for(let node=walker.nextNode();node;node=walker.nextNode()){
+      if(!node.data.trim())continue;
+      const whole=document.createRange();whole.selectNodeContents(node);
+      for(const rect of whole.getClientRects()){
+        if(rect.width<1||!rect.height||rect.bottom<=box.top||rect.top>=box.bottom)continue;
+        const line=lines.find(line=>Math.abs(line.top-rect.top)<lineHeight/2);
+        if(line){line.top=Math.min(line.top,rect.top);line.bottom=Math.max(line.bottom,rect.bottom);}else lines.push({top:rect.top,bottom:rect.bottom});
+      }
+    }
+    lines.sort((a,b)=>a.top-b.top);
+    const above=lines.filter(line=>line.bottom<=first+4).slice(-2),below=lines.filter(line=>line.top>=last-4).slice(0,2);
+    const top=Math.max(box.top,above.length?Math.min(first,above[0].top-3):first);
+    const bottom=Math.min(box.bottom,below.length?Math.max(last,below.at(-1).bottom+3):last);
+    const fadeTop=first-top,fadeBottom=bottom-last,height=Math.ceil(bottom-top),textWidth=Math.ceil(box.width);
+    const padding=28,width=textWidth+padding*2,header=40,gap=20;
+    const frame=element('div','');
+    const author=element('div',`position:absolute;left:${padding}px;top:${padding}px;width:${textWidth}px;height:${header}px;display:flex;align-items:center;gap:12px;font-family:${palette.font};color:${palette.text}`);
+    const avatar=ownedPart(article,'[data-testid="Tweet-User-Avatar"] img');
+    if(avatar)author.append(renderer.image(avatar.currentSrc||avatar.src,'width:40px;height:40px;border-radius:50%;object-fit:cover;flex:none'));
+    const names=element('div','min-width:0;display:flex;flex-direction:column');
+    names.append(
+      element('div','font-size:15px;line-height:20px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis',details.name),
+      element('div',`font-size:13px;line-height:16px;color:${palette.muted};white-space:nowrap;overflow:hidden;text-overflow:ellipsis`,[details.author&&`@${details.author}`,details.date].filter(Boolean).join(' · '))
+    );
+    author.append(names);
+    const fade=`linear-gradient(to bottom,transparent 0,#000 ${fadeTop}px,#000 ${height-fadeBottom}px,transparent ${height}px)`;
+    const view=element('div',`position:absolute;left:${padding}px;top:${padding+header+gap}px;width:${textWidth}px;height:${height}px;overflow:hidden;-webkit-mask-image:${fade};mask-image:${fade}`);
+    const copy=renderer.copyElement(text);
+    copy.style.position='absolute';copy.style.left='0';copy.style.top=`${box.top-top}px`;copy.style.width=`${textWidth}px`;
+    view.append(copy);frame.append(author,view);
+    let total=padding+header+gap+height+padding;
+    if(footer){frame.append(shotFooter(details,palette,width,total,padding));total+=SHOT_FOOTER;}
+    frame.setAttribute('style',`position:relative;width:${width}px;height:${total}px;overflow:hidden;background:${palette.background}`);
+    renderer.noteFamily(palette.font);
+    return renderer.render(frame,width,total);
+  }
+  async function capturePost(article,options){
+    if(options.excerpt)return shootExcerpt(article,options.excerpt,options.footer);
+    const articles=options.thread?[...threadParents(article),article]:[article];
+    if(options.fullText)for(const post of articles)await expandPost(post);
+    return shootPosts(articles,article,options.footer);
+  }
+
   function fetchImageBlob(url){
     return fetch(url,{credentials:'omit',mode:'cors'}).then(response=>{if(!response.ok)throw Error(response.status);return response.blob();}).catch(()=>new Promise((resolve,reject)=>{
       if(typeof GM_xmlhttpRequest!=='function'||!url.startsWith('https:')){reject(Error('fetch failed'));return;}
@@ -200,12 +374,13 @@
     const ICON_DONE='m9.5 18.5-6-6L5 11l4.5 4.5L20 5l1.5 1.5z';
     const ICON_ERROR='M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm-1 3h2v7h-2V7Zm0 9h2v2h-2v-2Z';
     const TITLE={copy:'截圖這則貼文並複製；按住 Shift 再點改為下載',download:'截圖這則貼文並下載 PNG',both:'截圖這則貼文，複製並下載 PNG'};
+    const HINT='。先選取文字可只截那一段；按住 Alt 再點可選這次的截圖方式';
     function setIcon(button,shape){const path=button.querySelector('svg path');if(path&&path.getAttribute('d')!==shape)path.setAttribute('d',shape);}
     function reset(button){
       if(button.disabled)return;
       button.removeAttribute('data-xm-download-error');button.removeAttribute('data-xm-shot-result');setIcon(button,ICON_CAMERA);
       // Writing an unchanged title still queues a mutation, and the page observer would answer it.
-      const title=TITLE[settings.screenshotAction]||TITLE.copy,output=button.querySelector('.xm-media-result');
+      const title=(TITLE[settings.screenshotAction]||TITLE.copy)+HINT,output=button.querySelector('.xm-media-result');
       if(button.title!==title)button.title=title;
       if(button.getAttribute('aria-label')!=='截圖貼文')button.setAttribute('aria-label','截圖貼文');
       if(output.textContent)output.textContent='';
@@ -215,18 +390,69 @@
       // Handing the clipboard a promise keeps the click's user activation while the picture is drawn.
       return navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);
     }
+    // Alt+click: choose this capture's options and whether to copy or download.
+    function pickOptions(anchor,article,options,selection){
+      return new Promise(resolve=>{
+        const rows=[
+          selection&&['excerpt','只截選取的段落'],
+          threadParents(article).length&&['thread','包含被回覆的貼文'],
+          showMoreButton(article)&&['fullText','先展開全文'],
+          ['footer','加上 QR code 資訊卡']
+        ].filter(Boolean);
+        const menu=document.createElement('div');
+        menu.className='xm-quality-menu xm-shot-menu';menu.setAttribute('role','dialog');menu.setAttribute('aria-label','截圖選項');
+        for(const [key,label] of rows){
+          const row=document.createElement('label'),box=document.createElement('input'),text=document.createElement('span');
+          box.type='checkbox';box.dataset.option=key;box.checked=key==='excerpt'?!!options.excerpt:!!options[key];text.textContent=label;
+          row.append(box,text);menu.append(row);
+        }
+        const buttons=document.createElement('div');buttons.className='xm-shot-actions';
+        buttons.innerHTML='<button type="button" data-action="copy">複製</button><button type="button" data-action="download">下載</button>';
+        menu.append(buttons);
+        const sync=()=>{const excerpt=menu.querySelector('[data-option="excerpt"]')?.checked;for(const key of ['thread','fullText']){const box=menu.querySelector(`[data-option="${key}"]`);if(box)box.disabled=!!excerpt;}};
+        menu.addEventListener('change',sync);sync();
+        const finish=choice=>{
+          menu.remove();document.removeEventListener('keydown',onKey,true);document.removeEventListener('pointerdown',onOutside,true);
+          resolve(choice);
+        };
+        const onKey=event=>{if(event.key==='Escape'){event.preventDefault();finish(null);anchor.focus();}};
+        const onOutside=event=>{if(!menu.contains(event.target)&&event.target!==anchor)finish(null);};
+        buttons.addEventListener('click',event=>{
+          const choice=event.target.closest('button[data-action]');
+          if(!choice)return;
+          event.preventDefault();event.stopPropagation();
+          const checked=key=>!!menu.querySelector(`[data-option="${key}"]`)?.checked;
+          finish({action:choice.dataset.action,options:{excerpt:checked('excerpt')?selection:null,thread:checked('thread'),fullText:checked('fullText'),footer:checked('footer')}});
+        });
+        document.body.append(menu);
+        const rect=anchor.getBoundingClientRect(),height=menu.offsetHeight;
+        const top=rect.bottom+4+height>innerHeight?Math.max(4,rect.top-4-height):rect.bottom+4;
+        menu.style.cssText=`position:fixed;left:${Math.round(Math.min(rect.left,innerWidth-menu.offsetWidth-4))}px;top:${Math.round(top)}px;z-index:100000;`;
+        document.addEventListener('keydown',onKey,true);document.addEventListener('pointerdown',onOutside,true);
+        menu.querySelector('button[data-action]')?.focus();
+      });
+    }
     function makeButton(article,post,native){
       const button=makePostAction(native,ICON_CAMERA);button.dataset.xmScreenshot=post.id;
       const output=button.querySelector('.xm-media-result');
-      let timer=0;reset(button);
+      let timer=0,held=null;reset(button);
+      // Clicking can clear a selection, so remember it as the press starts.
+      button.addEventListener('pointerdown',()=>{held=postSelection(article);},true);
       button.addEventListener('click',async event=>{
         event.preventDefault();event.stopPropagation();
+        const selection=held||postSelection(article);held=null;
         if(button.disabled||!getEnabled())return;
         const current=postIdentity(article);if(!current)return;
-        const action=event.shiftKey?'download':settings.screenshotAction;
+        let action=event.shiftKey?'download':settings.screenshotAction;
+        let options={excerpt:settings.screenshotExcerpt?selection:null,thread:settings.screenshotThread,fullText:settings.screenshotFullText,footer:settings.screenshotFooter};
+        if(event.altKey){
+          const picked=await pickOptions(button,article,options,selection);
+          if(!picked)return;
+          ({action,options}=picked);
+        }
         clearTimeout(timer);button.removeAttribute('data-xm-download-error');
         button.disabled=true;button.setAttribute('aria-busy','true');output.textContent='…';button.title='正在截圖…';
-        const blob=capturePost(article);
+        const blob=capturePost(article,options);
         let message;
         try{
           let copied=false;

@@ -299,7 +299,13 @@
       $('#download-template-preview').textContent=`預覽：${downloadFilenamePreview(value)}`;
     });
   }
-  toggles('#media-screenshot', [['postScreenshot','在貼文操作列顯示截圖按鈕','把整則貼文轉成 PNG，保留目前的主題與字型']]);
+  toggles('#media-screenshot', [
+    ['postScreenshot','在貼文操作列顯示截圖按鈕','把整則貼文轉成 PNG，保留目前的主題與字型。按住 Alt 再點，可只為這次挑選下面的選項'],
+    ['screenshotThread','包含被回覆的貼文','回覆會連同畫面上與它相連的上方貼文一起截圖'],
+    ['screenshotFullText','先展開全文','有「顯示更多」時先展開再截圖；關閉則截取目前顯示的未展開版本'],
+    ['screenshotExcerpt','選取文字時只截那一段','保留上下各兩行並漸隱，做成摘錄卡片'],
+    ['screenshotFooter','加上 QR code 資訊卡','底部顯示貼文開頭、作者與日期，掃描 QR code 可開啟原文'],
+  ]);
   {
     const fieldset=document.createElement('fieldset');
     fieldset.innerHTML='<legend>按下截圖後</legend><label class="option"><span><span>複製到剪貼簿</span><small>按住 Shift 再點改為下載</small></span><input type="radio" name="screenshotAction" data-key="screenshotAction" value="copy"></label><label class="option"><span>下載 PNG</span><input type="radio" name="screenshotAction" data-key="screenshotAction" value="download"></label><label class="option"><span>複製並下載</span><input type="radio" name="screenshotAction" data-key="screenshotAction" value="both"></label>';
