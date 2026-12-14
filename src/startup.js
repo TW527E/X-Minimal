@@ -41,7 +41,7 @@
         chatStyle=document.createElement('style');
         chatStyle.textContent='[data-xm-ui-floating]{border-color:transparent!important;border-radius:var(--xm-floating-radius,16px)!important}:host([data-xm-chat-active]) [data-xm-chat-fade]{background-image:none!important}[data-xm-ui-glass]{position:relative;isolation:isolate;background:rgb(var(--xm-rgb) / var(--xm-sidebar-opacity))!important;backdrop-filter:blur(var(--xm-sidebar-blur))}[data-xm-ui-glass]:is([data-xm-glass-renderer=webgl],[data-xm-glass-renderer=blur],[data-xm-glass-renderer=solid]){background:transparent!important;backdrop-filter:none!important}[data-xm-ui-clear]{background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}';
         chatRoot.append(chatStyle);
-        chatObserver=new MutationObserver(()=>{updateUtilityGlass(true);updateInterfaceGlass();schedule();});
+        chatObserver=new MutationObserver(()=>guard('observer:chat',()=>{updateUtilityGlass(true);updateInterfaceGlass();schedule();}));
         chatObserver.observe(chatRoot,{childList:true,subtree:true,attributes:true,attributeFilter:['data-open','hidden','aria-hidden']});
       }
     }
@@ -176,6 +176,6 @@
   }
   if(document.body)boot();
   else{
-    const bodyWatch=new MutationObserver(()=>{if(document.body){bodyWatch.disconnect();boot();}});
+    const bodyWatch=new MutationObserver(()=>guard('observer:boot',()=>{if(document.body){bodyWatch.disconnect();boot();}}));
     bodyWatch.observe(root,{childList:true});
   }

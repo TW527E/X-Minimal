@@ -188,9 +188,10 @@
   }
   function postActionSlot(article){
     const groups=[...article.querySelectorAll('[role="group"]')].filter(group=>ownsPostContent(article,group)&&!group.querySelector('[role="slider"]'));
-    const actions=groups.find(group=>group.querySelector('[data-engagement-action],[data-testid="reply"],[data-testid="like"]'))||groups.at(-1);
-    const native=actions&&[...actions.querySelectorAll(`button:not(${OWN_POST_ACTIONS})`)].filter(element=>ownsPostContent(article,element)).at(-1);
-    return {actions,native};
+    const actions=groups.find(group=>group.querySelector('[data-engagement-action],[data-testid="reply"],[data-testid="like"]'))||groups.at(-1)||null;
+    const native=actions&&[...actions.querySelectorAll(`button:not(${OWN_POST_ACTIONS}),[role="button"]:not(${OWN_POST_ACTIONS})`)].filter(element=>ownsPostContent(article,element)).at(-1)||null;
+    // Fail open when no recognizable action bar exists so buttons are never appended directly to an article.
+    return actions&&native?{actions,native}:{actions:null,native:null};
   }
   // A round icon button styled like X's own actions; in the xds layout it copies the native pill.
   function makePostAction(native,shape){
@@ -213,10 +214,12 @@
     if(button.style.getPropertyValue('--xm-action-muted')!==cached.color)button.style.setProperty('--xm-action-muted',cached.color);
   }
   function placePostAction(article,button,{actions,native}){
+    if(!actions)return false;
     tintPostAction(button,native);
     const tail=native?.parentElement;
-    const destination=button.hasAttribute('data-xm-native-action')&&tail!==actions&&getComputedStyle(tail).display.includes('flex')?tail:actions||article;
+    const destination=button.hasAttribute('data-xm-native-action')&&tail!==actions&&getComputedStyle(tail).display.includes('flex')?tail:actions;
     destination.append(button);
+    return true;
   }
 
   function createMediaDownloader(getEnabled) {
@@ -379,6 +382,7 @@
         for(const previous of buttons)if(previous!==button)previous.remove();
         if(!post){button?.remove();mediaArticleCache.set(article,{sig,button:null,native:null,history:downloadHistory,post:null});continue;}
         const slot=postActionSlot(article);
+        if(!slot.actions){button?.remove();mediaArticleCache.set(article,{sig,button:null,native:null,history:downloadHistory,post:null});continue;}
         if(button){decorate(button,post);tintPostAction(button,slot.native);}
         else{button=makeButton(article,post,slot.native);placePostAction(article,button,slot);}
         mediaArticleCache.set(article,{sig,button,native:slot.native,history:downloadHistory,post});

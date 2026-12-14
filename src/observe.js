@@ -91,7 +91,7 @@
   // Starts once <body> exists: X's content, <body> and <head> changes.
   function observePage(){
     // Observe X's changing content, not the attributes this script writes itself.
-    new MutationObserver(records=>{
+    new MutationObserver(records=>guard('observer:body',()=>{
       if(document.hidden){pendingVisibleRefresh=true;return;}
       let shareDirty=false,glassDirty=false;
       const checkGlass=settings.enabled&&settings.sidebarMode!=='solid';
@@ -104,36 +104,36 @@
           if(!target?.closest('article')){
             for(const node of record.addedNodes){
               if(!(node instanceof Element))continue;
-              if(node.matches('[data-testid="inlinePrompt"]')||node.querySelector('[data-testid="inlinePrompt"]'))markPrompts(node);
+              if(node.matches('[data-testid="inlinePrompt"]')||node.querySelector('[data-testid="inlinePrompt"]'))guard('observer:prompts',()=>markPrompts(node));
               if(checkGlass&&!glassDirty&&!node.matches('article')&&(isGlassCandidate(node)||!node.matches(CELL)&&[...node.querySelectorAll(INTERFACE_GLASS)].some(isGlassCandidate)))glassDirty=true;
             }
           }
         }
       }
-      if(shareDirty||glassDirty)updateShareMenu();
+      if(shareDirty||glassDirty)guard('observer:shareMenu',()=>updateShareMenu());
       // Apply popup material in the mutation microtask, before its first paint.
-      if(glassDirty)updateInterfaceGlass();
+      if(glassDirty)guard('observer:interfaceGlass',()=>updateInterfaceGlass());
       schedule(records);
-    }).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['data-open','hidden','aria-hidden','aria-expanded','href','data-href','datetime']});
-    new MutationObserver(schedule).observe(document.body,{attributes:true,attributeOldValue:true,attributeFilter:['style','class']});
-    if(document.head)new MutationObserver(schedule).observe(document.head,{childList:true,characterData:true,subtree:true});
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&pendingVisibleRefresh){pendingVisibleRefresh=false;schedule();}});
+    })).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['data-open','hidden','aria-hidden','aria-expanded','href','data-href','datetime']});
+    new MutationObserver(records=>guard('observer:bodyAttr',()=>schedule(records))).observe(document.body,{attributes:true,attributeOldValue:true,attributeFilter:['style','class']});
+    if(document.head)new MutationObserver(records=>guard('observer:head',()=>schedule(records))).observe(document.head,{childList:true,characterData:true,subtree:true});
+    document.addEventListener('visibilitychange',()=>guard('event:visibility',()=>{if(!document.hidden&&pendingVisibleRefresh){pendingVisibleRefresh=false;schedule();}}));
   }
-  new MutationObserver(records=>{
+  new MutationObserver(records=>guard('observer:root',()=>{
     // X hydration replaces the root attributes after document-end.
     if(root.dataset.xmEnabled!==String(settings.enabled)||root.style.getPropertyValue('--xm-width')!==`${settings.width}px`){apply();if(booted)updateTheme();}
     schedule(records);
-  }).observe(root,{attributes:true,attributeOldValue:true,attributeFilter:['data-theme','class','style','data-xm-enabled']});
-  window.addEventListener('popstate',schedule);
-  window.addEventListener('pageshow',schedule);
-  window.addEventListener('resize',schedule);
-  document.addEventListener('load',event=>{
+  })).observe(root,{attributes:true,attributeOldValue:true,attributeFilter:['data-theme','class','style','data-xm-enabled']});
+  window.addEventListener('popstate',()=>guard('event:popstate',()=>schedule()));
+  window.addEventListener('pageshow',()=>guard('event:pageshow',()=>schedule()));
+  window.addEventListener('resize',()=>guard('event:resize',()=>schedule()));
+  document.addEventListener('load',event=>guard('event:mediaLoad',()=>{
     if(!settings.enabled||!(settings.mediaDownloadEnabled||settings.imageGrid))return;
     if(!(event.target instanceof HTMLImageElement&&event.target.src.includes('pbs.twimg.com/media/')))return;
     const cell=event.target.closest(CELL);
     const primary=markedPrimary?.isConnected?markedPrimary:document.querySelector('[data-xm-primary]');
     if(cell&&location.pathname===lastRoute&&primary?.contains(cell))queueCells([cell]);
-  },true);
+  }),true);
   if(typeof GM_registerMenuCommand==='function')GM_registerMenuCommand('X 極簡設定',openSettings);
   if(typeof GM_addValueChangeListener==='function'){
     GM_addValueChangeListener(KEY,(_key,_old,value,remote)=>{if(remote){imageRequest++;const next=normalize(value),reset=next.liquidTier!==settings.liquidTier,resetSidebar=next.sidebarTier!==settings.sidebarTier;settings=next;if(reset)liquid?.resetPerformance();if(resetSidebar){for(const effect of sidebarLiquids)effect.controller.resetPerformance();for(const record of interfaceGlass.values())record.controller.resetPerformance();}apply();refresh();updateVideoAudio();syncUI();}});

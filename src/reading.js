@@ -79,7 +79,7 @@
   }
   function ensurePostTimeWatch(){
     if(timeWatch)return;
-    timeWatch=new MutationObserver(records=>{
+    timeWatch=new MutationObserver(records=>guard('observer:postTime',()=>{
       if(timeWriting||!postTimeModeActive())return;
       for(const record of records){
         if(record.type!=='characterData')continue;
@@ -88,7 +88,7 @@
         if(shouldFormatPostTime(time.getAttribute('datetime')))applyPostTime(time);
         else restorePostTime(time);
       }
-    });
+    }));
     timeWatch.observe(document.body,{characterData:true,subtree:true});
   }
   function ensurePostTimeTick(){
@@ -97,11 +97,11 @@
     if(!postTimeModeActive())return;
     ensurePostTimeWatch();
     if(settings.postTimeMode!=='mixed')return;
-    timeTick=setInterval(()=>{
+    timeTick=setInterval(()=>guard('timer:postTime',()=>{
       if(document.hidden)return;
       const primary=document.querySelector('[data-xm-primary]');
       if(primary)scanPostTimes(primary);
-    },60000);
+    }),60000);
   }
 
   function mediaPhotosInArticle(article){
@@ -233,9 +233,9 @@
   function installReadingFeatures(){
     if(installReadingFeatures.ready)return;
     installReadingFeatures.ready=true;
-    document.addEventListener('click',onTcoClick,true);
-    document.addEventListener('auxclick',onTcoClick,true);
-    document.addEventListener('contextmenu',onOrigImageMenu,true);
+    document.addEventListener('click',event=>guard('event:tcoClick',()=>onTcoClick(event)),true);
+    document.addEventListener('auxclick',event=>guard('event:tcoClick',()=>onTcoClick(event)),true);
+    document.addEventListener('contextmenu',event=>guard('event:origImageMenu',()=>onOrigImageMenu(event)),true);
     ensurePostTimeTick();
   }
   installReadingFeatures.ready=false;

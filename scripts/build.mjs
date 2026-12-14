@@ -16,6 +16,7 @@ const read = (path) => readFileSync(root + path, "utf8");
 // Order matters: later parts use the bindings earlier ones declare.
 export const PARTS = [
   "core",         // storage keys, defaults, settings normalization, page roots
+  "resilience",   // error isolation, anchor fallback chains, fail-open health checks
   "settings-ui",  // the settings dialog: markup, navigation, commit, open and close
   "video",        // video volume memory
   "background",   // background image picking and import/export
