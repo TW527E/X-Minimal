@@ -9690,7 +9690,11 @@ void main() {
     const key=`${themeRGB.join(' ')}|${root.dataset.xmReading||''}|${icon.closest('[data-xm-reading-color]')?.getAttribute('data-xm-reading-color')||''}|${icon.getAttribute('class')||''}|${icon.style.color}|${native.getAttribute('class')||''}`;
     let cached=actionColorCache.get(native);
     if(!cached||cached.key!==key){
-      cached={key,color:getComputedStyle(icon).color};
+      // Under reading colours X's icon eases from its own grey to the reading colour, so a computed
+      // read right after marking catches the old grey. Use the same variable the icon ends on instead.
+      const role=root.dataset.xmReading&&icon.closest('[data-xm-primary] [data-xm-reading-color]')?.getAttribute('data-xm-reading-color');
+      const variable={primary:'--xm-reading-text',secondary:'--xm-reading-muted',tertiary:'--xm-reading-tertiary'}[role];
+      cached={key,color:variable?`var(${variable})`:getComputedStyle(icon).color};
       actionColorCache.set(native,cached);
     }
     if(button.style.getPropertyValue('--xm-action-muted')!==cached.color)button.style.setProperty('--xm-action-muted',cached.color);
