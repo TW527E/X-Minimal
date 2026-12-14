@@ -144,7 +144,7 @@
   try { const value=GM_getValue(AUDIO_KEY,null);if(validVolume(value))videoVolume=value; }
   catch { storageError='讀取影片音量失敗，暫用播放器原始音量。'; }
   let syncMeta=loadSyncMeta(),syncConfig=loadSyncConfig(),syncMessage='';
-  const knownVideos=new WeakSet(),videoWrites=new WeakMap(),videoGestures=new WeakMap();
+  const knownVideos=new WeakSet(),videoWrites=new WeakMap();
   const root = document.documentElement;
   // The script starts at document-start: the stylesheet and wallpaper go in before X paints, the rest waits for <body>.
   let initialBackground = '', booted = false;

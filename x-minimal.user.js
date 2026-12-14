@@ -5753,7 +5753,7 @@ void main() {
   try { const value=GM_getValue(AUDIO_KEY,null);if(validVolume(value))videoVolume=value; }
   catch { storageError='讀取影片音量失敗，暫用播放器原始音量。'; }
   let syncMeta=loadSyncMeta(),syncConfig=loadSyncConfig(),syncMessage='';
-  const knownVideos=new WeakSet(),videoWrites=new WeakMap(),videoGestures=new WeakMap();
+  const knownVideos=new WeakSet(),videoWrites=new WeakMap();
   const root = document.documentElement;
   // The script starts at document-start: the stylesheet and wallpaper go in before X paints, the rest waits for <body>.
   let initialBackground = '', booted = false;
@@ -5992,10 +5992,10 @@ void main() {
           <div class="buttons"><button type="button" class="action" id="history-more" hidden>顯示更多</button></div>
           <button type="button" class="link-row danger" id="history-clear" hidden><span><span>清空下載紀錄</span><small>已下載的檔案不受影響，之後再按下載會重新下載</small></span></button>
         </div></section>
-        <section id="audio-section" data-toc="影片音量" data-summary="音量記憶、音量平衡" data-icon="M4 9h4l5-4v14l-5-4H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"><h2>影片音量</h2><p class="description">沿用你的音量曲線與平衡算法。首頁自動播放保留 X 的靜音設定。</p><div class="fields">
-          <label class="row"><span><span>記憶影片音量</span><small>播放器調整的音量會套用到後續影片</small></span><input type="checkbox" data-key="rememberVideoVolume"></label>
+        <section id="audio-section" data-toc="影片音量" data-summary="音量記憶、音量平衡" data-icon="M4 9h4l5-4v14l-5-4H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"><h2>影片音量</h2><p class="description">首頁自動播放保留 X 的靜音設定；靜音與取消靜音不會改變記住的音量。</p><div class="fields">
+          <label class="row"><span><span>記憶影片音量</span><small>用播放器的音量滑桿調整後，之後的影片都用這個音量。X 自己換回的音量會被改回來。</small></span><input type="checkbox" data-key="rememberVideoVolume"></label>
           <label class="field slider">記憶音量<span class="range"><input id="video-volume" type="range" min="0" max="100" step="0.1"><output></output></span></label>
-          <label class="row"><span><span>音量平衡</span><small>減少影片之間的大小聲差異，音訊在本機處理</small></span><input type="checkbox" data-key="balanceVideoAudio"></label>
+          <label class="row"><span><span>音量平衡</span><small>把每支影片調到相近的響度：太大聲的立刻壓低，太小聲的最多提高 12 dB，並防止破音。用瀏覽器內建的音訊節點在本機處理。</small></span><input type="checkbox" data-key="balanceVideoAudio"></label>
           <p class="note" id="audio-state" role="status">播放影片後啟用音量平衡。</p>
           <p class="note">音量會存進 Tampermonkey。滑桿採三次方曲線，低音量更容易微調；50% 對應 12.5% 原始增益。</p>
         </div></section>
@@ -6345,8 +6345,15 @@ void main() {
     input.disabled=!settings.enabled||!settings.rememberVideoVolume;
     input.nextElementSibling.textContent=`${Number(percent.toFixed(1))}%`;
   }
+  // X sets each player to its own stored volume (on load, and again when you unmute). The remembered volume wins,
+  // but if X keeps rewriting one video several times a second the script stops for a moment instead of fighting it.
+  const VOLUME_GESTURE_MS=1500,volumeGuards=new WeakMap();
   function restoreVideoVolume(video){
-    if(!settings.enabled||!settings.rememberVideoVolume||videoVolume===null||video.volume===videoVolume)return;
+    if(!settings.enabled||!settings.rememberVideoVolume||videoVolume===null)return;
+    if(Math.abs(video.volume-videoVolume)<0.001||Date.now()-volumeGesture<VOLUME_GESTURE_MS)return;
+    const now=Date.now();let guard=volumeGuards.get(video);
+    if(!guard||now-guard.at>1000){guard={at:now,count:0};volumeGuards.set(video,guard);}
+    if(++guard.count>4)return;
     videoWrites.set(video,videoVolume);video.volume=videoVolume;
   }
   function saveVideoVolume(value,track=true){
@@ -6365,17 +6372,17 @@ void main() {
       audioBalance?.attach(video);
       if(knownVideos.has(video))continue;
       knownVideos.add(video);restoreVideoVolume(video);
-      for(const name of ['loadedmetadata','emptied','play'])video.addEventListener(name,()=>{
-        if(name!=='play')videoGestures.delete(video);
-        restoreVideoVolume(video);
-      });
+      for(const name of ['loadedmetadata','play'])video.addEventListener(name,()=>restoreVideoVolume(video));
       video.addEventListener('volumechange',()=>{
         if(!settings.enabled||!settings.rememberVideoVolume)return;
-        if(videoWrites.get(video)===video.volume)return;
-        videoWrites.delete(video);
-        if(Date.now()-Math.max(videoGestures.get(video)||0,volumeGesture)<2000){
-          if(!saveVideoVolume(video.volume))restoreVideoVolume(video);
-        }else restoreVideoVolume(video);
+        const written=videoWrites.get(video);
+        if(written!==undefined&&Math.abs(written-video.volume)<0.001){videoWrites.delete(video);return;}
+        // Muting and unmuting keep the level; only the level itself is remembered.
+        if(videoVolume!==null&&Math.abs(video.volume-videoVolume)<0.001)return;
+        // Only a change made on a volume control counts as the user's choice. Clicks elsewhere on the player
+        // (unmute, play) let X apply its own stored level, which is put back to the remembered one.
+        if(Date.now()-volumeGesture<VOLUME_GESTURE_MS){if(!saveVideoVolume(video.volume))restoreVideoVolume(video);}
+        else restoreVideoVolume(video);
       });
     }
     if(videos.length||scope===document)audioBalance?.update();
@@ -6385,7 +6392,7 @@ void main() {
     audioBalance?.update();
   }
   // X can render its volume slider in a deep tree or a separate popup outside the player.
-  let draggingVideos=[],draggingVolume=false,volumeGesture=0;
+  let draggingVolume=false,volumeGesture=0;
   function isVolumeControl(element){
     if(!element.matches('[role="slider"],input[type="range"],[data-testid*="volume" i]'))return false;
     const labelled=(element.getAttribute('aria-labelledby')||'').split(/\s+/).map(id=>document.getElementById(id)?.textContent||'').join(' ');
@@ -6396,23 +6403,12 @@ void main() {
     if(name!=='wheel'&&document.querySelector('video'))audioBalance?.resume();
     const path=event.composedPath().filter(element=>element instanceof Element);
     if(path.includes(host))return;
-    if(name==='pointerdown'){draggingVideos=[];draggingVolume=false;}
-    if(path.some(isVolumeControl)){
-      volumeGesture=Date.now();if(name==='pointerdown')draggingVolume=true;return;
-    }
-    if(path.some(element=>element.matches('[role="slider"],input[type="range"]')))return;
-    for(const target of path){
-      if(target.matches('main,body,html'))break;
-      const videos=target.matches('video')?[target]:[...target.querySelectorAll('video')];
-      if(videos.length){for(const video of videos)videoGestures.set(video,Date.now());if(name==='pointerdown')draggingVideos=videos;break;}
-      if(target.matches('article'))break;
-    }
+    if(name==='pointerdown')draggingVolume=false;
+    if(path.some(isVolumeControl)){volumeGesture=Date.now();if(name==='pointerdown')draggingVolume=true;}
   },{capture:true,passive:true});
-  document.addEventListener('pointermove',event=>{
-    if(event.isTrusted&&event.buttons){if(draggingVolume)volumeGesture=Date.now();for(const video of draggingVideos)videoGestures.set(video,Date.now());}
-  },{capture:true,passive:true});
+  document.addEventListener('pointermove',event=>{if(event.isTrusted&&event.buttons&&draggingVolume)volumeGesture=Date.now();},{capture:true,passive:true});
   for(const name of ['pointerup','pointercancel'])document.addEventListener(name,event=>{
-    if(event.isTrusted){if(draggingVolume)volumeGesture=Date.now();for(const video of draggingVideos)videoGestures.set(video,Date.now());draggingVideos=[];draggingVolume=false;}
+    if(event.isTrusted&&draggingVolume){volumeGesture=Date.now();draggingVolume=false;}
   },{capture:true,passive:true});
   $('#video-volume').addEventListener('input',event=>{
     if(saveVideoVolume((Number(event.target.value)/100)**3))status('影片音量已儲存至 Tampermonkey');
@@ -8406,81 +8402,29 @@ void main() {
       dispose(){disposed=true;detach();}
     };
   }
-  // Audio balancing adapted from TW527E/bilibili-youtube-volume (MIT, Copyright 2026 TW527E).
+  // Loudness balancing built from the browser's own audio nodes. Nothing runs on the audio path in script:
+  // no worklet (X's content policy can refuse one) and no ScriptProcessor (it crackles whenever the page is busy).
+  // Each video plays through source → gain → limiter → speakers. A K-weighted copy of the source goes to an
+  // analyser that is read ten times a second to estimate loudness and steer the gain towards one level.
+  // The element's own volume is applied before the source (checked in Chromium: volume 0.5 halves the level),
+  // so loudness is measured as if at full volume and the player's volume still works as usual on top.
   function createAudioBalance(getEnabled, onState = () => {}) {
-    class BalanceDSP {
-      constructor() {
-        this.power = 0;
-        this.gain = 1;
-        this.compression = 1;
-        this.mix = 0;
-      }
-      process(input, output, volume, enabled, rate) {
-        if (!input.length || !output.length) return;
-        const frames = output[0].length;
-        if (volume === 0) {
-          output.forEach(channel => channel.fill(0));
-          this.power = 0;
-          this.gain = this.compression = 1;
-          return;
-        }
-        const dt = frames / rate;
-        let power = 0;
-        for (const channel of input) for (const sample of channel) power += (sample / volume) ** 2;
-        power /= frames * input.length;
-        this.power += (power - this.power) * (1 - Math.exp(-dt / 0.3));
-        const rms = Math.sqrt(this.power);
-        const target = Math.sqrt(power) < 0.01 || rms < 0.01 ? 1 : Math.max(0.125, Math.min(4, 0.126 / rms));
-        this.gain += (target - this.gain) * (1 - Math.exp(-dt / (target < this.gain ? 0.15 : 2)));
-        const attack = 1 - Math.exp(-1 / rate / 0.003);
-        const release = 1 - Math.exp(-1 / rate / 0.25);
-        const fade = 1 - Math.exp(-1 / rate / 0.015);
-        for (let i = 0; i < frames; i++) {
-          let peak = 0;
-          for (const channel of input) peak = Math.max(peak, Math.abs(channel[i] / volume * this.gain));
-          const reduction = peak > 0.251 ? (0.251 / peak) ** 0.75 : 1;
-          this.compression += (reduction - this.compression) *
-            (reduction < this.compression ? attack : release);
-          this.mix += ((enabled ? 1 : 0) - this.mix) * fade;
-          if (!enabled && this.mix < 0.00001) this.mix = 0;
-          for (let ch = 0; ch < output.length; ch++) {
-            const original = input[Math.min(ch, input.length - 1)][i];
-            const processed = Math.max(-0.49, Math.min(0.49,
-              original / volume * this.gain * this.compression)) * volume;
-            output[ch][i] = original + (processed - original) * this.mix;
-          }
-        }
-      }
-    }
-
-    function registerBalanceWorklet(DSP) {
-      class BalanceProcessor extends AudioWorkletProcessor {
-        static get parameterDescriptors() {
-          return [
-            { name: 'enabled', defaultValue: 0, automationRate: 'k-rate' },
-            { name: 'volume', defaultValue: 1, minValue: 0, maxValue: 1, automationRate: 'k-rate' }
-          ];
-        }
-        constructor() {
-          super();
-          this.dsp = new DSP();
-          this.stopped = false;
-          this.port.onmessage = event => { if (event.data === 'stop') this.stopped = true; };
-        }
-        process(inputs, outputs, parameters) {
-          if (this.stopped) return false;
-          this.dsp.process(inputs[0], outputs[0], parameters.volume[0], parameters.enabled[0] > 0.5, sampleRate);
-          return true;
-        }
-      }
-      registerProcessor('x-minimal-volume-balance', BalanceProcessor);
-    }
-
+    const TARGET = -16;            // LUFS-like level every video is steered to
+    const MAX_BOOST = 12;          // dB, quiet videos are raised at most this much
+    const MAX_CUT = -15;           // dB, loud videos are lowered at most this much
+    const SILENCE = -60;           // blocks below this are silence and are not measured
+    const RELATIVE_GATE = 15;      // blocks this far under the running level are pauses, not program
+    const LIMIT = -1.5;            // dBFS ceiling of the limiter
+    const RATIO = 20;
+    // DynamicsCompressorNode adds a fixed make-up gain (Web Audio spec); take it back out of our gain.
+    const MAKEUP = -0.6 * (LIMIT + (0 - LIMIT) / RATIO);
+    const events = ['loadeddata', 'play', 'playing', 'pause', 'volumechange', 'emptied'];
     const byVideo = new WeakMap();
     const entries = new Set();
-    const events = ['loadeddata', 'play', 'playing', 'volumechange', 'emptied'];
-    let context = null, initialising = null, backend = 'idle', initError = '', lastState = '';
-    let disposed = false, captured = false;
+    let context = null, backend = 'idle', initError = '', lastState = '', disposed = false, timer = 0, buffer = null;
+
+    const db = power => 10 * Math.log10(power);
+    const amplitude = decibels => 10 ** (decibels / 20);
 
     function report() {
       const attached = [...entries];
@@ -8488,20 +8432,18 @@ void main() {
       const state = {
         backend,
         enabled,
-        active: attached.filter(entry => entry.processor && entry.routed && !entry.error && enabled).length,
+        active: attached.filter(entry => entry.routed && !entry.error && enabled).length,
         attached: attached.length,
-        pending: attached.filter(entry => entry.pending).length,
-        waitingGesture: enabled && Boolean(context) && context.state !== 'running' && context.state !== 'closed',
+        pending: 0,
+        waitingGesture: enabled && Boolean(context) && context.state !== 'running' && context.state !== 'closed' && attached.some(eligible),
         unsafe: attached.filter(entry => entry.video.readyState >= 2 && !safeMedia(entry.video)).length,
         error: initError || attached.find(entry => entry.error)?.error || ''
       };
       const key = JSON.stringify(state);
-      if (key !== lastState) {
-        lastState = key;
-        onState(state);
-      }
+      if (key !== lastState) { lastState = key; onState(state); }
     }
 
+    // A cross-origin source without CORS plays as silence once routed through Web Audio, so it is left alone.
     function safeMedia(video) {
       if (!video.currentSrc || video.readyState < 2) return false;
       try {
@@ -8512,146 +8454,134 @@ void main() {
 
     function eligible(entry) {
       const video = entry.video;
-      return video.isConnected && safeMedia(video) &&
-        (entry.source || (!video.paused && !video.muted && video.volume > 0));
+      return video.isConnected && safeMedia(video) && (entry.source || (!video.paused && !video.muted && video.volume > 0));
     }
 
-    function initialise() {
-      if (initialising) return initialising;
-      initialising = (async () => {
-        let url;
-        try {
-          const Context = window.AudioContext || window.webkitAudioContext;
-          if (!Context) throw new Error('瀏覽器不支援網頁音訊處理');
-          context = new Context();
-          context.addEventListener('statechange', () => {
-            report();
-            if (!disposed && context.state === 'running') update();
-          });
-          backend = 'pending';
-          report();
-          if (context.audioWorklet && window.AudioWorkletNode) {
-            try {
-              url = URL.createObjectURL(new Blob([
-                `(${registerBalanceWorklet.toString()})(${BalanceDSP.toString()});`
-              ], { type: 'text/javascript' }));
-              await context.audioWorklet.addModule(url);
-              backend = 'worklet';
-            } catch {
-              // X's script-src can reject blob worklets; keep its CSP and use the same DSP locally.
-            } finally {
-              if (url) URL.revokeObjectURL(url);
-            }
-          }
-          if (backend !== 'worklet') {
-            if (!context.createScriptProcessor) throw new Error('瀏覽器沒有可用的相容音量處理器');
-            backend = 'compat';
-          }
-        } catch (error) {
-          backend = 'unsupported';
-          initError = error.message || '目前無法啟用音量平衡';
-          if (context && !captured) context.close().catch(() => {});
-        }
-        report();
-        return backend === 'worklet' || backend === 'compat';
-      })();
-      return initialising;
-    }
-
-    function direct(entry) {
-      if (entry.source) {
-        try { entry.source.disconnect(); } catch { /* It may already be disconnected. */ }
-        entry.source.connect(context.destination);
-      }
-      if (entry.processor) {
-        try { entry.processor.disconnect(); } catch { /* Restore the direct route regardless. */ }
-        entry.processor.onaudioprocess = null;
-        entry.processor.port?.postMessage('stop');
-        entry.processor.port?.close();
-        entry.processor = null;
-      }
-      entry.routed = false;
-    }
-
-    function fail(entry, message) {
-      entry.error = message;
-      direct(entry);
-      report();
-    }
-
-    function parameters(entry) {
-      if (backend === 'worklet' && entry.processor) {
-        entry.processor.parameters.get('volume').value = entry.video.muted ? 0 : entry.video.volume;
-        entry.processor.parameters.get('enabled').value = getEnabled() && !disposed ? 1 : 0;
-      }
-    }
-
-    function makeProcessor(entry) {
-      if (backend === 'worklet') {
-        const node = new AudioWorkletNode(context, 'x-minimal-volume-balance', {
-          numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
-          parameterData: { enabled: 0, volume: entry.video.muted ? 0 : entry.video.volume }
-        });
-        node.addEventListener('processorerror', () => fail(entry, '音量平衡已停止，已恢復原音'));
-        return node;
-      }
-      const dsp = new BalanceDSP();
-      const node = context.createScriptProcessor(2048, 2, 2);
-      node.onaudioprocess = event => {
-        try {
-          const input = [], output = [];
-          for (let ch = 0; ch < event.inputBuffer.numberOfChannels; ch++) input.push(event.inputBuffer.getChannelData(ch));
-          for (let ch = 0; ch < event.outputBuffer.numberOfChannels; ch++) output.push(event.outputBuffer.getChannelData(ch));
-          dsp.process(input, output, entry.video.muted ? 0 : entry.video.volume,
-            getEnabled() && !disposed, context.sampleRate);
-        } catch {
-          fail(entry, '音量平衡已停止，已恢復原音');
-        }
-      };
-      return node;
-    }
-
-    async function prepare(entry) {
-      if (entry.pending || entry.error || disposed) return;
-      entry.pending = true;
+    function ensureContext() {
+      if (context || backend === 'unsupported') return context;
+      const Context = window.AudioContext || window.webkitAudioContext;
       try {
-        if (!await initialise() || disposed || !getEnabled() || !eligible(entry)) return;
-        if (context.state !== 'running') await context.resume();
-        if (context.state !== 'running' || disposed || !getEnabled() || !eligible(entry)) return;
-        if (!entry.processor) entry.processor = makeProcessor(entry);
-        entry.processor.connect(context.destination);
-        // Finish setup and unlock audio before routing the original media into our graph.
-        if (!entry.source) {
-          entry.source = context.createMediaElementSource(entry.video);
-          captured = true;
-          entry.source.connect(context.destination);
-        }
-        entry.source.disconnect();
-        entry.source.connect(entry.processor);
-        entry.routed = true;
-        parameters(entry);
+        if (!Context) throw new Error('瀏覽器不支援網頁音訊處理');
+        context = new Context();
+        if (!context.createDynamicsCompressor || !context.createAnalyser) throw new Error('瀏覽器沒有可用的音量處理節點');
       } catch (error) {
-        fail(entry, error.name === 'InvalidStateError'
-          ? '影片已有其他音效處理，保留原音'
-          : '目前無法處理這段影片，保留原音');
-      } finally {
-        entry.pending = false;
+        backend = 'unsupported';
+        initError = error.message || '目前無法啟用音量平衡';
+        context?.close().catch(() => {});
+        context = null;
         report();
+        return null;
+      }
+      backend = 'native';
+      context.addEventListener('statechange', () => { report(); if (!disposed && context.state === 'running') update(); });
+      return context;
+    }
+
+    function resetLevel(entry) {
+      entry.energy = null;
+      entry.blocks = 0;
+      entry.applied = 0;
+      if (entry.gain) {
+        entry.gain.gain.cancelScheduledValues(context.currentTime);
+        entry.gain.gain.setValueAtTime(amplitude(-MAKEUP), context.currentTime);
       }
     }
 
-    function sync(entry) {
+    function build(entry) {
+      const source = context.createMediaElementSource(entry.video);
+      const gain = context.createGain();
+      const limiter = context.createDynamicsCompressor();
+      limiter.threshold.value = LIMIT;
+      limiter.knee.value = 0;
+      limiter.ratio.value = RATIO;
+      limiter.attack.value = 0.002;
+      limiter.release.value = 0.15;
+      // K-weighting (ITU-R BS.1770): a high-pass for the rumble and a +4 dB shelf for presence.
+      const highpass = context.createBiquadFilter();
+      highpass.type = 'highpass'; highpass.frequency.value = 60; highpass.Q.value = 0.5;
+      const shelf = context.createBiquadFilter();
+      shelf.type = 'highshelf'; shelf.frequency.value = 1500; shelf.gain.value = 4;
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 4096;
+      source.connect(highpass); highpass.connect(shelf); shelf.connect(analyser);
+      gain.connect(limiter);
+      Object.assign(entry, { source, gain, limiter, analyser });
+      resetLevel(entry);
+    }
+
+    // Balanced: source → gain → limiter → speakers. Off: source → speakers, exactly the original sound.
+    function route(entry, balanced) {
+      if (!entry.source || entry.routed === balanced && entry.connected) return;
+      try { entry.source.disconnect(entry.gain); } catch { /* not connected */ }
+      try { entry.source.disconnect(context.destination); } catch { /* not connected */ }
+      try { entry.limiter.disconnect(); } catch { /* not connected */ }
+      if (balanced) {
+        resetLevel(entry);
+        entry.source.connect(entry.gain);
+        entry.limiter.connect(context.destination);
+      } else entry.source.connect(context.destination);
+      entry.routed = balanced;
+      entry.connected = true;
+      schedulePoll();
+    }
+
+    function measure(entry) {
+      const video = entry.video;
+      if (!entry.routed || video.paused || video.muted || video.volume <= 0 || video.seeking) return;
+      if (!buffer || buffer.length !== entry.analyser.fftSize) buffer = new Float32Array(entry.analyser.fftSize);
+      entry.analyser.getFloatTimeDomainData(buffer);
+      let power = 0;
+      for (let i = 0; i < buffer.length; i++) power += buffer[i] * buffer[i];
+      power /= buffer.length;
+      if (!(power > 0)) return;
+      // As if the player were at full volume: the user's volume is applied on top of the balanced level.
+      const level = -0.691 + db(power) - 20 * Math.log10(video.volume);
+      if (level < SILENCE) return;
+      if (entry.energy !== null && level < db(entry.energy) - RELATIVE_GATE) return;
+      // About 2 s to settle on a new video, then a slow 3 s average so speech and music do not pump.
+      const weight = entry.blocks < 20 ? 0.25 : 0.035;
+      const blockEnergy = 10 ** (level / 10);
+      entry.energy = entry.energy === null ? blockEnergy : entry.energy + (blockEnergy - entry.energy) * weight;
+      entry.blocks++;
+      if (entry.blocks < 2) return;
+      const wanted = Math.max(MAX_CUT, Math.min(MAX_BOOST, TARGET - db(entry.energy)));
+      if (Math.abs(wanted - entry.applied) < 0.25) return;
+      // Turning down is quicker than turning up, so a loud start does not blast and quiet parts do not swell.
+      const timeConstant = wanted < entry.applied ? 0.15 : 1.2;
+      entry.gain.gain.cancelScheduledValues(context.currentTime);
+      entry.gain.gain.setTargetAtTime(amplitude(wanted - MAKEUP), context.currentTime, timeConstant);
+      entry.applied = wanted;
+    }
+
+    function schedulePoll() {
+      const needed = !disposed && [...entries].some(entry => entry.routed && !entry.video.paused);
+      if (needed && !timer) timer = setInterval(() => {
+        if (document.hidden) return;
+        for (const entry of entries) {
+          try { measure(entry); } catch { /* one video must not stop the others */ }
+        }
+        if (![...entries].some(entry => entry.routed && !entry.video.paused)) { clearInterval(timer); timer = 0; }
+      }, 100);
+      else if (!needed && timer) { clearInterval(timer); timer = 0; }
+    }
+
+    function sync(entry, event) {
       if (disposed) return;
-      if (entry.source && entry.video.isConnected && !entry.video.paused && context.state === 'suspended') {
-        context.resume().catch(() => {});
+      if (event?.type === 'emptied' && entry.routed) resetLevel(entry);
+      const enabled = Boolean(getEnabled());
+      if (!entry.source) {
+        // Routing before the context runs would silence the video, so wait for a user gesture to start it.
+        if (!enabled || entry.error || !eligible(entry) || !ensureContext() || context.state !== 'running') { report(); return; }
+        try { build(entry); }
+        catch (error) {
+          entry.error = error.name === 'InvalidStateError' ? '影片已有其他音效處理，保留原音' : '目前無法處理這段影片，保留原音';
+          report();
+          return;
+        }
       }
-      if (!getEnabled()) {
-        if (entry.routed) direct(entry);
-        report();
-        return;
-      }
-      if (entry.processor) parameters(entry);
-      if (!entry.routed && !entry.error && eligible(entry)) prepare(entry);
+      if (context.state === 'suspended' && !entry.video.paused) context.resume().catch(() => {});
+      route(entry, enabled && !entry.error);
+      schedulePoll();
       report();
     }
 
@@ -8659,15 +8589,14 @@ void main() {
       if (disposed || !(video instanceof HTMLMediaElement)) return;
       let entry = byVideo.get(video);
       if (!entry) {
-        entry = { video, source: null, processor: null, pending: false, routed: false, error: '', listening: false };
-        entry.sync = () => sync(entry);
+        entry = { video, source: null, gain: null, limiter: null, analyser: null, routed: false, connected: false, error: '', energy: null, blocks: 0, applied: 0, listening: false };
+        entry.sync = event => sync(entry, event);
         byVideo.set(video, entry);
       }
       if (!entry.listening) {
-        events.forEach(event => video.addEventListener(event, entry.sync));
+        events.forEach(name => video.addEventListener(name, entry.sync));
         entry.listening = true;
       }
-      if (entry.source && !entries.has(entry)) entry.source.connect(context.destination);
       entries.add(entry);
       sync(entry);
     }
@@ -8676,36 +8605,33 @@ void main() {
       if (disposed) return;
       for (const entry of entries) {
         if (!entry.video.isConnected) {
-          events.forEach(event => entry.video.removeEventListener(event, entry.sync));
+          events.forEach(name => entry.video.removeEventListener(name, entry.sync));
           entry.listening = false;
-          direct(entry);
-          entry.source?.disconnect();
+          // A routed element keeps its direct path in case X moves it back into the page.
+          if (entry.source) route(entry, false);
           entries.delete(entry);
         } else sync(entry);
       }
+      schedulePoll();
       report();
     }
 
+    // Called from a user gesture: the only moment a browser lets an AudioContext start.
     function resume() {
-      if (disposed) return;
-      if (!context) {
-        if (!getEnabled() || ![...entries].some(eligible)) return;
-        initialise();
-      }
-      // Called directly from a user gesture, before waiting for an asynchronous worklet load.
-      if (context?.state === 'suspended') context.resume().then(update).catch(() => {});
-      update();
+      if (disposed || !getEnabled() || ![...entries].some(eligible)) return;
+      if (!ensureContext()) return;
+      if (context.state !== 'running') context.resume().then(update).catch(() => {});
+      else update();
     }
 
     function dispose() {
       disposed = true;
+      if (timer) { clearInterval(timer); timer = 0; }
       for (const entry of entries) {
-        events.forEach(event => entry.video.removeEventListener(event, entry.sync));
-        direct(entry);
+        events.forEach(name => entry.video.removeEventListener(name, entry.sync));
+        if (entry.source) { entry.connected = false; route(entry, false); }
       }
       entries.clear();
-      // Captured media still need this running context for their restored direct route.
-      if (context && !captured) context.close().catch(() => {});
       report();
     }
 
@@ -10664,8 +10590,7 @@ void main() {
     if(!state.enabled)message='已關閉音量平衡，使用播放器原音。';
     else if(state.error)message=state.error;
     else if(state.waitingGesture)message='請點擊播放器以啟用音量平衡。';
-    else if(state.active)message=`已啟用音量平衡${state.backend==='compat'?'（相容模式）':''}。`;
-    else if(state.pending||state.backend==='pending')message='正在啟用音量平衡…';
+    else if(state.active)message='已啟用音量平衡。';
     else if(state.unsafe)message='這段媒體保留原生音訊，音量記憶仍可使用。';
     else message='播放有聲影片後啟用音量平衡。';
     $('#audio-state').textContent=message;

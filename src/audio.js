@@ -1,78 +1,26 @@
-  // Audio balancing adapted from TW527E/bilibili-youtube-volume (MIT, Copyright 2026 TW527E).
+  // Loudness balancing built from the browser's own audio nodes. Nothing runs on the audio path in script:
+  // no worklet (X's content policy can refuse one) and no ScriptProcessor (it crackles whenever the page is busy).
+  // Each video plays through source → gain → limiter → speakers. A K-weighted copy of the source goes to an
+  // analyser that is read ten times a second to estimate loudness and steer the gain towards one level.
+  // The element's own volume is applied before the source (checked in Chromium: volume 0.5 halves the level),
+  // so loudness is measured as if at full volume and the player's volume still works as usual on top.
   function createAudioBalance(getEnabled, onState = () => {}) {
-    class BalanceDSP {
-      constructor() {
-        this.power = 0;
-        this.gain = 1;
-        this.compression = 1;
-        this.mix = 0;
-      }
-      process(input, output, volume, enabled, rate) {
-        if (!input.length || !output.length) return;
-        const frames = output[0].length;
-        if (volume === 0) {
-          output.forEach(channel => channel.fill(0));
-          this.power = 0;
-          this.gain = this.compression = 1;
-          return;
-        }
-        const dt = frames / rate;
-        let power = 0;
-        for (const channel of input) for (const sample of channel) power += (sample / volume) ** 2;
-        power /= frames * input.length;
-        this.power += (power - this.power) * (1 - Math.exp(-dt / 0.3));
-        const rms = Math.sqrt(this.power);
-        const target = Math.sqrt(power) < 0.01 || rms < 0.01 ? 1 : Math.max(0.125, Math.min(4, 0.126 / rms));
-        this.gain += (target - this.gain) * (1 - Math.exp(-dt / (target < this.gain ? 0.15 : 2)));
-        const attack = 1 - Math.exp(-1 / rate / 0.003);
-        const release = 1 - Math.exp(-1 / rate / 0.25);
-        const fade = 1 - Math.exp(-1 / rate / 0.015);
-        for (let i = 0; i < frames; i++) {
-          let peak = 0;
-          for (const channel of input) peak = Math.max(peak, Math.abs(channel[i] / volume * this.gain));
-          const reduction = peak > 0.251 ? (0.251 / peak) ** 0.75 : 1;
-          this.compression += (reduction - this.compression) *
-            (reduction < this.compression ? attack : release);
-          this.mix += ((enabled ? 1 : 0) - this.mix) * fade;
-          if (!enabled && this.mix < 0.00001) this.mix = 0;
-          for (let ch = 0; ch < output.length; ch++) {
-            const original = input[Math.min(ch, input.length - 1)][i];
-            const processed = Math.max(-0.49, Math.min(0.49,
-              original / volume * this.gain * this.compression)) * volume;
-            output[ch][i] = original + (processed - original) * this.mix;
-          }
-        }
-      }
-    }
-
-    function registerBalanceWorklet(DSP) {
-      class BalanceProcessor extends AudioWorkletProcessor {
-        static get parameterDescriptors() {
-          return [
-            { name: 'enabled', defaultValue: 0, automationRate: 'k-rate' },
-            { name: 'volume', defaultValue: 1, minValue: 0, maxValue: 1, automationRate: 'k-rate' }
-          ];
-        }
-        constructor() {
-          super();
-          this.dsp = new DSP();
-          this.stopped = false;
-          this.port.onmessage = event => { if (event.data === 'stop') this.stopped = true; };
-        }
-        process(inputs, outputs, parameters) {
-          if (this.stopped) return false;
-          this.dsp.process(inputs[0], outputs[0], parameters.volume[0], parameters.enabled[0] > 0.5, sampleRate);
-          return true;
-        }
-      }
-      registerProcessor('x-minimal-volume-balance', BalanceProcessor);
-    }
-
+    const TARGET = -16;            // LUFS-like level every video is steered to
+    const MAX_BOOST = 12;          // dB, quiet videos are raised at most this much
+    const MAX_CUT = -15;           // dB, loud videos are lowered at most this much
+    const SILENCE = -60;           // blocks below this are silence and are not measured
+    const RELATIVE_GATE = 15;      // blocks this far under the running level are pauses, not program
+    const LIMIT = -1.5;            // dBFS ceiling of the limiter
+    const RATIO = 20;
+    // DynamicsCompressorNode adds a fixed make-up gain (Web Audio spec); take it back out of our gain.
+    const MAKEUP = -0.6 * (LIMIT + (0 - LIMIT) / RATIO);
+    const events = ['loadeddata', 'play', 'playing', 'pause', 'volumechange', 'emptied'];
     const byVideo = new WeakMap();
     const entries = new Set();
-    const events = ['loadeddata', 'play', 'playing', 'volumechange', 'emptied'];
-    let context = null, initialising = null, backend = 'idle', initError = '', lastState = '';
-    let disposed = false, captured = false;
+    let context = null, backend = 'idle', initError = '', lastState = '', disposed = false, timer = 0, buffer = null;
+
+    const db = power => 10 * Math.log10(power);
+    const amplitude = decibels => 10 ** (decibels / 20);
 
     function report() {
       const attached = [...entries];
@@ -80,20 +28,18 @@
       const state = {
         backend,
         enabled,
-        active: attached.filter(entry => entry.processor && entry.routed && !entry.error && enabled).length,
+        active: attached.filter(entry => entry.routed && !entry.error && enabled).length,
         attached: attached.length,
-        pending: attached.filter(entry => entry.pending).length,
-        waitingGesture: enabled && Boolean(context) && context.state !== 'running' && context.state !== 'closed',
+        pending: 0,
+        waitingGesture: enabled && Boolean(context) && context.state !== 'running' && context.state !== 'closed' && attached.some(eligible),
         unsafe: attached.filter(entry => entry.video.readyState >= 2 && !safeMedia(entry.video)).length,
         error: initError || attached.find(entry => entry.error)?.error || ''
       };
       const key = JSON.stringify(state);
-      if (key !== lastState) {
-        lastState = key;
-        onState(state);
-      }
+      if (key !== lastState) { lastState = key; onState(state); }
     }
 
+    // A cross-origin source without CORS plays as silence once routed through Web Audio, so it is left alone.
     function safeMedia(video) {
       if (!video.currentSrc || video.readyState < 2) return false;
       try {
@@ -104,146 +50,134 @@
 
     function eligible(entry) {
       const video = entry.video;
-      return video.isConnected && safeMedia(video) &&
-        (entry.source || (!video.paused && !video.muted && video.volume > 0));
+      return video.isConnected && safeMedia(video) && (entry.source || (!video.paused && !video.muted && video.volume > 0));
     }
 
-    function initialise() {
-      if (initialising) return initialising;
-      initialising = (async () => {
-        let url;
-        try {
-          const Context = window.AudioContext || window.webkitAudioContext;
-          if (!Context) throw new Error('瀏覽器不支援網頁音訊處理');
-          context = new Context();
-          context.addEventListener('statechange', () => {
-            report();
-            if (!disposed && context.state === 'running') update();
-          });
-          backend = 'pending';
-          report();
-          if (context.audioWorklet && window.AudioWorkletNode) {
-            try {
-              url = URL.createObjectURL(new Blob([
-                `(${registerBalanceWorklet.toString()})(${BalanceDSP.toString()});`
-              ], { type: 'text/javascript' }));
-              await context.audioWorklet.addModule(url);
-              backend = 'worklet';
-            } catch {
-              // X's script-src can reject blob worklets; keep its CSP and use the same DSP locally.
-            } finally {
-              if (url) URL.revokeObjectURL(url);
-            }
-          }
-          if (backend !== 'worklet') {
-            if (!context.createScriptProcessor) throw new Error('瀏覽器沒有可用的相容音量處理器');
-            backend = 'compat';
-          }
-        } catch (error) {
-          backend = 'unsupported';
-          initError = error.message || '目前無法啟用音量平衡';
-          if (context && !captured) context.close().catch(() => {});
-        }
-        report();
-        return backend === 'worklet' || backend === 'compat';
-      })();
-      return initialising;
-    }
-
-    function direct(entry) {
-      if (entry.source) {
-        try { entry.source.disconnect(); } catch { /* It may already be disconnected. */ }
-        entry.source.connect(context.destination);
-      }
-      if (entry.processor) {
-        try { entry.processor.disconnect(); } catch { /* Restore the direct route regardless. */ }
-        entry.processor.onaudioprocess = null;
-        entry.processor.port?.postMessage('stop');
-        entry.processor.port?.close();
-        entry.processor = null;
-      }
-      entry.routed = false;
-    }
-
-    function fail(entry, message) {
-      entry.error = message;
-      direct(entry);
-      report();
-    }
-
-    function parameters(entry) {
-      if (backend === 'worklet' && entry.processor) {
-        entry.processor.parameters.get('volume').value = entry.video.muted ? 0 : entry.video.volume;
-        entry.processor.parameters.get('enabled').value = getEnabled() && !disposed ? 1 : 0;
-      }
-    }
-
-    function makeProcessor(entry) {
-      if (backend === 'worklet') {
-        const node = new AudioWorkletNode(context, 'x-minimal-volume-balance', {
-          numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
-          parameterData: { enabled: 0, volume: entry.video.muted ? 0 : entry.video.volume }
-        });
-        node.addEventListener('processorerror', () => fail(entry, '音量平衡已停止，已恢復原音'));
-        return node;
-      }
-      const dsp = new BalanceDSP();
-      const node = context.createScriptProcessor(2048, 2, 2);
-      node.onaudioprocess = event => {
-        try {
-          const input = [], output = [];
-          for (let ch = 0; ch < event.inputBuffer.numberOfChannels; ch++) input.push(event.inputBuffer.getChannelData(ch));
-          for (let ch = 0; ch < event.outputBuffer.numberOfChannels; ch++) output.push(event.outputBuffer.getChannelData(ch));
-          dsp.process(input, output, entry.video.muted ? 0 : entry.video.volume,
-            getEnabled() && !disposed, context.sampleRate);
-        } catch {
-          fail(entry, '音量平衡已停止，已恢復原音');
-        }
-      };
-      return node;
-    }
-
-    async function prepare(entry) {
-      if (entry.pending || entry.error || disposed) return;
-      entry.pending = true;
+    function ensureContext() {
+      if (context || backend === 'unsupported') return context;
+      const Context = window.AudioContext || window.webkitAudioContext;
       try {
-        if (!await initialise() || disposed || !getEnabled() || !eligible(entry)) return;
-        if (context.state !== 'running') await context.resume();
-        if (context.state !== 'running' || disposed || !getEnabled() || !eligible(entry)) return;
-        if (!entry.processor) entry.processor = makeProcessor(entry);
-        entry.processor.connect(context.destination);
-        // Finish setup and unlock audio before routing the original media into our graph.
-        if (!entry.source) {
-          entry.source = context.createMediaElementSource(entry.video);
-          captured = true;
-          entry.source.connect(context.destination);
-        }
-        entry.source.disconnect();
-        entry.source.connect(entry.processor);
-        entry.routed = true;
-        parameters(entry);
+        if (!Context) throw new Error('瀏覽器不支援網頁音訊處理');
+        context = new Context();
+        if (!context.createDynamicsCompressor || !context.createAnalyser) throw new Error('瀏覽器沒有可用的音量處理節點');
       } catch (error) {
-        fail(entry, error.name === 'InvalidStateError'
-          ? '影片已有其他音效處理，保留原音'
-          : '目前無法處理這段影片，保留原音');
-      } finally {
-        entry.pending = false;
+        backend = 'unsupported';
+        initError = error.message || '目前無法啟用音量平衡';
+        context?.close().catch(() => {});
+        context = null;
         report();
+        return null;
+      }
+      backend = 'native';
+      context.addEventListener('statechange', () => { report(); if (!disposed && context.state === 'running') update(); });
+      return context;
+    }
+
+    function resetLevel(entry) {
+      entry.energy = null;
+      entry.blocks = 0;
+      entry.applied = 0;
+      if (entry.gain) {
+        entry.gain.gain.cancelScheduledValues(context.currentTime);
+        entry.gain.gain.setValueAtTime(amplitude(-MAKEUP), context.currentTime);
       }
     }
 
-    function sync(entry) {
+    function build(entry) {
+      const source = context.createMediaElementSource(entry.video);
+      const gain = context.createGain();
+      const limiter = context.createDynamicsCompressor();
+      limiter.threshold.value = LIMIT;
+      limiter.knee.value = 0;
+      limiter.ratio.value = RATIO;
+      limiter.attack.value = 0.002;
+      limiter.release.value = 0.15;
+      // K-weighting (ITU-R BS.1770): a high-pass for the rumble and a +4 dB shelf for presence.
+      const highpass = context.createBiquadFilter();
+      highpass.type = 'highpass'; highpass.frequency.value = 60; highpass.Q.value = 0.5;
+      const shelf = context.createBiquadFilter();
+      shelf.type = 'highshelf'; shelf.frequency.value = 1500; shelf.gain.value = 4;
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 4096;
+      source.connect(highpass); highpass.connect(shelf); shelf.connect(analyser);
+      gain.connect(limiter);
+      Object.assign(entry, { source, gain, limiter, analyser });
+      resetLevel(entry);
+    }
+
+    // Balanced: source → gain → limiter → speakers. Off: source → speakers, exactly the original sound.
+    function route(entry, balanced) {
+      if (!entry.source || entry.routed === balanced && entry.connected) return;
+      try { entry.source.disconnect(entry.gain); } catch { /* not connected */ }
+      try { entry.source.disconnect(context.destination); } catch { /* not connected */ }
+      try { entry.limiter.disconnect(); } catch { /* not connected */ }
+      if (balanced) {
+        resetLevel(entry);
+        entry.source.connect(entry.gain);
+        entry.limiter.connect(context.destination);
+      } else entry.source.connect(context.destination);
+      entry.routed = balanced;
+      entry.connected = true;
+      schedulePoll();
+    }
+
+    function measure(entry) {
+      const video = entry.video;
+      if (!entry.routed || video.paused || video.muted || video.volume <= 0 || video.seeking) return;
+      if (!buffer || buffer.length !== entry.analyser.fftSize) buffer = new Float32Array(entry.analyser.fftSize);
+      entry.analyser.getFloatTimeDomainData(buffer);
+      let power = 0;
+      for (let i = 0; i < buffer.length; i++) power += buffer[i] * buffer[i];
+      power /= buffer.length;
+      if (!(power > 0)) return;
+      // As if the player were at full volume: the user's volume is applied on top of the balanced level.
+      const level = -0.691 + db(power) - 20 * Math.log10(video.volume);
+      if (level < SILENCE) return;
+      if (entry.energy !== null && level < db(entry.energy) - RELATIVE_GATE) return;
+      // About 2 s to settle on a new video, then a slow 3 s average so speech and music do not pump.
+      const weight = entry.blocks < 20 ? 0.25 : 0.035;
+      const blockEnergy = 10 ** (level / 10);
+      entry.energy = entry.energy === null ? blockEnergy : entry.energy + (blockEnergy - entry.energy) * weight;
+      entry.blocks++;
+      if (entry.blocks < 2) return;
+      const wanted = Math.max(MAX_CUT, Math.min(MAX_BOOST, TARGET - db(entry.energy)));
+      if (Math.abs(wanted - entry.applied) < 0.25) return;
+      // Turning down is quicker than turning up, so a loud start does not blast and quiet parts do not swell.
+      const timeConstant = wanted < entry.applied ? 0.15 : 1.2;
+      entry.gain.gain.cancelScheduledValues(context.currentTime);
+      entry.gain.gain.setTargetAtTime(amplitude(wanted - MAKEUP), context.currentTime, timeConstant);
+      entry.applied = wanted;
+    }
+
+    function schedulePoll() {
+      const needed = !disposed && [...entries].some(entry => entry.routed && !entry.video.paused);
+      if (needed && !timer) timer = setInterval(() => {
+        if (document.hidden) return;
+        for (const entry of entries) {
+          try { measure(entry); } catch { /* one video must not stop the others */ }
+        }
+        if (![...entries].some(entry => entry.routed && !entry.video.paused)) { clearInterval(timer); timer = 0; }
+      }, 100);
+      else if (!needed && timer) { clearInterval(timer); timer = 0; }
+    }
+
+    function sync(entry, event) {
       if (disposed) return;
-      if (entry.source && entry.video.isConnected && !entry.video.paused && context.state === 'suspended') {
-        context.resume().catch(() => {});
+      if (event?.type === 'emptied' && entry.routed) resetLevel(entry);
+      const enabled = Boolean(getEnabled());
+      if (!entry.source) {
+        // Routing before the context runs would silence the video, so wait for a user gesture to start it.
+        if (!enabled || entry.error || !eligible(entry) || !ensureContext() || context.state !== 'running') { report(); return; }
+        try { build(entry); }
+        catch (error) {
+          entry.error = error.name === 'InvalidStateError' ? '影片已有其他音效處理，保留原音' : '目前無法處理這段影片，保留原音';
+          report();
+          return;
+        }
       }
-      if (!getEnabled()) {
-        if (entry.routed) direct(entry);
-        report();
-        return;
-      }
-      if (entry.processor) parameters(entry);
-      if (!entry.routed && !entry.error && eligible(entry)) prepare(entry);
+      if (context.state === 'suspended' && !entry.video.paused) context.resume().catch(() => {});
+      route(entry, enabled && !entry.error);
+      schedulePoll();
       report();
     }
 
@@ -251,15 +185,14 @@
       if (disposed || !(video instanceof HTMLMediaElement)) return;
       let entry = byVideo.get(video);
       if (!entry) {
-        entry = { video, source: null, processor: null, pending: false, routed: false, error: '', listening: false };
-        entry.sync = () => sync(entry);
+        entry = { video, source: null, gain: null, limiter: null, analyser: null, routed: false, connected: false, error: '', energy: null, blocks: 0, applied: 0, listening: false };
+        entry.sync = event => sync(entry, event);
         byVideo.set(video, entry);
       }
       if (!entry.listening) {
-        events.forEach(event => video.addEventListener(event, entry.sync));
+        events.forEach(name => video.addEventListener(name, entry.sync));
         entry.listening = true;
       }
-      if (entry.source && !entries.has(entry)) entry.source.connect(context.destination);
       entries.add(entry);
       sync(entry);
     }
@@ -268,36 +201,33 @@
       if (disposed) return;
       for (const entry of entries) {
         if (!entry.video.isConnected) {
-          events.forEach(event => entry.video.removeEventListener(event, entry.sync));
+          events.forEach(name => entry.video.removeEventListener(name, entry.sync));
           entry.listening = false;
-          direct(entry);
-          entry.source?.disconnect();
+          // A routed element keeps its direct path in case X moves it back into the page.
+          if (entry.source) route(entry, false);
           entries.delete(entry);
         } else sync(entry);
       }
+      schedulePoll();
       report();
     }
 
+    // Called from a user gesture: the only moment a browser lets an AudioContext start.
     function resume() {
-      if (disposed) return;
-      if (!context) {
-        if (!getEnabled() || ![...entries].some(eligible)) return;
-        initialise();
-      }
-      // Called directly from a user gesture, before waiting for an asynchronous worklet load.
-      if (context?.state === 'suspended') context.resume().then(update).catch(() => {});
-      update();
+      if (disposed || !getEnabled() || ![...entries].some(eligible)) return;
+      if (!ensureContext()) return;
+      if (context.state !== 'running') context.resume().then(update).catch(() => {});
+      else update();
     }
 
     function dispose() {
       disposed = true;
+      if (timer) { clearInterval(timer); timer = 0; }
       for (const entry of entries) {
-        events.forEach(event => entry.video.removeEventListener(event, entry.sync));
-        direct(entry);
+        events.forEach(name => entry.video.removeEventListener(name, entry.sync));
+        if (entry.source) { entry.connected = false; route(entry, false); }
       }
       entries.clear();
-      // Captured media still need this running context for their restored direct route.
-      if (context && !captured) context.close().catch(() => {});
       report();
     }
 

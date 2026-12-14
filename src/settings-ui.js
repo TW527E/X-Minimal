@@ -222,10 +222,10 @@
           <div class="buttons"><button type="button" class="action" id="history-more" hidden>顯示更多</button></div>
           <button type="button" class="link-row danger" id="history-clear" hidden><span><span>清空下載紀錄</span><small>已下載的檔案不受影響，之後再按下載會重新下載</small></span></button>
         </div></section>
-        <section id="audio-section" data-toc="影片音量" data-summary="音量記憶、音量平衡" data-icon="M4 9h4l5-4v14l-5-4H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"><h2>影片音量</h2><p class="description">沿用你的音量曲線與平衡算法。首頁自動播放保留 X 的靜音設定。</p><div class="fields">
-          <label class="row"><span><span>記憶影片音量</span><small>播放器調整的音量會套用到後續影片</small></span><input type="checkbox" data-key="rememberVideoVolume"></label>
+        <section id="audio-section" data-toc="影片音量" data-summary="音量記憶、音量平衡" data-icon="M4 9h4l5-4v14l-5-4H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"><h2>影片音量</h2><p class="description">首頁自動播放保留 X 的靜音設定；靜音與取消靜音不會改變記住的音量。</p><div class="fields">
+          <label class="row"><span><span>記憶影片音量</span><small>用播放器的音量滑桿調整後，之後的影片都用這個音量。X 自己換回的音量會被改回來。</small></span><input type="checkbox" data-key="rememberVideoVolume"></label>
           <label class="field slider">記憶音量<span class="range"><input id="video-volume" type="range" min="0" max="100" step="0.1"><output></output></span></label>
-          <label class="row"><span><span>音量平衡</span><small>減少影片之間的大小聲差異，音訊在本機處理</small></span><input type="checkbox" data-key="balanceVideoAudio"></label>
+          <label class="row"><span><span>音量平衡</span><small>把每支影片調到相近的響度：太大聲的立刻壓低，太小聲的最多提高 12 dB，並防止破音。用瀏覽器內建的音訊節點在本機處理。</small></span><input type="checkbox" data-key="balanceVideoAudio"></label>
           <p class="note" id="audio-state" role="status">播放影片後啟用音量平衡。</p>
           <p class="note">音量會存進 Tampermonkey。滑桿採三次方曲線，低音量更容易微調；50% 對應 12.5% 原始增益。</p>
         </div></section>

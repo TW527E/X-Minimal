@@ -153,8 +153,7 @@
     if(!state.enabled)message='已關閉音量平衡，使用播放器原音。';
     else if(state.error)message=state.error;
     else if(state.waitingGesture)message='請點擊播放器以啟用音量平衡。';
-    else if(state.active)message=`已啟用音量平衡${state.backend==='compat'?'（相容模式）':''}。`;
-    else if(state.pending||state.backend==='pending')message='正在啟用音量平衡…';
+    else if(state.active)message='已啟用音量平衡。';
     else if(state.unsafe)message='這段媒體保留原生音訊，音量記憶仍可使用。';
     else message='播放有聲影片後啟用音量平衡。';
     $('#audio-state').textContent=message;
