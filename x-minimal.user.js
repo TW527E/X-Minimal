@@ -2835,6 +2835,8 @@ void main() {
 		if (topLayer) ring.setAttribute("popover", "manual");
 		let overlayTop = null;
 		let snapRectOverride = null;
+		let resolvedFrom = null;
+		let resolvedTarget = null;
 		const activeModalDialog = (hit) => hit?.closest("dialog[open]") ?? document.querySelector("dialog[open]");
 		const currentTopLayer = (hit) => hit?.closest("[popover]:popover-open:not(.lg-cursor)") ?? document.querySelector("[popover]:popover-open:not(.lg-cursor)");
 		const raiseTopLayer = (hit) => {
@@ -3231,8 +3233,17 @@ void main() {
 			}
 			beam = hit || !textBeam ? null : fieldLine(el) ?? textLine(px, py, el);
 			ring.classList.toggle("is-text", !!beam);
-			if (hit === hovered) return;
+			if (hit === hovered) {
+				// The same hit can resolve differently from one child to the next (a quote card holding a
+				// video resolves to nothing over the picture), so ask again when the element under the pointer changes.
+				if (!hit || !resolveFn || el === resolvedFrom) return;
+				resolvedFrom = el;
+				const again = resolveFn(el);
+				if ((again === null ? null : isCursorGeometry(again) ? "geometry" : again) === resolvedTarget) return;
+			}
 			hovered = hit;
+			resolvedFrom = el;
+			resolvedTarget = null;
 			releaseTarget();
 			if (!hit) {
 				resetIdleTimer();
@@ -3248,6 +3259,7 @@ void main() {
 					resetIdleTimer();
 					return;
 				}
+				resolvedTarget = isCursorGeometry(resolved) ? "geometry" : resolved;
 				if (isCursorGeometry(resolved)) snapRectOverride = resolved.getBoundingClientRect();
 				else {
 					const snap = resolved;
@@ -6703,6 +6715,9 @@ void main() {
   style.textContent=`
     [data-xm-menu-launcher]{cursor:pointer}[data-xm-menu-launcher]:is(:hover,:focus-visible,[data-highlighted]){background-color:color-mix(in srgb,currentColor 10%,transparent)}[data-xm-menu-launcher]:focus-visible{outline:2px solid #1d9bf0;outline-offset:-2px}
     .xm-media-download{position:relative;display:inline-flex;align-items:center;justify-content:center;align-self:center;flex:none;min-width:36px;height:36px;padding:0;border:0;border-radius:999px;background:transparent;font:inherit;cursor:pointer;vertical-align:middle}
+    ${ENABLED} [data-xm-spread-actions]:has(> :is([data-xm-download],[data-xm-screenshot])){justify-content:space-between!important;gap:0!important}
+    ${ENABLED} [data-xm-spread-actions]:has(> :is([data-xm-download],[data-xm-screenshot])) > *{flex:0 0 auto!important;margin-inline:0!important}
+    ${ENABLED} [data-xm-spread-actions]:has(> :is([data-xm-download],[data-xm-screenshot])) > [data-xm-actions-tail]{display:contents!important}
     .xm-media-download:not([data-xm-native-action]){color:var(--xm-action-muted,var(--xm-reading-muted,var(--xm-muted,#536471)))}.xm-media-download:not([data-xm-native-action]):hover{background:rgb(29 155 240 / .1);color:#1d9bf0}.xm-media-download:not([data-xm-native-action]):focus-visible{outline:2px solid currentColor;outline-offset:2px}.xm-media-download:disabled{cursor:progress;opacity:.65}.xm-media-download svg{width:18.75px;height:18.75px;flex:none}.xm-media-result{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
     .xm-media-download[aria-busy] .xm-media-result,.xm-media-download[data-xm-download-error] .xm-media-result,.xm-media-download[data-xm-download-partial] .xm-media-result{width:auto;height:15px;min-width:15px;clip-path:none;overflow:visible;top:0;right:-4px;padding:0 4px;border-radius:999px;background:#1d9bf0;color:#fff;font:600 10px/15px system-ui,sans-serif;text-align:center;pointer-events:none;font-variant-numeric:tabular-nums}
     .xm-media-download[data-xm-download-error]{color:#f4212e!important}.xm-media-download[data-xm-download-error] .xm-media-result{background:#f4212e}
@@ -9738,7 +9753,16 @@ void main() {
     const tail=native?.parentElement;
     const destination=button.hasAttribute('data-xm-native-action')&&tail!==actions&&getComputedStyle(tail).display.includes('flex')?tail:actions;
     destination.append(button);
+    if(destination===actions)spreadPostActions(actions,native);
     return true;
+  }
+  // With our buttons added, X's bookmark/share cluster on the right gets crowded. Spread every icon
+  // evenly across the bar instead: the cluster is unwrapped (display:contents) so its buttons take part.
+  function spreadPostActions(actions,native){
+    mark(actions,'spread-actions');
+    let tail=native;
+    while(tail&&tail.parentElement!==actions)tail=tail.parentElement;
+    if(tail&&!tail.matches(OWN_POST_ACTIONS))mark(tail,'actions-tail');
   }
 
   function createMediaDownloader(getEnabled) {

@@ -2808,6 +2808,8 @@ void main() {
 		if (topLayer) ring.setAttribute("popover", "manual");
 		let overlayTop = null;
 		let snapRectOverride = null;
+		let resolvedFrom = null;
+		let resolvedTarget = null;
 		const activeModalDialog = (hit) => hit?.closest("dialog[open]") ?? document.querySelector("dialog[open]");
 		const currentTopLayer = (hit) => hit?.closest("[popover]:popover-open:not(.lg-cursor)") ?? document.querySelector("[popover]:popover-open:not(.lg-cursor)");
 		const raiseTopLayer = (hit) => {
@@ -3204,8 +3206,17 @@ void main() {
 			}
 			beam = hit || !textBeam ? null : fieldLine(el) ?? textLine(px, py, el);
 			ring.classList.toggle("is-text", !!beam);
-			if (hit === hovered) return;
+			if (hit === hovered) {
+				// The same hit can resolve differently from one child to the next (a quote card holding a
+				// video resolves to nothing over the picture), so ask again when the element under the pointer changes.
+				if (!hit || !resolveFn || el === resolvedFrom) return;
+				resolvedFrom = el;
+				const again = resolveFn(el);
+				if ((again === null ? null : isCursorGeometry(again) ? "geometry" : again) === resolvedTarget) return;
+			}
 			hovered = hit;
+			resolvedFrom = el;
+			resolvedTarget = null;
 			releaseTarget();
 			if (!hit) {
 				resetIdleTimer();
@@ -3221,6 +3232,7 @@ void main() {
 					resetIdleTimer();
 					return;
 				}
+				resolvedTarget = isCursorGeometry(resolved) ? "geometry" : resolved;
 				if (isCursorGeometry(resolved)) snapRectOverride = resolved.getBoundingClientRect();
 				else {
 					const snap = resolved;

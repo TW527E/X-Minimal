@@ -233,7 +233,16 @@
     const tail=native?.parentElement;
     const destination=button.hasAttribute('data-xm-native-action')&&tail!==actions&&getComputedStyle(tail).display.includes('flex')?tail:actions;
     destination.append(button);
+    if(destination===actions)spreadPostActions(actions,native);
     return true;
+  }
+  // With our buttons added, X's bookmark/share cluster on the right gets crowded. Spread every icon
+  // evenly across the bar instead: the cluster is unwrapped (display:contents) so its buttons take part.
+  function spreadPostActions(actions,native){
+    mark(actions,'spread-actions');
+    let tail=native;
+    while(tail&&tail.parentElement!==actions)tail=tail.parentElement;
+    if(tail&&!tail.matches(OWN_POST_ACTIONS))mark(tail,'actions-tail');
   }
 
   function createMediaDownloader(getEnabled) {
