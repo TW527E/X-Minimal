@@ -32,6 +32,7 @@ export const PARTS = [
   "qrcode",       // QR code encoder for screenshot footers
   "screenshot",   // one-click post screenshots
   "reading",      // post times, image grid, t.co skip, orig-image save
+  "star",         // one-time GitHub star prompt for new installs
   "startup",      // interface glass, rails and start-up
 ];
 

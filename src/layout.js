@@ -934,7 +934,7 @@
     }else if(originalTitle){if(document.title===cleanTitle)document.title=originalTitle;originalTitle='';cleanTitle='';}
     if(alignSidebarEdges(primary,nav))updateNavTheme(nav);
     updateSidebarTheme(sidebar);
-    liquid?.update(primary);updateReadingTheme(primary);scanVideos();scanPostTimes(document);scanMediaGrid(document);ensurePostTimeTick();mediaDownloader?.update();postScreenshot?.update();
+    liquid?.update(primary);updateReadingTheme(primary);scanVideos();scanPostTimes(document);scanMediaGrid(document);ensurePostTimeTick();mediaDownloader?.update();postScreenshot?.update();starPrompt?.update();
     for(const effect of sidebarLiquids){
       const panel=document.querySelector(effect.selector);
       // With only the floating search left of the sidebar, the search box draws its own glass instead of the panel.

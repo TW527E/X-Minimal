@@ -6,6 +6,7 @@
   const DOWNLOAD_DELETED_KEY = 'x-minimal-download-deleted';
   const SYNC_CONFIG_KEY = 'x-minimal-sync-config';
   const SYNC_META_KEY = 'x-minimal-sync-meta';
+  const STAR_KEY = 'x-minimal-star-prompt';
   const MAX_BACKUP = 32 * 1024 * 1024;
   let downloadHistory=Object.create(null),downloadDeleted=Object.create(null),syncController=null;
   try{downloadDeleted=normalizeDownloadDeleted(GM_getValue(DOWNLOAD_DELETED_KEY,{}));}catch{}
@@ -122,12 +123,20 @@
     return result;
   }
 
+  // Only a first install shows the GitHub star prompt: anything already stored means an update.
+  try {
+    if (GM_getValue(STAR_KEY, null) === null) {
+      const used = [KEY, AUDIO_KEY, DOWNLOAD_KEY, SYNC_CONFIG_KEY].some(key => GM_getValue(key, null) !== null);
+      GM_setValue(STAR_KEY, used ? 'done' : 'pending');
+    }
+  } catch {}
+
   let settings;
   let storageError = '';
   try { settings = normalize(GM_getValue(KEY, DEFAULTS)); }
   catch { settings = normalize(DEFAULTS); storageError = '讀取 Tampermonkey storage 失敗，暫用預設值。'; }
   const validVolume=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=1;
-  let videoVolume=null,audioBalance=null,mediaDownloader=null,postScreenshot=null;
+  let videoVolume=null,audioBalance=null,mediaDownloader=null,postScreenshot=null,starPrompt=null;
   try { const value=GM_getValue(AUDIO_KEY,null);if(validVolume(value))videoVolume=value; }
   catch { storageError='讀取影片音量失敗，暫用播放器原始音量。'; }
   let syncMeta=loadSyncMeta(),syncConfig=loadSyncConfig(),syncMessage='';

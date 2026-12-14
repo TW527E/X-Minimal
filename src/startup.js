@@ -133,6 +133,7 @@
   if(typeof matchMedia==='function')magneticCursor=createMagneticCursor(()=>settings.enabled&&settings.magneticCursor,()=>settings.hideNativeCursor);
   mediaDownloader=createMediaDownloader(()=>settings.enabled&&settings.mediaDownloadEnabled);
   postScreenshot=createPostScreenshot(()=>settings.enabled&&settings.postScreenshot);
+  starPrompt=createStarPrompt(()=>settings.enabled);
   syncController=createStorageSync();
   apply();
   // <body> appears while the page is still parsing: start then, so X's first render is already watched and marked.
@@ -141,6 +142,7 @@
     booted=true;initialBackground=document.body.style.backgroundColor||getComputedStyle(document.body).backgroundColor;
     if(document.head)document.head.append(style,customStyle);
     installReadingFeatures();observePage();refresh();syncUI();
+    starPrompt?.start();
   }
   if(document.body)boot();
   else{

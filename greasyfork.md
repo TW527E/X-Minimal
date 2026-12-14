@@ -17,4 +17,6 @@
 
 安裝後重新整理 X，打開左側「更多」選單裡的「介面設定」，或從 Tampermonkey 選單選「X 極簡設定」。主要在 Vivaldi 與 Chromium 驗證。媒體下載使用 X 網頁 API 和 X CDN，需允許 Tampermonkey 的下載功能；備用來源為 `cdn.syndication.twimg.com`。
 
+**喜歡的話，請到 [GitHub](https://github.com/TW527E/X-Minimal) 幫專案點個 ⭐ Star**，讓更多人找到它，也是我繼續維護的動力。新安裝後第一次打開 X，右下角會出現一個星星按鈕提醒這件事，關掉就不再出現；它只是一般連結，不會讀取你的 GitHub 帳號或送出資料。
+
 [GitHub 原始碼與完整功能說明](https://github.com/TW527E/X-Minimal) · [跨裝置同步設定](https://github.com/TW527E/X-Minimal/blob/main/x-minimal-sync-guide.md) · [MIT 授權與署名](https://github.com/TW527E/X-Minimal/blob/main/LICENSE)
