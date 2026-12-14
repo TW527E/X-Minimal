@@ -15,11 +15,14 @@ const read = (path) => readFileSync(root + path, "utf8");
 
 // Order matters: later parts use the bindings earlier ones declare.
 export const PARTS = [
+  "i18n",         // 5-language localization (en, ja, ko, zh-Hant, zh-Hans) + X language detection
   "core",         // storage keys, defaults, settings normalization, page roots
-  "settings-ui",  // the settings dialog: markup, navigation, commit, open and close
+  "resilience",   // error isolation, anchor fallback chains, fail-open health checks
+  "settings-ui",  // docked live-preview settings editor (left/right WordPress Customizer style)
   "video",        // video volume memory
   "background",   // background image picking and import/export
   "styles",       // apply() and the page stylesheet
+  "filters",      // timeline filters, link cards and post counts
   "layout",       // marking X's layout, navigation, share menu, reading colours, refresh()
   "observe",      // theme detection, scheduling and observers
   "cursor",       // magnetic cursor
@@ -28,6 +31,11 @@ export const PARTS = [
   "media",        // media resolution for downloads
   "sync",         // cross-device storage sync
   "downloads",    // download history and the download buttons
+  "qrcode",       // QR code encoder for screenshot footers
+  "screenshot",   // one-click post screenshots
+  "reading",      // post times, image grid, t.co skip, orig-image save
+  "experimental", // opt-in x.com page optimizations (exp* keys, off by default)
+  "star",         // one-time GitHub star prompt for new installs
   "startup",      // interface glass, rails and start-up
 ];
 

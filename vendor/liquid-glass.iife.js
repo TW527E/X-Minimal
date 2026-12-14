@@ -2776,6 +2776,7 @@ void main() {
 		const ignore = options.ignore === "" ? "" : validateSelector(options.ignore ?? DEFAULT_IGNORE, "ignore");
 		const resolveFn = options.resolve;
 		const variantFn = options.variant;
+		const radiusFn = options.radius;
 		const toneFn = options.tone;
 		const extraRoots = [...validateRoots(options.roots)];
 		const extraRootSet = new Set(extraRoots);
@@ -2807,13 +2808,15 @@ void main() {
 		if (topLayer) ring.setAttribute("popover", "manual");
 		let overlayTop = null;
 		let snapRectOverride = null;
+		let resolvedFrom = null;
+		let resolvedTarget = null;
 		const activeModalDialog = (hit) => hit?.closest("dialog[open]") ?? document.querySelector("dialog[open]");
-		const currentTopLayer = (hit) => hit?.closest("[popover]:popover-open") ?? document.querySelector("[popover]:popover-open");
+		const currentTopLayer = (hit) => hit?.closest("[popover]:popover-open:not(.lg-cursor)") ?? document.querySelector("[popover]:popover-open:not(.lg-cursor)");
 		const raiseTopLayer = (hit) => {
 			if (!topLayer) return;
 			if (!ring.isConnected) document.body.append(ring);
 			const layer = currentTopLayer(hit);
-			if (!ring.matches(":popover-open") || overlayTop !== layer || layer !== null && (visible || idleHidden)) {
+			if (!ring.matches(":popover-open") || overlayTop !== layer) {
 				if (ring.matches(":popover-open")) ring.hidePopover();
 				ring.showPopover();
 			}
@@ -3203,8 +3206,17 @@ void main() {
 			}
 			beam = hit || !textBeam ? null : fieldLine(el) ?? textLine(px, py, el);
 			ring.classList.toggle("is-text", !!beam);
-			if (hit === hovered) return;
+			if (hit === hovered) {
+				// The same hit can resolve differently from one child to the next (a quote card holding a
+				// video resolves to nothing over the picture), so ask again when the element under the pointer changes.
+				if (!hit || !resolveFn || el === resolvedFrom) return;
+				resolvedFrom = el;
+				const again = resolveFn(el);
+				if ((again === null ? null : isCursorGeometry(again) ? "geometry" : again) === resolvedTarget) return;
+			}
 			hovered = hit;
+			resolvedFrom = el;
+			resolvedTarget = null;
 			releaseTarget();
 			if (!hit) {
 				resetIdleTimer();
@@ -3220,6 +3232,7 @@ void main() {
 					resetIdleTimer();
 					return;
 				}
+				resolvedTarget = isCursorGeometry(resolved) ? "geometry" : resolved;
 				if (isCursorGeometry(resolved)) snapRectOverride = resolved.getBoundingClientRect();
 				else {
 					const snap = resolved;
@@ -3254,7 +3267,8 @@ void main() {
 			else {
 				let r = radii.get(snapEl);
 				if (r === void 0) {
-					r = Math.max(parseFloat(getComputedStyle(snapEl).borderTopLeftRadius) || 0, 8);
+					const custom = radiusFn?.(snapEl);
+					r = Number.isFinite(custom) ? clamp(custom, 0, 999) : Math.max(parseFloat(getComputedStyle(snapEl).borderTopLeftRadius) || 0, 8);
 					radii.set(snapEl, r);
 				}
 				targetRadius = r;
@@ -3364,7 +3378,8 @@ void main() {
 				ring.remove();
 			}
 		};
-		const onTopLayerChange = () => {
+		const onTopLayerChange = (event) => {
+			if (event.target === ring) return;
 			scheduleRaiseTopLayer(hitAtPoint(px, py));
 		};
 		const scrollOpts = {

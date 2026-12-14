@@ -38,7 +38,7 @@
       const key=JSON.stringify(state);if(key!==lastState){lastState=key;onState(state);}
     }
     function report(state,element){
-      if(disposed||element!==target)return;
+      if(disposed||element!==target||element!==attached?.element||!element.isConnected)return;
       const refracting=!['off','blur','solid'].includes(state.renderer);
       // The compositor never hides its rim while moving: a move tier means nothing there, so it is not reported as one.
       const reason=state.renderer==='composite'&&/-move$/.test(state.reason||'')?'':state.reason;
@@ -48,12 +48,12 @@
     function render(){
       if(disposed)return;
       const s=getSettings();
-      if(!s.enabled||s.timelineMode!=='liquid'||!s.background||!target?.isConnected){detach();emit('off');return;}
+      if(!s.enabled||s.timelineMode!=='liquid'||!(s.showBackground&&s.background)||!target?.isConnected){detach();emit('off');return;}
       const glass=glassGroup(group,s);
       if(!glass){detach();emit('blur','image-unavailable');return;}
       if(attached&&attached.lib!==glass.lib)detach();
       const root=target.getRootNode();if(root instanceof ShadowRoot)LiquidGlass.injectStyles(root,{components:false});
-      const surface={blur:s.blur,opacity:s.opacity/100,tint:getThemeRGB(),radius:options.radius??28,inset:options.inset||0,
+      const surface={blur:s.blur,opacity:s.opacity/100,tint:getThemeRGB(),radius:(typeof options.radius==='function'?options.radius():options.radius)??28,inset:options.inset||0,
         highlight:options.highlight!==false,compactEdges:!!options.compactEdges,zIndex:Number.isFinite(options.zIndex)?options.zIndex:-1,
         local:!!options.local,onState:report};
       // A number, measured on this layout pass: a function would make the library lay out the page again on every scroll.

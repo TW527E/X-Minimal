@@ -6,6 +6,7 @@
   const DOWNLOAD_DELETED_KEY = 'x-minimal-download-deleted';
   const SYNC_CONFIG_KEY = 'x-minimal-sync-config';
   const SYNC_META_KEY = 'x-minimal-sync-meta';
+  const STAR_KEY = 'x-minimal-star-prompt';
   const MAX_BACKUP = 32 * 1024 * 1024;
   let downloadHistory=Object.create(null),downloadDeleted=Object.create(null),syncController=null;
   try{downloadDeleted=normalizeDownloadDeleted(GM_getValue(DOWNLOAD_DELETED_KEY,{}));}catch{}
@@ -14,7 +15,7 @@
     downloadHistory=pruneDownloadHistory(stored,downloadDeleted);
     if(Object.keys(stored).length!==Object.keys(downloadHistory).length)GM_setValue(DOWNLOAD_KEY,downloadHistory);
   }catch{}
-  const INTERFACE_GLASS = '[data-xm-composer],[data-xm-page-glass],[data-xm-header],[data-xm-home-tabs],[role="tablist"]:has([role="tab"]),[data-slot="xds-menu-content"],[data-slot="xds-popover-content"],[data-slot="xds-hover-card-content"],[data-slot="xds-hovercard-content"],[data-testid="HoverCard"],[data-base-ui-focusable][data-open][data-side],[data-rootownerid][data-open]:not(button):not([role="tab"]),[role="tooltip"]:has(img),[role="menu"],[role="dialog"]';
+  const INTERFACE_GLASS = '[data-xm-composer],[data-xm-page-glass],[data-xm-header],[data-xm-home-tabs],[role="tablist"],[data-slot="xds-menu-content"],[data-slot="xds-popover-content"],[data-slot="xds-hover-card-content"],[data-slot="xds-hovercard-content"],[data-testid="HoverCard"],[data-base-ui-focusable][data-open][data-side],[data-rootownerid][data-open]:not(button):not([role="tab"]),[role="tooltip"],[role="menu"],[role="dialog"]';
   const MAX_IMAGE = 6 * 1024 * 1024;
   const NAV = [
     ['home', '首頁', ['/home']], ['explore', '探索', ['/explore']],
@@ -49,10 +50,13 @@
     more:'<circle cx="12" cy="12" r="9"/><circle cx="7.5" cy="12" r=".8"/><circle cx="12" cy="12" r=".8"/><circle cx="16.5" cy="12" r=".8"/>'
   };
   const DEFAULTS = {
-    enabled: true, width: 680, centerTimeline: false, hideSidebar: true, removeBorders: false, removePostBorders: false,
-    stickyHeader: true, hideTopTabs: false, defaultFollowing: false, hideComposer: false, zen: false,
+    enabled: true, language: 'auto', width: 680, centerTimeline: false, hideSidebar: true, removeBorders: false, removePostBorders: false,
+    stickyHeader: true, hideTopTabs: false, defaultFollowing: false, followingRecent: false, searchLatest: false, repliesLatest: false, hideComposer: false, zen: false,
     hideAds: true, hideSuggestions: true, hideViewCount: true, hideReplyCount: false,
     hideRepostCount: false, hideLikeCount: false, hideFollowCount: false,
+    hideReposts: false, hideQuotes: false, hideReplies: false, hideTimelineModules: false,
+    hidePaidPartnerships: false, hideAIGenerated: false, mutedKeywords: '', muteQuotes: false, mutedQuotes: [],
+    linkHeadlines: false, linkPostCounts: false,
     navLabels: 'always', centerNav: false, hideLogo: false, hideUnread: false,
     navHidden: ['calls', 'grok', 'premium', 'history', 'creator', 'jobs', 'verified'],
     hideGrok: true, hideChatDrawer: false, hideSearch: false, hidePremiumUpsell: false, transparentSearch: false,
@@ -60,10 +64,17 @@
     background: '', backgroundFit: 'cover', backgroundPosition: 'center', backgroundDim: 12,
     timelineMode: 'solid', liquidLite: false, liquidTier: 'auto', opacity: 78, blur: 20, customCSS: '',
     rememberVideoVolume: true, balanceVideoAudio: true, mediaDownloadEnabled: true,
+    downloadFilenameTemplate: '{handle}_{id}_{index}.{ext}', rightClickSaveOrig: false,
+    postActionOrder: ['reply', 'repost', 'like', 'views', 'bookmark', 'share', 'screenshot', 'download'],
+    postScreenshot: true, screenshotAction: 'copy', screenshotThread: false, screenshotFullText: true, screenshotExcerpt: true, screenshotFooter: false,
     fixupCopy: true, hideNativeCopyLink: false,
+    postTimeMode: 'relative', imageGrid: false, skipTco: false,
     navAlignLeft: false, rightAlignSidebar: false, readingTextTone: 'auto',
     sidebarMode: 'liquid', sidebarOpacity: 42, sidebarBlur: 20, sidebarLite: false, sidebarTier: 'auto', magneticCursor: false, hideNativeCursor: false,
-    ignoreReducedTransparency: false
+    ignoreReducedTransparency: false,
+    showBackground: true, floatingSidebars: true, floatingTimeline: false, autoCollapseNav: true,
+    navRadius: 24, sidebarRadius: 24, timelineRadius: 28, floatingRadius: 16, itemRadius: 12,
+    expContentVisibility: false, expDisableAnimations: false, expDeferMedia: false, expContainOffscreen: false
   };
 
   function imageValue(value) {
@@ -77,16 +88,28 @@
   }
 
   function normalize(value) {
-    const result = { ...DEFAULTS, navHidden: [...DEFAULTS.navHidden] };
+    const result = { ...DEFAULTS, navHidden: [...DEFAULTS.navHidden], postActionOrder: [...DEFAULTS.postActionOrder], mutedQuotes: [] };
     if (!value || typeof value !== 'object' || Array.isArray(value)) return result;
     for (const [key, fallback] of Object.entries(DEFAULTS)) {
       if (typeof fallback === 'boolean' && typeof value[key] === 'boolean') result[key] = value[key];
     }
-    for (const [key, min, max] of [['width', 480, 1100], ['blur', 0, 60], ['opacity', 15, 100], ['backgroundDim', 0, 80], ['sidebarBlur', 0, 60], ['sidebarOpacity', 15, 100]]) {
+    for (const [key, min, max] of [['width', 480, 1100], ['blur', 0, 60], ['opacity', 15, 100], ['backgroundDim', 0, 80], ['sidebarBlur', 0, 60], ['sidebarOpacity', 15, 100], ['navRadius', 0, 32], ['sidebarRadius', 0, 32], ['timelineRadius', 0, 40], ['floatingRadius', 0, 32], ['itemRadius', 0, 24]]) {
       if (typeof value[key] === 'number' && Number.isFinite(value[key])) result[key] = Math.min(max, Math.max(min, value[key]));
     }
-    for (const [key, allowed] of Object.entries({navLabels:['always','hover','hidden'], timelineMode:['solid','glass','liquid'], sidebarMode:['solid','glass','liquid'], backgroundFit:['cover','contain','repeat'], backgroundPosition:['center','top','bottom'],readingTextTone:['auto','light','dark']})) {
+    for (const [key, allowed] of Object.entries({language:['auto','en','ja','ko','zh-Hant','zh-Hans'], navLabels:['always','hover','hidden'], timelineMode:['solid','glass','liquid'], sidebarMode:['solid','glass','liquid'], backgroundFit:['cover','contain','repeat'], backgroundPosition:['center','top','bottom'],readingTextTone:['auto','light','dark'],postTimeMode:['relative','absolute','mixed'],screenshotAction:['copy','download','both']})) {
       if (allowed.includes(value[key])) result[key] = value[key];
+    }
+    if (Array.isArray(value.postActionOrder)) {
+      const seen = new Set(), order = [];
+      for (const item of value.postActionOrder) {
+        if (DEFAULTS.postActionOrder.includes(item) && !seen.has(item)) { seen.add(item); order.push(item); }
+      }
+      for (const item of DEFAULTS.postActionOrder) if (!seen.has(item)) order.push(item);
+      result.postActionOrder = order;
+    }
+    if (typeof value.downloadFilenameTemplate === 'string') {
+      const template = value.downloadFilenameTemplate.trim().slice(0, 200);
+      if (template) result.downloadFilenameTemplate = template;
     }
     // 輕量模式 is the second tier; older versions only know the boolean, so a change there wins.
     for (const [tier, lite] of [['liquidTier', 'liquidLite'], ['sidebarTier', 'sidebarLite']]) {
@@ -97,30 +120,63 @@
     if (Array.isArray(value.navHidden)) result.navHidden = NAV.map(n => n[0]).filter(key => key !== 'more' && value.navHidden.includes(key));
     result.background = imageValue(value.background);
     if (typeof value.customCSS === 'string') result.customCSS = value.customCSS.slice(0, 50000);
+    if (typeof value.mutedKeywords === 'string') result.mutedKeywords = value.mutedKeywords.slice(0, 50000);
+    if (Array.isArray(value.mutedQuotes)) {
+      const seen = new Set();
+      for (const post of value.mutedQuotes) {
+        if (typeof post?.id !== 'string' || !/^\d{1,25}$/.test(post.id) || seen.has(post.id)) continue;
+        seen.add(post.id);
+        const author = typeof post.author === 'string' && /^[a-z0-9_]{1,15}$/i.test(post.author) ? post.author : '';
+        const time = typeof post.time === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(post.time) ? post.time : '';
+        result.mutedQuotes.push({id:post.id,author,time});
+      }
+      result.mutedQuotes = result.mutedQuotes.slice(-500);
+    }
     return result;
   }
+
+  // Only a first install shows the GitHub star prompt: anything already stored means an update.
+  try {
+    if (GM_getValue(STAR_KEY, null) === null) {
+      const used = [KEY, AUDIO_KEY, DOWNLOAD_KEY, SYNC_CONFIG_KEY].some(key => GM_getValue(key, null) !== null);
+      GM_setValue(STAR_KEY, used ? 'done' : 'pending');
+    }
+  } catch {}
 
   let settings;
   let storageError = '';
   try { settings = normalize(GM_getValue(KEY, DEFAULTS)); }
   catch { settings = normalize(DEFAULTS); storageError = '讀取 Tampermonkey storage 失敗，暫用預設值。'; }
+  // Experimental options (keys starting with "exp") stay on this device and can break X's page.
+  // The Tampermonkey menu turns them all off without opening the page's own settings, then reloads.
+  const EXPERIMENTAL_KEYS=Object.keys(DEFAULTS).filter(key=>/^exp[A-Z]/.test(key));
+  // Both menu entries are registered here, first thing, so they work even if the page fails later.
+  if(typeof GM_registerMenuCommand==='function')GM_registerMenuCommand(typeof t==='function'?t('menuOpen'):'X 極簡設定',()=>openSettings());
+  if(typeof GM_registerMenuCommand==='function')GM_registerMenuCommand(typeof t==='function'?t('menuResetExp'):'X 極簡：關閉所有實驗性功能',()=>{
+    try{const stored=normalize(GM_getValue(KEY,DEFAULTS));for(const key of EXPERIMENTAL_KEYS)stored[key]=false;GM_setValue(KEY,stored);}catch{}
+    location.reload();
+  });
   const validVolume=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=1;
-  let videoVolume=null,audioBalance=null,mediaDownloader=null;
+  // The wallpaper in use: the saved image stays when it is switched off.
+  const shownBackground=()=>settings.showBackground?settings.background:'';
+  let videoVolume=null,audioBalance=null,mediaDownloader=null,postScreenshot=null,starPrompt=null;
   try { const value=GM_getValue(AUDIO_KEY,null);if(validVolume(value))videoVolume=value; }
   catch { storageError='讀取影片音量失敗，暫用播放器原始音量。'; }
   let syncMeta=loadSyncMeta(),syncConfig=loadSyncConfig(),syncMessage='';
-  const knownVideos=new WeakSet(),videoWrites=new WeakMap(),videoGestures=new WeakMap();
+  const knownVideos=new WeakSet(),videoWrites=new WeakMap();
   const root = document.documentElement;
   // The script starts at document-start: the stylesheet and wallpaper go in before X paints, the rest waits for <body>.
   let initialBackground = '', booted = false;
   let navImage=null,navImageSource='',wallpaperImage=null;
   const style = document.createElement('style');
   style.id = 'xm-style';
+  const preStyle = document.createElement('style');
+  preStyle.id = 'xm-pre-style';
   const customStyle = document.createElement('style');
   customStyle.id = 'xm-custom-style';
   const wallpaper = document.createElement('div');
   wallpaper.id = 'xm-wallpaper';
   wallpaper.setAttribute('aria-hidden', 'true');
-  (document.head || root).append(style, customStyle);
+  (document.head || root).append(style, preStyle, customStyle);
   if (document.body) document.body.prepend(wallpaper); else root.append(wallpaper);
 

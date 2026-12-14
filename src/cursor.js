@@ -25,57 +25,188 @@
    * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
    * SOFTWARE.
    */
-  // The magnetic cursor is the library's iPadOS-style pointer. With 隱藏系統游標 (hideNative) the OS cursor is hidden while a
-  // mouse is in use and comes back over native controls, on touch, under reduced motion and when it is turned off. X's own
-  // rules decide what it snaps to: posts and disabled controls are skipped, a video only offers its bottom controls, a
-  // slider snaps to its rail and a navigation item to its inner pill. Built on first use, so it costs nothing while off.
-  function createMagneticCursor(getEnabled,getHideNative) {
-    const SELECTOR='a[href],button,[role="button"],[role="link"],[role="slider"],[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"],[role="option"],[role="tab"],[role="checkbox"],[role="radio"],[role="switch"],input:is([type="checkbox"],[type="radio"],[type="button"],[type="submit"]),summary,label,[data-cursor]';
-    const VIDEO='[data-xm-video-frame],[data-testid="videoPlayer"],[data-testid="videoComponent"]';
-    const SLIDER='[role="slider"],input[type="range"]';
-    let handle=null,chat=null,shown=false,hidden=false,disposed=false;
-    function sliderRail(slider){
-      const box=slider.getBoundingClientRect(),parent=slider.parentElement?.getBoundingClientRect();
-      // Legacy X puts the slider role on a 32px thumb inside a thin rail.
-      if(box.width<=64&&box.height<=64&&parent&&parent.width>0&&parent.height>0){
-        if(parent.height<=12&&parent.width>box.width*1.5)return {rect:parent,vertical:false};
-        if(parent.width<=12&&parent.height>box.height*1.5)return {rect:parent,vertical:true};
+  // Deterministic component-to-cursor mapping for X and X-Minimal's own shadow-DOM studios.
+  // Explicitly annotated elements ([data-lg-cursor]) are honored verbatim; X's own DOM is
+  // filtered cleanly so photos, cards, text fields, range sliders and large wrappers never false-snap.
+  function createMagneticCursor(getEnabled, getHideNative) {
+    const TEXT_EDITABLE = 'input:is([type="text"],[type="search"],[type="email"],[type="url"],[type="password"],[type="tel"],[type="number"],:not([type])):not(:disabled),textarea:not(:disabled),[contenteditable=""],[contenteditable="true"]';
+    const NATIVE_ONLY = 'select,input[type="range"],input[type="color"],iframe,object,embed,[data-lg-cursor="native"]';
+    const SELECTOR = [
+      '[data-lg-cursor]:not([data-lg-cursor="off"]):not([data-lg-cursor="native"])',
+      'a[href]',
+      'button',
+      '[role="button"]',
+      '[role="link"]',
+      '[role="slider"]',
+      '[role="menuitem"]',
+      '[role="menuitemcheckbox"]',
+      '[role="menuitemradio"]',
+      '[role="option"]',
+      '[role="tab"]',
+      '[role="checkbox"]',
+      '[role="radio"]',
+      '[role="switch"]',
+      'summary',
+      'label:has(input:is([type="checkbox"],[type="radio"]))',
+    ].join(',');
+    const IGNORE = '[data-lg-cursor="off"],:disabled,[aria-disabled="true"],[data-disabled]';
+    const VIDEO = '[data-xm-video-frame],[data-testid="videoPlayer"],[data-testid="videoComponent"]';
+    const SLIDER = '[role="slider"]';
+    const NON_SNAP_CARD = '[data-testid="quoteTweet"],[data-slot="embedded-tweet-frame"],[data-slot="xds-embedded-tweet-frame"],[data-testid="card.wrapper"],[data-slot="xds-link-card"],[data-testid="tweetPhoto"]';
+    const AVATAR_LINK = '[data-testid^="UserAvatar"],[data-testid="Tweet-User-Avatar"]';
+
+    let handle = null, chat = null, star = null, shot = null, shown = false, hidden = false, disposed = false;
+
+    function sliderRail(slider) {
+      const box = slider.getBoundingClientRect(), parent = slider.parentElement?.getBoundingClientRect();
+      if (box.width <= 64 && box.height <= 64 && parent && parent.width > 0 && parent.height > 0) {
+        if (parent.height <= 12 && parent.width > box.width * 1.5) return { rect: parent, vertical: false };
+        if (parent.width <= 12 && parent.height > box.height * 1.5) return { rect: parent, vertical: true };
       }
-      const vertical=slider.getAttribute('aria-orientation')==='vertical'||box.height>box.width;
-      const rect=[...slider.children].map(e=>e.getBoundingClientRect()).find(r=>r.width>0&&r.height>0&&(vertical?r.width<=12&&r.height>=box.height*.7:r.height<=12&&r.width>=box.width*.7))||box;
-      return {rect,vertical};
+      const vertical = slider.getAttribute('aria-orientation') === 'vertical' || box.height > box.width;
+      const rect = [...slider.children].map(e => e.getBoundingClientRect()).find(
+        r => r.width > 0 && r.height > 0 && (vertical ? r.width <= 12 && r.height >= box.height * .7 : r.height <= 12 && r.width >= box.width * .7)
+      ) || box;
+      return { rect, vertical };
     }
-    function resolve(el){
-      const hit=el.closest(SELECTOR);
-      if(!hit||hit.closest(':disabled,[aria-disabled="true"],[data-disabled]')||hit.matches('article')||hit.querySelector('article'))return null;
-      const slider=hit.matches(SLIDER),frame=el.closest(VIDEO);
-      if(frame){
-        // Over a video only the control bar counts; the picture itself and large overlays stay free.
-        const r=hit.getBoundingClientRect(),box=frame.getBoundingClientRect(),edge=box.bottom-Math.min(80,box.height/3);
-        const control=hit.matches('button,[role="button"]')||slider,rail=slider?sliderRail(hit):null;
-        const bottom=!!hit.closest('[class~="group/controls"],[data-testid="videoControls"],[data-testid="videoPlayerControls"]')||r.top>=edge||rail?.vertical&&rail.rect.bottom>=edge&&rail.rect.top>=box.top;
-        if(!control||!bottom||!slider&&r.height>64||r.width>=box.width*.85&&r.height>=box.height*.75)return null;
+
+    // Only used for compact X icon buttons (like/repost/reply/more/close) to align with X's inner hover circle.
+    function roundIconLayer(target) {
+      if (!(target instanceof Element)) return null;
+      const box = target.getBoundingClientRect();
+      if (!box.width || !box.height || box.width > 64 || box.height > 64) return null;
+      const isRound = element => {
+        const r = element.getBoundingClientRect();
+        if (r.width < 18 || r.height < 18 || r.width > 56 || r.height > 56) return false;
+        if (Math.abs(r.width - r.height) > 6) return false;
+        const corner = parseFloat(getComputedStyle(element).borderTopLeftRadius) || 0;
+        return corner >= Math.min(r.width, r.height) / 2 - 1;
+      };
+      if (isRound(target)) return target;
+      let checked = 0;
+      for (const el of target.querySelectorAll('div,span')) {
+        if (++checked > 10) break;
+        if (isRound(el)) return el;
       }
-      if(slider)return {getBoundingClientRect:()=>sliderRail(hit).rect};
-      if(hit.closest('[data-xm-nav]'))return hit.querySelector(':scope > .outline-focus,:scope > div,:scope > span')||hit;
+      return null;
+    }
+
+    function resolve(el) {
+      if (!(el instanceof Element)) return null;
+      // Never steal focus from editable inputs/textareas or native sliders/selects.
+      if (el.closest(TEXT_EDITABLE) || el.closest(NATIVE_ONLY)) return null;
+
+      const hit = el.closest(SELECTOR);
+      if (!hit || hit.closest(IGNORE)) return null;
+
+      // Never snap a label that wraps a text field, range slider, or select.
+      if (hit.tagName === 'LABEL' && hit.querySelector(`${TEXT_EDITABLE},${NATIVE_ONLY}`)) return null;
+
+      // Explicitly mapped X-Minimal studio / star / launcher controls: trust exact element.
+      if (hit.hasAttribute('data-lg-cursor')) return hit;
+
+      // Skip whole posts or links containing an article.
+      if (hit.matches('article') || hit.querySelector('article')) return null;
+
+      // Video player: allow only bottom control bar buttons & custom ARIA sliders; never cover the video frame.
+      const isSlider = hit.matches(SLIDER);
+      const frame = el.closest(VIDEO);
+      if (frame) {
+        const r = hit.getBoundingClientRect(), box = frame.getBoundingClientRect();
+        const edge = box.bottom - Math.min(84, box.height / 3);
+        const isControl = hit.matches('button,[role="button"]') || isSlider;
+        const rail = isSlider ? sliderRail(hit) : null;
+        const inBottom = !!hit.closest('[class~="group/controls"],[data-testid="videoControls"],[data-testid="videoPlayerControls"]')
+          || r.top >= edge
+          || (rail?.vertical && rail.rect.bottom >= edge && rail.rect.top >= box.top);
+        if (!isControl || !inBottom || (!isSlider && r.height > 64) || (r.width >= box.width * .85 && r.height >= box.height * .75)) return null;
+      }
+      if (isSlider) return { getBoundingClientRect: () => sliderRail(hit).rect };
+
+      // Do not snap over tweet photos or large quote/link preview containers (independent controls inside them still snap).
+      if (hit.matches(NON_SNAP_CARD)) return null;
+      const hitPhoto = el.closest('[data-testid="tweetPhoto"],[data-testid="videoPlayer"],[data-testid="videoComponent"]');
+      if (hitPhoto && (hit === hitPhoto || hit.contains(hitPhoto))) return null;
+      if (hit.matches('a[href]') && (/\/photo\/\d+(?:[/?#]|$)/.test(hit.getAttribute('href') || '') || hit.closest('[data-testid="tweetPhoto"]'))) return null;
+      if (hit.matches('a[href],[role="link"]') && hit.querySelector('img,video') && !hit.closest(AVATAR_LINK)) {
+        const r = hit.getBoundingClientRect();
+        if (r.width > 120 && r.height > 80) return null;
+      }
+
+      // X left navigation items: snap onto the visible inner pill.
+      if (hit.closest('[data-xm-nav]')) {
+        return hit.querySelector(':scope > .outline-focus,:scope > div,:scope > span') || hit;
+      }
+
+      // Post action bar & small icon buttons: snap onto X's inner hover circle when present.
+      const box = hit.getBoundingClientRect();
+      if (!box.width || !box.height) return null;
+      // Avoid snapping giant unannotated containers / banners.
+      if ((box.width > 520 && box.height > 92) || box.height > 140) return null;
+
+      if (hit.matches('button,[role="button"]') && (hit.closest('[role="group"]') || (box.width <= 56 && box.height <= 56))) {
+        return roundIconLayer(hit) || hit;
+      }
+      if (hit.closest(AVATAR_LINK) && box.width <= 80 && box.height <= 80) return hit;
+
       return hit;
     }
-    function variant(target){return target.closest?.('[data-xm-nav]')?'nav':target.matches?.(SLIDER)?'slider':undefined;}
-    function update(){
-      if(disposed)return;
-      const on=!!getEnabled();
-      if(!handle){
-        if(!on||typeof LiquidGlass==='undefined')return;
-        LiquidGlass.injectStyles(document,{components:false});
-        // The settings dialog is a closed shadow root: pointer events only show its host, so it is hit-tested directly.
-        hidden=!!getHideNative();
-        handle=LiquidGlass.initCursor({hideNative:hidden,selector:SELECTOR,resolve,variant,roots:[shadow]});
+
+    function radius(target) {
+      if (!(target instanceof Element)) return undefined;
+      if (target.dataset.lgCursorRadius !== undefined) return Number(target.dataset.lgCursorRadius);
+      if (target.closest(AVATAR_LINK)) return 999;
+      if (target.matches('[role="tab"]')) return 12;
+      if (target.matches('[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"],[role="option"]')) return 10;
+      const box = target.getBoundingClientRect();
+      if (box.width > 0 && box.height > 0 && box.width <= 56 && box.height <= 56 && Math.abs(box.width - box.height) <= 6) {
+        const r = parseFloat(getComputedStyle(target).borderTopLeftRadius) || 0;
+        if (r >= Math.min(box.width, box.height) / 2 - 1) return 999;
       }
-      if(hidden!==!!getHideNative()){hidden=!hidden;handle.setHideNative(hidden);}
-      let changed=shown!==on;shown=on;handle.setEnabled(on);
-      if(chat!==chatRoot){if(chat)handle.removeRoot(chat);chat=chatRoot;if(chat)handle.addRoot(chat);changed=true;}
-      if(changed)handle.refresh();
+      return undefined;
     }
+
+    function variant(target) {
+      if (!(target instanceof Element)) return undefined;
+      if (target.closest('[data-xm-nav]') || target.id === 'launcher') return 'nav';
+      if (target.matches(SLIDER)) return 'slider';
+      return undefined;
+    }
+
+    function syncRoot(prev, next) {
+      if (prev === next) return { root: prev, changed: false };
+      if (prev) handle.removeRoot(prev);
+      if (next) handle.addRoot(next);
+      return { root: next, changed: true };
+    }
+
+    function update() {
+      if (disposed) return;
+      const on = !!getEnabled();
+      if (!handle) {
+        if (!on || typeof LiquidGlass === 'undefined') return;
+        LiquidGlass.injectStyles(document, { components: false });
+        hidden = !!getHideNative();
+        handle = LiquidGlass.initCursor({
+          hideNative: hidden,
+          selector: SELECTOR,
+          ignore: IGNORE,
+          resolve,
+          variant,
+          radius,
+          roots: [shadow, launcherShadow],
+        });
+      }
+      if (hidden !== !!getHideNative()) { hidden = !hidden; handle.setHideNative(hidden); }
+      let changed = shown !== on;
+      shown = on;
+      handle.setEnabled(on);
+      const r1 = syncRoot(chat, chatRoot); chat = r1.root; changed ||= r1.changed;
+      const r2 = syncRoot(star, starPrompt?.root?.() || null); star = r2.root; changed ||= r2.changed;
+      const r3 = syncRoot(shot, postScreenshot?.studioRoot?.() || null); shot = r3.root; changed ||= r3.changed;
+      if (changed) handle.refresh();
+    }
+
     update();
-    return {update,dispose(){disposed=true;handle?.destroy();handle=null;}};
+    return { update, dispose() { disposed = true; handle?.destroy(); handle = null; } };
   }

@@ -1,3 +1,32 @@
+  const FILENAME_BAD=/[\\/:*?"<>|\u0000-\u001f]/g;
+  function sanitizeFilenamePart(value,fallback=''){
+    const text=String(value??'').replace(FILENAME_BAD,'_').replace(/[.\s]+$/,'');
+    return text||fallback;
+  }
+  function padDownloadIndex(value){const n=Math.max(1,Number.parseInt(value,10)||1);return String(n).padStart(2,'0');}
+  function formatDownloadFilename(template,ctx){
+    const date=ctx.date instanceof Date?ctx.date:new Date();
+    const time=ctx.time instanceof Date?ctx.time:date;
+    const pad=n=>String(n).padStart(2,'0');
+    const tokens={
+      handle:sanitizeFilenamePart(ctx.handle,'user'),
+      name:sanitizeFilenamePart(ctx.name,''),
+      id:sanitizeFilenamePart(ctx.id,'0'),
+      date:sanitizeFilenamePart(`${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}`,'date'),
+      time:sanitizeFilenamePart(`${pad(time.getHours())}${pad(time.getMinutes())}${pad(time.getSeconds())}`,'time'),
+      index:padDownloadIndex(ctx.index),
+      ext:sanitizeFilenamePart((ctx.ext||'bin').replace(/^\./,''),'bin').toLowerCase()
+    };
+    let name=String(template||'{handle}_{id}_{index}.{ext}');
+    for(const [key,value] of Object.entries(tokens))name=name.replaceAll(`{${key}}`,value);
+    name=sanitizeFilenamePart(name,'download').slice(0,180);
+    if(!/\./.test(name))name+=`.${tokens.ext}`;
+    return name;
+  }
+  function downloadFilenamePreview(template){
+    const now=new Date();
+    return formatDownloadFilename(template,{handle:'elonmusk',name:'',id:'1234567890123456789',date:now,time:now,index:1,ext:'jpg'});
+  }
   function canonicalMedia(value) {
     if(typeof value!=='string'||value.length>4096)return '';
     try {
@@ -66,25 +95,26 @@
     }
     return out;
   }
-  let historyLimit=50,renderedHistory=null,renderedLimit=0;
+  let historyLimit=50,renderedHistory=null,renderedLimit=0,renderedHistLang='';
   function syncDownloadHistoryUI(){
-    if(renderedHistory===downloadHistory&&renderedLimit===historyLimit)return;
-    renderedHistory=downloadHistory;renderedLimit=historyLimit;
+    const lang=typeof activeLang==='function'?activeLang():'en';
+    if(renderedHistory===downloadHistory&&renderedLimit===historyLimit&&renderedHistLang===lang)return;
+    renderedHistory=downloadHistory;renderedLimit=historyLimit;renderedHistLang=lang;
     const posts=Object.entries(downloadHistory).map(([id,post])=>({id,...post,count:Object.keys(post.files).length,at:Math.max(...Object.values(post.files).map(file=>file.downloadedAt))})).sort((a,b)=>b.at-a.at||a.id.localeCompare(b.id));
-    $('#history-count').textContent=posts.length?`${posts.length} 則`:'';
-    $('#download-summary').textContent=posts.length?`已記錄 ${posts.length} 則貼文、${posts.reduce((sum,post)=>sum+post.count,0)} 個媒體。`:'尚無下載紀錄。';
+    $('#history-count').textContent=posts.length?t('historyCount',{n:posts.length}):'';
+    $('#download-summary').textContent=posts.length?t('historySummary',{posts:posts.length,media:posts.reduce((sum,post)=>sum+post.count,0)}):t('historyEmpty');
     const list=$('#download-history'),fragment=document.createDocumentFragment();
     for(const post of posts.slice(0,historyLimit)){
       const row=document.createElement('li'),link=document.createElement('a'),detail=document.createElement('span');
       link.href=`https://x.com/${post.author}/status/${post.id}`;link.target='_blank';link.rel='noopener noreferrer';link.textContent=`@${post.author} · ${post.id}`;
-      detail.textContent=`${post.count} 個媒體 · ${new Date(post.at).toLocaleString()}`;
+      detail.textContent=`${post.count} · ${new Date(post.at).toLocaleString(lang)}`;
       const files=document.createElement('details'),summary=document.createElement('summary'),names=document.createElement('ul');
-      summary.textContent='檔案紀錄';files.append(summary,names);
+      summary.textContent='Files';files.append(summary,names);
       for(const file of Object.values(post.files).sort((a,b)=>a.index-b.index)){
-        const item=document.createElement('li');item.textContent=`${file.name} · ${new Date(file.downloadedAt).toLocaleString()}`;names.append(item);
+        const item=document.createElement('li');item.textContent=`${file.name} · ${new Date(file.downloadedAt).toLocaleString(lang)}`;names.append(item);
       }
-      const remove=document.createElement('button');remove.type='button';remove.className='history-remove';remove.textContent='移除這筆紀錄';
-      remove.setAttribute('aria-label',`移除 @${post.author} 貼文 ${post.id} 的下載紀錄`);
+      const remove=document.createElement('button');remove.type='button';remove.className='history-remove';remove.textContent=t('historyRemove');
+      remove.setAttribute('aria-label',`${t('historyRemove')} @${post.author} ${post.id}`);
       remove.addEventListener('click',event=>{if(event.isTrusted)removeDownloads(post.id);});
       row.append(link,detail,files,remove);fragment.append(row);
     }
@@ -134,25 +164,157 @@
     saveDownloadHistory({[post.id]:{author:post.author,total,files:{[url]:{index:item.index,name,downloadedAt:Date.now()}}}});
   }
 
+  // Buttons this script adds to a post's action bar; X's own last button is the one they line up with.
+  const OWN_POST_ACTIONS='[data-xm-download],[data-xm-screenshot]';
+  const STATUS_PATH_RE=/^\/([a-z0-9_]+)\/status\/(\d+)(?:\/|$)/i;
+  const actionColorCache=new WeakMap(),mediaArticleCache=new WeakMap();
+  function postIdentity(article){
+    for(const link of article.querySelectorAll('a[href*="/status/"]')){
+      if(!ownsPostContent(article,link))continue;
+      const raw=link.getAttribute('href')||'';
+      if(raw.charCodeAt(0)===47&&raw.charCodeAt(1)!==47){
+        const cut=raw.search(/[?#]/);
+        const match=(cut<0?raw:raw.slice(0,cut)).match(STATUS_PATH_RE);
+        if(match)return {author:match[1],id:match[2]};
+        continue;
+      }
+      try {
+        const url=new URL(link.href,location.href);
+        if(!/^(www\.)?(x\.com|twitter\.com)$/.test(url.hostname)||url.protocol!=='https:')continue;
+        const match=url.pathname.match(STATUS_PATH_RE);
+        if(match)return {author:match[1],id:match[2]};
+      }catch{}
+    }
+    return null;
+  }
+  function postActionSlot(article){
+    const groups=[...article.querySelectorAll('[role="group"]')].filter(group=>ownsPostContent(article,group)&&!group.querySelector('[role="slider"]'));
+    const actions=groups.find(group=>group.querySelector('[data-engagement-action],[data-testid="reply"],[data-testid="like"]'))||groups.at(-1)||null;
+    const native=actions&&[...actions.querySelectorAll(`button:not(${OWN_POST_ACTIONS}),[role="button"]:not(${OWN_POST_ACTIONS})`)].filter(element=>ownsPostContent(article,element)).at(-1)||null;
+    // Fail open when no recognizable action bar exists so buttons are never appended directly to an article.
+    return actions&&native?{actions,native}:{actions:null,native:null};
+  }
+  // A round icon button styled like X's own actions; in the xds layout it copies only visual classes (never layout/margin classes).
+  function makePostAction(native,shape){
+    const button=document.createElement('button');button.type='button';button.className='xm-media-download';
+    const pill=native?.querySelector('.x-engagement-pill');
+    if(pill){
+      const safeClasses=(native.className||'').split(/\s+/).filter(c=>c&&!/^(?:m[lrtbxyse]?-|flex-|grow\b|shrink\b|w-full\b|justify-|self-|order-)/.test(c)).join(' ');
+      button.className=`${safeClasses} xm-media-download`.trim();
+      button.setAttribute('data-xm-native-action','');
+    }
+    button.innerHTML=`<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${shape}"/></svg><span class="xm-media-result" role="status" aria-live="polite"></span>`;
+    if(pill){const frame=document.createElement('span');frame.className=pill.className;frame.append(button.firstElementChild);button.prepend(frame);}
+    return button;
+  }
+  // The native action each of our buttons copies its colour from, so a later reading-colour pass can recolour it.
+  const postActionNatives=new WeakMap();
+  function tintPostAction(button,native){
+    if(native)postActionNatives.set(button,native);
+    if(!native||button.hasAttribute('data-xm-native-action')||native.matches(':hover'))return;
+    const icon=native.querySelector('svg')||native;
+    const key=`${themeRGB.join(' ')}|${root.dataset.xmReading||''}|${icon.closest('[data-xm-reading-color]')?.getAttribute('data-xm-reading-color')||''}|${icon.getAttribute('class')||''}|${icon.style.color}|${native.getAttribute('class')||''}`;
+    let cached=actionColorCache.get(native);
+    if(!cached||cached.key!==key){
+      // Under reading colours X's icon eases from its own grey to the reading colour, so a computed
+      // read right after marking catches the old grey. Use the same variable the icon ends on instead.
+      const role=root.dataset.xmReading&&icon.closest('[data-xm-primary] [data-xm-reading-color]')?.getAttribute('data-xm-reading-color');
+      const variable={primary:'--xm-reading-text',secondary:'--xm-reading-muted',tertiary:'--xm-reading-tertiary'}[role];
+      cached={key,color:variable?`var(${variable})`:getComputedStyle(icon).color};
+      actionColorCache.set(native,cached);
+    }
+    if(button.style.getPropertyValue('--xm-action-muted')!==cached.color)button.style.setProperty('--xm-action-muted',cached.color);
+  }
+  function retintPostActions(scope){
+    for(const button of scope.querySelectorAll(OWN_POST_ACTIONS)){
+      const native=postActionNatives.get(button);
+      if(native?.isConnected)tintPostAction(button,native);
+    }
+  }
+  function classifyPostAction(node){
+    const matchAny=sel=>node.matches(sel)||!!node.querySelector(sel);
+    if(node.matches('[data-xm-download]'))return 'download';
+    if(node.matches('[data-xm-screenshot]'))return 'screenshot';
+    if(matchAny('[data-testid="reply"],[data-engagement-action="reply"]'))return 'reply';
+    if(matchAny('[data-testid="retweet"],[data-testid="unretweet"],[data-engagement-action="retweet"],[data-engagement-action="repost"]'))return 'repost';
+    if(matchAny('[data-testid="like"],[data-testid="unlike"],[data-engagement-action="like"]'))return 'like';
+    if(matchAny('a[href$="/analytics"],[data-engagement-action="views"]'))return 'views';
+    if(matchAny('[data-testid="bookmark"],[data-testid="removeBookmark"],[data-engagement-action="bookmark"]'))return 'bookmark';
+    if(matchAny('[data-engagement-action="share"],use[href*="share"]'))return 'share';
+    const aria=(node.getAttribute('aria-label')||node.querySelector('button,[role="button"]')?.getAttribute('aria-label')||'').toLowerCase();
+    if(/bookmark|書籤|书签|ブックマーク|북마크/.test(aria))return 'bookmark';
+    if(/share|分享|共有|공유/.test(aria))return 'share';
+    return '';
+  }
+  function placePostAction(article,button,{actions,native}){
+    if(!actions)return false;
+    if(native)postActionNatives.set(button,native);
+    tintPostAction(button,native);
+    actions.append(button);
+    spreadPostActions(actions,native);
+    return true;
+  }
+  function unspreadPostActions(actions){
+    if(!actions||!actions.hasAttribute('data-xm-spread-actions'))return;
+    unmark(actions,'spread-actions');
+    for(const el of actions.querySelectorAll('[data-xm-actions-tail],[data-xm-action-kind]')){
+      unmark(el,'actions-tail');unmark(el,'action-kind');
+    }
+  }
+  // Spread every action icon evenly across the bar (unwrapping X's right-side bookmark/share cluster)
+  // and tag each flex participant with data-xm-action-kind so CSS `order` reorders them cleanly without touching React's tree.
+  function spreadPostActions(actions,native){
+    mark(actions,'spread-actions');
+    let tail=native;
+    while(tail&&tail.parentElement!==actions)tail=tail.parentElement;
+    const isTail=!!(tail&&!tail.matches(OWN_POST_ACTIONS)&&tail.querySelectorAll('button,[role="button"],a').length>1);
+    for(const child of actions.children){
+      if(child===tail&&isTail)mark(child,'actions-tail');
+      else unmark(child,'actions-tail');
+    }
+    const items=[];
+    for(const child of actions.children){
+      if(child.hasAttribute('data-xm-actions-tail')){
+        unmark(child,'action-kind');
+        for(const sub of child.children)items.push(sub);
+      }else items.push(child);
+    }
+    for(const item of items){
+      const kind=classifyPostAction(item);
+      if(kind)mark(item,'action-kind',kind);
+      else unmark(item,'action-kind');
+    }
+  }
+  function positionAnchoredPopup(menu,anchor){
+    menu.style.cssText='position:fixed;left:0;top:0;visibility:hidden;z-index:2147483060;max-height:none;overflow:visible;';
+    if(!menu.isConnected)document.body.append(menu);
+    const rect=anchor.getBoundingClientRect();
+    const w=menu.offsetWidth||180,naturalH=menu.offsetHeight||80;
+    const {leftInset,rightInset}=typeof editorInsets==='function'?editorInsets():{leftInset:0,rightInset:0};
+    const minLeft=leftInset+8,maxLeft=Math.max(minLeft,innerWidth-rightInset-w-8);
+    const left=Math.max(minLeft,Math.min(rect.left,maxLeft));
+    const availBelow=Math.max(0,innerHeight-rect.bottom-12);
+    const availAbove=Math.max(0,rect.top-12);
+    const openBelow=availBelow>=naturalH||availBelow>=availAbove;
+    const maxH=Math.max(72,openBelow?availBelow:availAbove);
+    const finalH=Math.min(naturalH,maxH);
+    const top=openBelow?rect.bottom+6:Math.max(6,rect.top-6-finalH);
+    menu.style.cssText=`position:fixed;left:${Math.round(left)}px;top:${Math.round(top)}px;max-height:${Math.round(maxH)}px;overflow-y:auto;z-index:2147483060;visibility:visible;`;
+  }
+
   function createMediaDownloader(getEnabled) {
     const resolver=createMediaResolver();
     const ACTION='[data-xm-download]';
+    const MEDIA_NODES='img[src*="pbs.twimg.com/media/"],img[src*="video_thumb/"],video,[data-testid="videoPlayer"]';
     function postMedia(article){
-      const links=[...article.querySelectorAll('a[href*="/status/"]')].filter(link=>ownsPostContent(article,link));
-      let identity;
-      for(const link of links){
-        try {
-          const url=new URL(link.href,location.href);
-          if(!/^(www\.)?(x\.com|twitter\.com)$/.test(url.hostname)||url.protocol!=='https:')continue;
-          const match=url.pathname.match(/^\/([a-z0-9_]+)\/status\/(\d+)(?:\/|$)/i);
-          if(match){identity={author:match[1],id:match[2]};break;}
-        }catch{}
-      }
+      const mediaEls=article.querySelectorAll(MEDIA_NODES);
+      if(!mediaEls.length)return null;
+      const identity=postIdentity(article);
       if(!identity)return null;
       const photos=[],seen=new Set();let hasVideo=false;
-      for(const element of article.querySelectorAll('img,video,[data-testid="videoPlayer"]')){
+      for(const element of mediaEls){
         if(!ownsPostContent(article,element))continue;
-        if(element.matches('video,[data-testid="videoPlayer"]')){hasVideo=true;continue;}
+        if(element.tagName==='VIDEO'||element.getAttribute('data-testid')==='videoPlayer'){hasVideo=true;continue;}
         try {
           const url=new URL(element.currentSrc||element.src,location.href);
           if(url.protocol!=='https:'||url.hostname!=='pbs.twimg.com')continue;
@@ -163,6 +325,42 @@
         }catch{}
       }
       return hasVideo||photos.length?{...identity,photos,hasVideo}:null;
+    }
+    function pickVideoVariant(variants,anchor){
+      return new Promise(resolve=>{
+        if(!variants?.length||variants.length<2){resolve(variants?.[0]||null);return;}
+        const menu=document.createElement('div');
+        menu.className='xm-quality-menu';
+        menu.setAttribute('role','menu');
+        menu.innerHTML=variants.map((variant,i)=>{
+          const kb=variant.bitrate?`${Math.round(variant.bitrate/1000)} kbps`:'MP4';
+          return `<button type="button" role="menuitem" data-index="${i}">${kb}</button>`;
+        }).join('');
+        positionAnchoredPopup(menu,anchor);
+        const finish=choice=>{
+          menu.remove();document.removeEventListener('keydown',onKey,true);document.removeEventListener('pointerdown',onOutside,true);
+          window.removeEventListener('scroll',onViewport,true);window.removeEventListener('resize',onViewport);
+          resolve(choice);
+        };
+        const onKey=event=>{if(event.key==='Escape')finish(null);};
+        const onOutside=event=>{if(!menu.contains(event.target))finish(null);};
+        const onViewport=event=>{if(event?.type==='scroll'&&menu.contains(event.target))return;finish(null);};
+        menu.addEventListener('click',event=>{
+          const button=event.target.closest('button[data-index]');
+          if(!button)return;
+          event.preventDefault();event.stopPropagation();
+          finish(variants[Number(button.dataset.index)]||null);
+        });
+        document.addEventListener('keydown',onKey,true);document.addEventListener('pointerdown',onOutside,true);
+        window.addEventListener('scroll',onViewport,true);window.addEventListener('resize',onViewport);
+        menu.querySelector('button')?.focus();
+      });
+    }
+    async function resolveVideoItem(item,event,button){
+      if(!event.altKey||!item.variants?.length||item.variants.length<2)return item;
+      const picked=await pickVideoVariant(item.variants,button);
+      if(!picked)return null;
+      return {...item,url:picked.url};
     }
     function downloadFile(media,name){
       return new Promise((resolve,reject)=>{
@@ -180,12 +378,8 @@
       });
     }
     function makeButton(article,post,native){
-      const button=document.createElement('button');button.type='button';button.dataset.xmDownload=post.id;
-      button.className='xm-media-download';button.title='下載這則貼文的所有媒體';button.setAttribute('aria-label','下載媒體');
-      const pill=native?.querySelector('.x-engagement-pill');
-      if(pill){button.className=`${native.className} xm-media-download`;button.setAttribute('data-xm-native-action','');}
-      button.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 3h2v10.17l3.59-3.58L18 11l-6 6-6-6 1.41-1.41L11 13.17V3ZM4 16h2v4h12v-4h2v6H4v-6Z"/></svg><span class="xm-media-result" role="status" aria-live="polite"></span>';
-      if(pill){const frame=document.createElement('span');frame.className=pill.className;frame.append(button.firstElementChild);button.prepend(frame);}
+      const button=makePostAction(native,ICON_DOWNLOAD);button.dataset.xmDownload=post.id;
+      button.title='下載這則貼文的所有媒體';button.setAttribute('aria-label','下載媒體');
       let busy=false;
       const output=button.querySelector('.xm-media-result');
       decorate(button,post);
@@ -200,11 +394,13 @@
         try {
           const media=await resolver.resolve(current.id);
           for(const item of media){
-            const name=`${current.author}_${current.id}_${String(item.index).padStart(2,'0')}.${item.extension}`;
+            let chosen=await resolveVideoItem(item,event,button);
+            if(!chosen)continue;
+            const name=formatDownloadFilename(settings.downloadFilenameTemplate,{handle:current.author,name:'',id:current.id,date:new Date(),time:new Date(),index:chosen.index,ext:chosen.extension});
             button.title=`正在下載 ${completed+1}/${media.length}`;
             output.textContent=`${completed}/${media.length}`;
-            if(!event.shiftKey&&downloadHistory[current.id]?.files[canonicalMedia(item.url)]){completed++;continue;}
-            await downloadFile(item,name);completed++;rememberDownload(current,item,name,media.length);
+            if(!event.shiftKey&&downloadHistory[current.id]?.files[canonicalMedia(chosen.url)]){completed++;continue;}
+            await downloadFile(chosen,name);completed++;rememberDownload(current,chosen,name,media.length);
           }
           output.textContent='✓';
         }catch(error){
@@ -225,42 +421,66 @@
       if(button.hasAttribute('data-xm-download-error')){setIcon(button,ICON_ERROR);return;}
       const saved=downloadHistory[post.id];
       if(!saved){
-        setIcon(button,ICON_DOWNLOAD);button.removeAttribute('data-xm-downloaded');button.removeAttribute('data-xm-download-partial');
-        button.title='下載這則貼文的所有媒體';button.setAttribute('aria-label','下載媒體');
+        setIcon(button,ICON_DOWNLOAD);
+        if(button.hasAttribute('data-xm-downloaded'))button.removeAttribute('data-xm-downloaded');
+        if(button.hasAttribute('data-xm-download-partial'))button.removeAttribute('data-xm-download-partial');
+        if(button.title!=='下載這則貼文的所有媒體')button.title='下載這則貼文的所有媒體';
+        if(button.getAttribute('aria-label')!=='下載媒體')button.setAttribute('aria-label','下載媒體');
         if(output.textContent)output.textContent='';
         return;
       }
       const count=new Set(Object.values(saved.files).map(file=>file.index)).size;
       const done=count>=saved.total;
       setIcon(button,done?ICON_DONE:ICON_DOWNLOAD);
-      button.toggleAttribute('data-xm-downloaded',done);
-      button.toggleAttribute('data-xm-download-partial',!done);
-      button.title=done?`已下載 ${count} 個媒體；按住 Shift 再按可重新下載。`:`已下載 ${count}/${saved.total} 個媒體；點擊繼續下載。`;
-      button.setAttribute('aria-label',button.title);
+      if(button.hasAttribute('data-xm-downloaded')!==done)button.toggleAttribute('data-xm-downloaded',done);
+      if(button.hasAttribute('data-xm-download-partial')===done)button.toggleAttribute('data-xm-download-partial',!done);
+      const nextTitle=done?`已下載 ${count} 個媒體；按住 Shift 再按可重新下載，按住 Alt 可選畫質。`:`已下載 ${count}/${saved.total} 個媒體；點擊繼續下載，按住 Alt 可選畫質。`;
+      if(button.title!==nextTitle)button.title=nextTitle;
+      if(button.getAttribute('aria-label')!==nextTitle)button.setAttribute('aria-label',nextTitle);
       const text=done?'✓':`${count}/${saved.total}`;
       if(output.textContent!==text)output.textContent=text;
     }
     function update(scope=document){
-      if(!getEnabled()){for(const button of scope.querySelectorAll(ACTION))button.remove();return;}
+      const customOrder=settings.enabled&&JSON.stringify(settings.postActionOrder)!==JSON.stringify(DEFAULTS.postActionOrder);
+      const syncSlotSpread=article=>{
+        const slot=postActionSlot(article);
+        if(!slot.actions)return;
+        if(customOrder||slot.actions.querySelector(OWN_POST_ACTIONS))spreadPostActions(slot.actions,slot.native);
+        else unspreadPostActions(slot.actions);
+      };
+      if(!getEnabled()){
+        for(const button of scope.querySelectorAll(ACTION))button.remove();
+        for(const article of scope.querySelectorAll('article'))syncSlotSpread(article);
+        return;
+      }
       for(const article of scope.querySelectorAll('article')){
+        const mediaEls=article.querySelectorAll(MEDIA_NODES);
+        const cached=mediaArticleCache.get(article);
+        if(!mediaEls.length){
+          if(cached?.button?.isConnected)cached.button.remove();
+          else if(!cached){for(const b of article.querySelectorAll(ACTION))if(b.closest('article')===article)b.remove();}
+          mediaArticleCache.set(article,{sig:'',button:null,native:null,history:downloadHistory,post:null});
+          syncSlotSpread(article);
+          continue;
+        }
+        let sig='';
+        for(const el of mediaEls)sig+=(el.tagName==='IMG'?el.getAttribute('src')||'':el.tagName)+'|';
+        if(cached&&cached.sig===sig&&cached.button&&cached.button.isConnected&&cached.native?.isConnected){
+          if(cached.history!==downloadHistory){cached.history=downloadHistory;decorate(cached.button,cached.post);}
+          tintPostAction(cached.button,cached.native);
+          syncSlotSpread(article);
+          continue;
+        }
         const post=postMedia(article);
         const buttons=[...article.querySelectorAll(ACTION)].filter(button=>button.closest('article')===article);
         let button=buttons.find(button=>post&&button.dataset.xmDownload===post.id);
         for(const previous of buttons)if(previous!==button)previous.remove();
-        if(!post){button?.remove();continue;}
-        const groups=[...article.querySelectorAll('[role="group"]')].filter(group=>ownsPostContent(article,group)&&!group.querySelector('[role="slider"]'));
-        const actions=groups.find(group=>group.querySelector('[data-engagement-action],[data-testid="reply"],[data-testid="like"]'))||groups.at(-1);
-        const native=actions&&[...actions.querySelectorAll('button:not([data-xm-download])')].filter(element=>ownsPostContent(article,element)).at(-1);
-        if(button){
-          decorate(button,post);
-          if(native&&!button.hasAttribute('data-xm-native-action')&&!native.matches(':hover'))button.style.setProperty('--xm-action-muted',getComputedStyle(native.querySelector('svg')||native).color);
-          continue;
-        }
-        button=makeButton(article,post,native);
-        if(native&&!button.hasAttribute('data-xm-native-action'))button.style.setProperty('--xm-action-muted',getComputedStyle(native.querySelector('svg')||native).color);
-        const tail=native?.parentElement;
-        const destination=button.hasAttribute('data-xm-native-action')&&tail!==actions&&getComputedStyle(tail).display.includes('flex')?tail:actions||article;
-        destination.append(button);
+        if(!post){button?.remove();mediaArticleCache.set(article,{sig,button:null,native:null,history:downloadHistory,post:null});syncSlotSpread(article);continue;}
+        const slot=postActionSlot(article);
+        if(!slot.actions){button?.remove();mediaArticleCache.set(article,{sig,button:null,native:null,history:downloadHistory,post:null});continue;}
+        if(button){decorate(button,post);tintPostAction(button,slot.native);spreadPostActions(slot.actions,slot.native);}
+        else{button=makeButton(article,post,slot.native);placePostAction(article,button,slot);}
+        mediaArticleCache.set(article,{sig,button,native:slot.native,history:downloadHistory,post});
       }
     }
     return {update};
