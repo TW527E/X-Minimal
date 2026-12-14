@@ -18,7 +18,8 @@
     syncVideoVolume();return true;
   }
   function scanVideos(scope=document){
-    for(const video of scope.querySelectorAll('video')){
+    const videos=scope.querySelectorAll('video');
+    for(const video of videos){
       mark(video.closest('[data-testid="videoPlayer"],[data-testid="videoComponent"]')||video.parentElement,'video-frame');
       audioBalance?.attach(video);
       if(knownVideos.has(video))continue;
@@ -36,7 +37,7 @@
         }else restoreVideoVolume(video);
       });
     }
-    audioBalance?.update();
+    if(videos.length||scope===document)audioBalance?.update();
   }
   function updateVideoAudio(){
     for(const video of document.querySelectorAll('video'))restoreVideoVolume(video);

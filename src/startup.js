@@ -91,18 +91,23 @@
       if(!interfaceGlass.has(element))radii.set(element,parseFloat(getComputedStyle(element).borderTopLeftRadius)||0);
       if(element.matches('[data-xm-composer],[data-xm-header],[data-xm-home-tabs],[data-xm-page-glass],[role="tablist"]')){
         for(const child of element.querySelectorAll('div,header')){
-          if(child.classList.contains('lg-surface')||!isReadingSurface(child))continue;
-          const ownGlass=child.closest('[data-xm-ui-glass]');
-          if(ownGlass&&ownGlass!==element)continue;
-          if(child.hasAttribute('data-xm-ui-clear')){nextPaints.add(child);continue;}
-          const key=`${themeKey}|${child.getAttribute('class')||''}|${child.style.cssText}`;
+          if(child.classList.contains('lg-surface'))continue;
+          const key=`${themeKey}|${child.getAttribute('class')||''}|${child.style.cssText}|${child.children.length}`;
           let cached=uiClearCache.get(child);
-          if(!cached||cached.key!==key){
-            const css=getComputedStyle(child),rgb=colorRGB(css.backgroundColor);
-            const clear=css.backdropFilter!=='none'||!!rgb?.every((c,i)=>c===themeRGB[i]);
-            cached={key,clear};uiClearCache.set(child,cached);
+          if(cached&&cached.key===key&&cached.owner===element){
+            if(cached.clear)nextPaints.add(child);
+            continue;
           }
-          if(cached.clear)nextPaints.add(child);
+          if(!isReadingSurface(child)){uiClearCache.set(child,{key,owner:element,clear:false});continue;}
+          const ownGlass=child.closest('[data-xm-ui-glass]');
+          if(ownGlass&&ownGlass!==element){uiClearCache.set(child,{key,owner:element,clear:false});continue;}
+          let clear=child.hasAttribute('data-xm-ui-clear');
+          if(!clear){
+            const css=getComputedStyle(child),rgb=colorRGB(css.backgroundColor);
+            clear=css.backdropFilter!=='none'||!!rgb?.every((c,i)=>c===themeRGB[i]);
+          }
+          uiClearCache.set(child,{key,owner:element,clear});
+          if(clear)nextPaints.add(child);
         }
       }
     }

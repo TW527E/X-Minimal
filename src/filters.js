@@ -107,13 +107,16 @@
     const icon=article.querySelector(REPOST_ICON);
     return icon&&(context.contains(icon)||!!(icon.compareDocumentPosition(context)&Node.DOCUMENT_POSITION_FOLLOWING));
   }
+  const REPLY_PREFIX=/^(?:replying to|回覆|回復|回复|正在回复)\s*@|^@[\w]+(?:さん)?への返信/i;
   function isReply(article){
     if(article.querySelector('[data-testid="replyingTo"],[data-slot="replying-to"],[data-slot="xds-replying-to"]'))return true;
     // The connector above the avatar distinguishes a reply in a thread from its parent.
     const line=article.querySelector(':scope > div > div > div:first-child > div:first-child > div:first-child > div:first-child:empty');
     if(line&&getComputedStyle(line).width==='2px')return true;
-    for(const node of article.querySelectorAll('div[dir]:has(a[href^="/"])')){
-      if(!node.closest(POST_TEXT)&&/^(?:replying to|回覆|回復|回复|正在回复)\s*@|^@[\w]+(?:さん)?への返信/i.test(node.textContent.trim()))return true;
+    for(const node of article.querySelectorAll('div[dir]')){
+      const text=node.textContent.trim();
+      if(!text||text.length>80||!REPLY_PREFIX.test(text))continue;
+      if(!node.closest(POST_TEXT)&&node.querySelector('a[href^="/"]'))return true;
     }
     return false;
   }
@@ -123,8 +126,10 @@
     const paid=settings.hidePaidPartnerships&&article.querySelector('[data-testid^="paidPartnership" i],[data-slot="paid-partnership"],[data-slot="xds-paid-partnership"]');
     const ai=settings.hideAIGenerated&&article.querySelector('[data-testid^="aiGenerated" i],[data-slot="ai-generated"],[data-slot="xds-ai-generated"]');
     if(paid&&!quote?.contains(paid)||ai&&!quote?.contains(ai))return true;
-    for(const label of article.querySelectorAll('span:not(:has(*)),div[dir]:not(:has(*)),[data-slot*="badge"]')){
+    for(const label of article.querySelectorAll('span,div[dir],[data-slot*="badge"]')){
+      if(label.childElementCount&&!label.hasAttribute('data-slot'))continue;
       const text=label.textContent.trim();
+      if(!text||text.length>40)continue;
       if(!(settings.hidePaidPartnerships&&PAID.test(text)||settings.hideAIGenerated&&AI.test(text)))continue;
       if(!quote?.contains(label)&&!label.closest(`${POST_TEXT},${POST_NAME},[data-testid="card.wrapper"]`))return true;
     }
@@ -141,11 +146,15 @@
     return false;
   }
 
+  let hasHeadlines=false,hasCountLinks=false;
+  const filterCache=new WeakMap();
   const CARD_LINK='[data-testid="card.layoutLarge.media"] > a[rel][aria-label],[data-slot="xds-link-card"] a[rel][aria-label]';
   function updateHeadlines(row,enabled){
-    for(const link of row.querySelectorAll(`${CARD_LINK},[data-xm-headline]`)){
+    const query=enabled||hasHeadlines?`${CARD_LINK},[data-xm-headline]`:'';
+    if(!query)return;
+    for(const link of row.querySelectorAll(query)){
       const title=enabled&&link.matches(CARD_LINK)&&link.getAttribute('aria-label').trim().match(/^\S+\.\S+\s+(.+)$/s)?.[1];
-      if(title)mark(link,'headline',title);else unmark(link,'headline');
+      if(title){mark(link,'headline',title);hasHeadlines=true;}else unmark(link,'headline');
       for(const overlay of link.children){
         if(title&&overlay.textContent.trim()===title&&!overlay.querySelector('img,video'))mark(overlay,'overlay-title');
         else unmark(overlay,'overlay-title');
@@ -179,7 +188,7 @@
       if(!route||[...node.children].some(child=>countRoute(child)))continue;
       let link=node.nextElementSibling;
       if(!link?.hasAttribute('data-xm-count-link')){
-        link=document.createElement('a');mark(link,'count-link');node.after(link);
+        link=document.createElement('a');mark(link,'count-link');node.after(link);hasCountLinks=true;
       }
       const href=`${path}/${route}`;
       if(link.getAttribute('href')!==href)link.setAttribute('href',href);
@@ -202,24 +211,39 @@
       filtering=active;
       cells=primary.querySelectorAll(`${CELL},li[data-index]:not(:has(${CELL}),${CELL} *,article *),article:not(${CELL} *,li[data-index] *,article *)`);
     }
+    const configKey=`${types?1:0}${settings.hideQuotes?1:0}${settings.hideReposts?1:0}${settings.hideReplies?1:0}${settings.hidePaidPartnerships?1:0}${settings.hideAIGenerated?1:0}|${muted?settings.mutedQuotes.length:0}|${focus||''}`;
     const changes=[];
     for(const row of cells){
       const article=row.matches('article')?row:row.querySelector('article');
-      const path=article&&(keywords||muted||counts)?postPath(article):'';
+      const needPath=article&&(keywords||muted||counts||types);
+      const path=needPath?postPath(article):'';
       const focused=focus&&(!path||path.endsWith('/'+focus));
-      const quote=article&&(muted||types&&(settings.hideQuotes||settings.hidePaidPartnerships||settings.hideAIGenerated))?article.querySelector(QUOTE):null;
-      const hidden=types&&settings.hideTimelineModules&&isTimelineModule(row,article)||
-        muted&&!focused&&quote&&mutedQuote(quote)||types&&article&&(
-          settings.hideQuotes&&quote||settings.hideReposts&&isRepost(article)||settings.hideReplies&&isReply(article)||
-          (settings.hidePaidPartnerships||settings.hideAIGenerated)&&filteredLabel(article,quote)
-        );
+      let hidden=false;
+      if(types&&settings.hideTimelineModules&&isTimelineModule(row,article)){
+        hidden=true;
+      }else if(article&&(muted||types)){
+        const textLen=article.textContent.length;
+        const cached=path?filterCache.get(article):null;
+        if(cached&&cached.path===path&&cached.config===configKey&&cached.textLen===textLen&&cached.mutedQuotes===settings.mutedQuotes){
+          hidden=cached.hidden;
+        }else{
+          const quote=(muted||types&&(settings.hideQuotes||settings.hidePaidPartnerships||settings.hideAIGenerated))?article.querySelector(QUOTE):null;
+          hidden=!!(muted&&!focused&&quote&&mutedQuote(quote)||types&&(
+            settings.hideQuotes&&quote||settings.hideReposts&&isRepost(article)||settings.hideReplies&&isReply(article)||
+            (settings.hidePaidPartnerships||settings.hideAIGenerated)&&filteredLabel(article,quote)
+          ));
+          if(path)filterCache.set(article,{path,config:configKey,textLen,mutedQuotes:settings.mutedQuotes,hidden});
+        }
+      }
       const match=keywords&&article&&!focused&&!hidden?keywordMatch(article,path):null;
       changes.push({row,article,hidden,match,countPath:counts&&focused&&path});
     }
     for(const {row,article,hidden,match,countPath} of changes){
       if(hidden)mark(row,'filtered');else unmark(row,'filtered');
       if(match||row.hasAttribute('data-xm-collapsed'))showKeywordRow(row,article,match);
-      if(headlines||row.querySelector('[data-xm-headline]'))updateHeadlines(row,headlines);
-      if(countPath||row.querySelector('[data-xm-count-link]'))updateCountLinks(row,article,countPath);
+      if(headlines||hasHeadlines)updateHeadlines(row,headlines);
+      if(countPath||hasCountLinks&&row.querySelector('[data-xm-count-link]'))updateCountLinks(row,article,countPath);
     }
+    if(!headlines&&!cells)hasHeadlines=false;
+    if(!counts&&!cells)hasCountLinks=false;
   }

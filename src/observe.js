@@ -18,16 +18,16 @@
   // The timeline cells a batch touches, or null when anything outside them changed and the layout needs a full refresh.
   function timelineCells(records){
     if(!Array.isArray(records)||!records.length)return null;
-    const primary=document.querySelector('[data-xm-primary]');if(!primary)return null;
+    const primary=markedPrimary?.isConnected?markedPrimary:document.querySelector('[data-xm-primary]');if(!primary)return null;
     const cells=new Set();
     for(const record of records){
       const target=record.target instanceof Element?record.target:record.target.parentElement;
       const cell=target?.closest(CELL);
       if(cell){if(!primary.contains(cell))return null;cells.add(cell);continue;}
       if(record.type!=='childList'||!primary.contains(target))return null;
-      const nodes=[...record.addedNodes,...record.removedNodes];
-      if(!nodes.length||!nodes.every(node=>node instanceof Element&&node.matches(CELL)))return null;
-      for(const node of record.addedNodes)cells.add(node);
+      if(!record.addedNodes.length&&!record.removedNodes.length)return null;
+      for(const node of record.addedNodes){if(!(node instanceof Element&&node.matches(CELL)))return null;cells.add(node);}
+      for(const node of record.removedNodes){if(!(node instanceof Element&&node.matches(CELL)))return null;}
     }
     return cells;
   }
@@ -51,14 +51,28 @@
     const target=record.target.nodeType===1?record.target:record.target.parentElement;
     if(target===host||target?.closest(OWN))return true;
     if(record.type!=='childList')return false;
-    const nodes=[...record.addedNodes,...record.removedNodes];
-    return nodes.length>0&&nodes.every(inert);
+    const added=record.addedNodes,removed=record.removedNodes;
+    if(!added.length&&!removed.length)return false;
+    for(const node of added)if(!inert(node))return false;
+    for(const node of removed)if(!inert(node))return false;
+    return true;
+  }
+  const PAGE_ADDED='main,[data-testid="primaryColumn"],[data-testid="xchatEmbedRoute"],[data-page-header],[role="tablist"],[data-testid="tweetTextarea_0"],textarea[aria-multiline="true"],[data-testid="toolBar"],form[role="search"],input[role="combobox"],[data-testid="sidebarColumn"]';
+  function hasPageAdded(records){
+    for(const record of records){
+      if(record.type!=='childList'||!record.addedNodes.length)continue;
+      const target=record.target instanceof Element?record.target:record.target.parentElement;
+      if(target?.closest(CELL))continue;
+      for(const node of record.addedNodes){
+        if(node instanceof Element&&!node.matches(CELL)&&(node.matches(PAGE_ADDED)||node.querySelector(PAGE_ADDED)))return true;
+      }
+    }
+    return false;
   }
   function schedule(records=[]) {
     if(!booted)return;
     if(Array.isArray(records)&&records.length){records=records.filter(record=>!quietText(record)&&!ignorable(record));if(!records.length)return;}
-    const pageAdded=Array.isArray(records)&&records.some(record=>record.type==='childList'&&[...record.addedNodes].some(node=>node instanceof Element&&!node.closest(CELL)&&(node.matches('main,[data-testid="primaryColumn"],[data-testid="xchatEmbedRoute"],[data-page-header],[role="tablist"],[data-testid="tweetTextarea_0"],textarea[aria-multiline="true"],[data-testid="toolBar"],form[role="search"],input[role="combobox"],[data-testid="sidebarColumn"]')||node.querySelector('main,[data-testid="primaryColumn"],[data-testid="xchatEmbedRoute"],[data-page-header],[role="tablist"],[data-testid="tweetTextarea_0"],textarea[aria-multiline="true"],[data-testid="toolBar"],form[role="search"],input[role="combobox"],[data-testid="sidebarColumn"]'))));
-    if(location.pathname!==lastRoute||pageAdded){refresh();return;}
+    if(location.pathname!==lastRoute||(Array.isArray(records)&&records.length&&hasPageAdded(records))){refresh();return;}
     const cells=timelineCells(records);
     if(cells){queueCells(cells);return;}
     if(scheduled)return;scheduled=true;
@@ -70,11 +84,26 @@
   function observePage(){
     // Observe X's changing content, not the attributes this script writes itself.
     new MutationObserver(records=>{
-      if(records.some(record=>record.attributeName==='aria-expanded'&&record.target.matches('article [aria-haspopup="menu"]')))updateShareMenu();
-      // Apply popup material in the mutation microtask, before its first paint.
-      if(records.some(record=>record.type==='attributes'?record.target.matches(INTERFACE_GLASS):[...record.addedNodes].some(node=>node instanceof Element&&(node.matches(INTERFACE_GLASS)||node.querySelector(INTERFACE_GLASS))))){
-        updateShareMenu();updateInterfaceGlass();
+      let shareDirty=false,glassDirty=false;
+      const checkGlass=settings.enabled&&settings.sidebarMode!=='solid';
+      for(const record of records){
+        if(!shareDirty&&record.attributeName==='aria-expanded'&&record.target.matches('article [aria-haspopup="menu"]'))shareDirty=true;
+        if(checkGlass&&!glassDirty){
+          if(record.type==='attributes'){
+            if(!record.target.closest('article')&&record.target.matches(INTERFACE_GLASS))glassDirty=true;
+          }else if(record.addedNodes.length){
+            const target=record.target instanceof Element?record.target:record.target.parentElement;
+            if(!target?.closest('article')){
+              for(const node of record.addedNodes){
+                if(node instanceof Element&&!node.matches('article')&&(node.matches(INTERFACE_GLASS)||!node.matches(CELL)&&node.querySelector(INTERFACE_GLASS))){glassDirty=true;break;}
+              }
+            }
+          }
+        }
       }
+      if(shareDirty||glassDirty)updateShareMenu();
+      // Apply popup material in the mutation microtask, before its first paint.
+      if(glassDirty)updateInterfaceGlass();
       schedule(records);
     }).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['data-open','hidden','aria-hidden','aria-expanded','href','data-href','datetime']});
     new MutationObserver(schedule).observe(document.body,{attributes:true,attributeOldValue:true,attributeFilter:['style','class']});
@@ -89,9 +118,11 @@
   window.addEventListener('pageshow',schedule);
   window.addEventListener('resize',schedule);
   document.addEventListener('load',event=>{
-    if(!(event.target instanceof HTMLImageElement&&event.target.src.includes('pbs.twimg.com/')))return;
+    if(!settings.enabled||!(settings.mediaDownloadEnabled||settings.imageGrid))return;
+    if(!(event.target instanceof HTMLImageElement&&event.target.src.includes('pbs.twimg.com/media/')))return;
     const cell=event.target.closest(CELL);
-    if(cell&&location.pathname===lastRoute&&document.querySelector('[data-xm-primary]')?.contains(cell))queueCells([cell]);else schedule();
+    const primary=markedPrimary?.isConnected?markedPrimary:document.querySelector('[data-xm-primary]');
+    if(cell&&location.pathname===lastRoute&&primary?.contains(cell))queueCells([cell]);
   },true);
   if(typeof GM_registerMenuCommand==='function')GM_registerMenuCommand('X 極簡設定',openSettings);
   if(typeof GM_addValueChangeListener==='function'){

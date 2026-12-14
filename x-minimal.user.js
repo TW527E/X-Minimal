@@ -6352,7 +6352,8 @@ void main() {
     syncVideoVolume();return true;
   }
   function scanVideos(scope=document){
-    for(const video of scope.querySelectorAll('video')){
+    const videos=scope.querySelectorAll('video');
+    for(const video of videos){
       mark(video.closest('[data-testid="videoPlayer"],[data-testid="videoComponent"]')||video.parentElement,'video-frame');
       audioBalance?.attach(video);
       if(knownVideos.has(video))continue;
@@ -6370,7 +6371,7 @@ void main() {
         }else restoreVideoVolume(video);
       });
     }
-    audioBalance?.update();
+    if(videos.length||scope===document)audioBalance?.update();
   }
   function updateVideoAudio(){
     for(const video of document.querySelectorAll('video'))restoreVideoVolume(video);
@@ -6843,13 +6844,16 @@ void main() {
     const icon=article.querySelector(REPOST_ICON);
     return icon&&(context.contains(icon)||!!(icon.compareDocumentPosition(context)&Node.DOCUMENT_POSITION_FOLLOWING));
   }
+  const REPLY_PREFIX=/^(?:replying to|回覆|回復|回复|正在回复)\s*@|^@[\w]+(?:さん)?への返信/i;
   function isReply(article){
     if(article.querySelector('[data-testid="replyingTo"],[data-slot="replying-to"],[data-slot="xds-replying-to"]'))return true;
     // The connector above the avatar distinguishes a reply in a thread from its parent.
     const line=article.querySelector(':scope > div > div > div:first-child > div:first-child > div:first-child > div:first-child:empty');
     if(line&&getComputedStyle(line).width==='2px')return true;
-    for(const node of article.querySelectorAll('div[dir]:has(a[href^="/"])')){
-      if(!node.closest(POST_TEXT)&&/^(?:replying to|回覆|回復|回复|正在回复)\s*@|^@[\w]+(?:さん)?への返信/i.test(node.textContent.trim()))return true;
+    for(const node of article.querySelectorAll('div[dir]')){
+      const text=node.textContent.trim();
+      if(!text||text.length>80||!REPLY_PREFIX.test(text))continue;
+      if(!node.closest(POST_TEXT)&&node.querySelector('a[href^="/"]'))return true;
     }
     return false;
   }
@@ -6859,8 +6863,10 @@ void main() {
     const paid=settings.hidePaidPartnerships&&article.querySelector('[data-testid^="paidPartnership" i],[data-slot="paid-partnership"],[data-slot="xds-paid-partnership"]');
     const ai=settings.hideAIGenerated&&article.querySelector('[data-testid^="aiGenerated" i],[data-slot="ai-generated"],[data-slot="xds-ai-generated"]');
     if(paid&&!quote?.contains(paid)||ai&&!quote?.contains(ai))return true;
-    for(const label of article.querySelectorAll('span:not(:has(*)),div[dir]:not(:has(*)),[data-slot*="badge"]')){
+    for(const label of article.querySelectorAll('span,div[dir],[data-slot*="badge"]')){
+      if(label.childElementCount&&!label.hasAttribute('data-slot'))continue;
       const text=label.textContent.trim();
+      if(!text||text.length>40)continue;
       if(!(settings.hidePaidPartnerships&&PAID.test(text)||settings.hideAIGenerated&&AI.test(text)))continue;
       if(!quote?.contains(label)&&!label.closest(`${POST_TEXT},${POST_NAME},[data-testid="card.wrapper"]`))return true;
     }
@@ -6877,11 +6883,15 @@ void main() {
     return false;
   }
 
+  let hasHeadlines=false,hasCountLinks=false;
+  const filterCache=new WeakMap();
   const CARD_LINK='[data-testid="card.layoutLarge.media"] > a[rel][aria-label],[data-slot="xds-link-card"] a[rel][aria-label]';
   function updateHeadlines(row,enabled){
-    for(const link of row.querySelectorAll(`${CARD_LINK},[data-xm-headline]`)){
+    const query=enabled||hasHeadlines?`${CARD_LINK},[data-xm-headline]`:'';
+    if(!query)return;
+    for(const link of row.querySelectorAll(query)){
       const title=enabled&&link.matches(CARD_LINK)&&link.getAttribute('aria-label').trim().match(/^\S+\.\S+\s+(.+)$/s)?.[1];
-      if(title)mark(link,'headline',title);else unmark(link,'headline');
+      if(title){mark(link,'headline',title);hasHeadlines=true;}else unmark(link,'headline');
       for(const overlay of link.children){
         if(title&&overlay.textContent.trim()===title&&!overlay.querySelector('img,video'))mark(overlay,'overlay-title');
         else unmark(overlay,'overlay-title');
@@ -6915,7 +6925,7 @@ void main() {
       if(!route||[...node.children].some(child=>countRoute(child)))continue;
       let link=node.nextElementSibling;
       if(!link?.hasAttribute('data-xm-count-link')){
-        link=document.createElement('a');mark(link,'count-link');node.after(link);
+        link=document.createElement('a');mark(link,'count-link');node.after(link);hasCountLinks=true;
       }
       const href=`${path}/${route}`;
       if(link.getAttribute('href')!==href)link.setAttribute('href',href);
@@ -6938,26 +6948,41 @@ void main() {
       filtering=active;
       cells=primary.querySelectorAll(`${CELL},li[data-index]:not(:has(${CELL}),${CELL} *,article *),article:not(${CELL} *,li[data-index] *,article *)`);
     }
+    const configKey=`${types?1:0}${settings.hideQuotes?1:0}${settings.hideReposts?1:0}${settings.hideReplies?1:0}${settings.hidePaidPartnerships?1:0}${settings.hideAIGenerated?1:0}|${muted?settings.mutedQuotes.length:0}|${focus||''}`;
     const changes=[];
     for(const row of cells){
       const article=row.matches('article')?row:row.querySelector('article');
-      const path=article&&(keywords||muted||counts)?postPath(article):'';
+      const needPath=article&&(keywords||muted||counts||types);
+      const path=needPath?postPath(article):'';
       const focused=focus&&(!path||path.endsWith('/'+focus));
-      const quote=article&&(muted||types&&(settings.hideQuotes||settings.hidePaidPartnerships||settings.hideAIGenerated))?article.querySelector(QUOTE):null;
-      const hidden=types&&settings.hideTimelineModules&&isTimelineModule(row,article)||
-        muted&&!focused&&quote&&mutedQuote(quote)||types&&article&&(
-          settings.hideQuotes&&quote||settings.hideReposts&&isRepost(article)||settings.hideReplies&&isReply(article)||
-          (settings.hidePaidPartnerships||settings.hideAIGenerated)&&filteredLabel(article,quote)
-        );
+      let hidden=false;
+      if(types&&settings.hideTimelineModules&&isTimelineModule(row,article)){
+        hidden=true;
+      }else if(article&&(muted||types)){
+        const textLen=article.textContent.length;
+        const cached=path?filterCache.get(article):null;
+        if(cached&&cached.path===path&&cached.config===configKey&&cached.textLen===textLen&&cached.mutedQuotes===settings.mutedQuotes){
+          hidden=cached.hidden;
+        }else{
+          const quote=(muted||types&&(settings.hideQuotes||settings.hidePaidPartnerships||settings.hideAIGenerated))?article.querySelector(QUOTE):null;
+          hidden=!!(muted&&!focused&&quote&&mutedQuote(quote)||types&&(
+            settings.hideQuotes&&quote||settings.hideReposts&&isRepost(article)||settings.hideReplies&&isReply(article)||
+            (settings.hidePaidPartnerships||settings.hideAIGenerated)&&filteredLabel(article,quote)
+          ));
+          if(path)filterCache.set(article,{path,config:configKey,textLen,mutedQuotes:settings.mutedQuotes,hidden});
+        }
+      }
       const match=keywords&&article&&!focused&&!hidden?keywordMatch(article,path):null;
       changes.push({row,article,hidden,match,countPath:counts&&focused&&path});
     }
     for(const {row,article,hidden,match,countPath} of changes){
       if(hidden)mark(row,'filtered');else unmark(row,'filtered');
       if(match||row.hasAttribute('data-xm-collapsed'))showKeywordRow(row,article,match);
-      if(headlines||row.querySelector('[data-xm-headline]'))updateHeadlines(row,headlines);
-      if(countPath||row.querySelector('[data-xm-count-link]'))updateCountLinks(row,article,countPath);
+      if(headlines||hasHeadlines)updateHeadlines(row,headlines);
+      if(countPath||hasCountLinks&&row.querySelector('[data-xm-count-link]'))updateCountLinks(row,article,countPath);
     }
+    if(!headlines&&!cells)hasHeadlines=false;
+    if(!counts&&!cells)hasCountLinks=false;
   }
   function mark(element,name,value='') { if(element&&element.getAttribute(`data-xm-${name}`)!==value)element.setAttribute(`data-xm-${name}`,value); }
   function unmark(element,name) { if(element?.hasAttribute(`data-xm-${name}`))element.removeAttribute(`data-xm-${name}`); }
@@ -7151,7 +7176,9 @@ void main() {
   function isReadingSurface(element){
     // Liquid Glass layers paint the theme colour themselves when solid; clearing them would let the page show through.
     if(element.closest('.lg-surface,button,a,[role="button"],[role="slider"],[role="dialog"],[role="menu"],[role="listbox"],[role="tooltip"],[data-slot="xds-popover-content"],[data-testid="tweetPhoto"],[data-testid="videoPlayer"],[data-testid="card.wrapper"]'))return false;
-    if(element.querySelector(':scope > img,:scope > video')||element.children.length===1&&element.firstElementChild.matches('button,[role="button"]'))return false;
+    const kids=element.children;
+    if(kids.length===1&&(kids[0].tagName==='BUTTON'||kids[0].getAttribute('role')==='button'))return false;
+    for(let i=0;i<kids.length;i++){const tag=kids[i].tagName;if(tag==='IMG'||tag==='VIDEO')return false;}
     return true;
   }
   function sampleWallpaper(rect){
@@ -7554,18 +7581,22 @@ void main() {
       if(module&&(home||inSide))add(module);
     }
   }
+  const GROK_ICON_SEL='[data-icon*="grok"],use[href*="grok"],path[d^="M12.745 20.54"]';
+  const GROK_CTRL_SEL='[data-testid="GrokButton"],[data-testid="grokButton"],[data-testid="grokImgGen"],button[aria-label*="Grok"],button[aria-label="Explain this post"],button[aria-label="解釋這則貼文"]';
   const GROK_LINKS='a[href="/i/grok"],a[href="/i/ai"],a[href^="https://x.com/i/grok"],a[href^="https://x.com/i/ai"],a[href^="https://twitter.com/i/grok"],a[href^="https://twitter.com/i/ai"]';
+  const GROK_CELL_QUERY=`${GROK_ICON_SEL},${GROK_CTRL_SEL},${GROK_LINKS}`;
+  const GROK_DOC_QUERY=`${GROK_ICON_SEL},${GROK_CTRL_SEL},article ${GROK_LINKS},[data-testid="tweet"] ${GROK_LINKS}`;
   function markGrok(scope,nav,into=null){
     if(!settings.enabled||!settings.hideGrok)return;
     const record=control=>{
       if(into){markControl(control,'grok',into);}
       else{const dock=control.closest('[data-slot="xds-dock-window"],[data-slot="xds-dock-item"]');const target=control.closest('[data-slot="xds-dock-panel"]')?control:dock||control;groks.add(target);mark(target,'grok');}
     };
-    for(const icon of scope.querySelectorAll('[data-icon*="grok"],use[href*="grok"],path[d^="M12.745 20.54"]')){
-      const control=icon.closest('button,a,[role="button"]');if(control&&!nav?.contains(control))record(control);
+    for(const node of scope.querySelectorAll(scope===document?GROK_DOC_QUERY:GROK_CELL_QUERY)){
+      if(node.tagName==='A'){if(['/i/grok','/i/ai'].includes(xPath(node)))record(node);continue;}
+      if(node.matches(GROK_CTRL_SEL)){if(!nav?.contains(node))record(node);continue;}
+      const control=node.closest('button,a,[role="button"]');if(control&&!nav?.contains(control))record(control);
     }
-    for(const control of scope.querySelectorAll('[data-testid="GrokButton"],[data-testid="grokButton"],[data-testid="grokImgGen"],button[aria-label*="Grok"],button[aria-label="Explain this post"],button[aria-label="解釋這則貼文"]'))if(!nav?.contains(control))record(control);
-    for(const link of scope.querySelectorAll(scope===document?`article ${GROK_LINKS},[data-testid="tweet"] ${GROK_LINKS}`:GROK_LINKS))if(['/i/grok','/i/ai'].includes(xPath(link)))record(link);
   }
   let pendingCells=new Set(),cellFrame=0;
   // New timeline cells only need their own markers; the full refresh is for changes to the page layout.
@@ -8099,16 +8130,16 @@ void main() {
   // The timeline cells a batch touches, or null when anything outside them changed and the layout needs a full refresh.
   function timelineCells(records){
     if(!Array.isArray(records)||!records.length)return null;
-    const primary=document.querySelector('[data-xm-primary]');if(!primary)return null;
+    const primary=markedPrimary?.isConnected?markedPrimary:document.querySelector('[data-xm-primary]');if(!primary)return null;
     const cells=new Set();
     for(const record of records){
       const target=record.target instanceof Element?record.target:record.target.parentElement;
       const cell=target?.closest(CELL);
       if(cell){if(!primary.contains(cell))return null;cells.add(cell);continue;}
       if(record.type!=='childList'||!primary.contains(target))return null;
-      const nodes=[...record.addedNodes,...record.removedNodes];
-      if(!nodes.length||!nodes.every(node=>node instanceof Element&&node.matches(CELL)))return null;
-      for(const node of record.addedNodes)cells.add(node);
+      if(!record.addedNodes.length&&!record.removedNodes.length)return null;
+      for(const node of record.addedNodes){if(!(node instanceof Element&&node.matches(CELL)))return null;cells.add(node);}
+      for(const node of record.removedNodes){if(!(node instanceof Element&&node.matches(CELL)))return null;}
     }
     return cells;
   }
@@ -8132,14 +8163,28 @@ void main() {
     const target=record.target.nodeType===1?record.target:record.target.parentElement;
     if(target===host||target?.closest(OWN))return true;
     if(record.type!=='childList')return false;
-    const nodes=[...record.addedNodes,...record.removedNodes];
-    return nodes.length>0&&nodes.every(inert);
+    const added=record.addedNodes,removed=record.removedNodes;
+    if(!added.length&&!removed.length)return false;
+    for(const node of added)if(!inert(node))return false;
+    for(const node of removed)if(!inert(node))return false;
+    return true;
+  }
+  const PAGE_ADDED='main,[data-testid="primaryColumn"],[data-testid="xchatEmbedRoute"],[data-page-header],[role="tablist"],[data-testid="tweetTextarea_0"],textarea[aria-multiline="true"],[data-testid="toolBar"],form[role="search"],input[role="combobox"],[data-testid="sidebarColumn"]';
+  function hasPageAdded(records){
+    for(const record of records){
+      if(record.type!=='childList'||!record.addedNodes.length)continue;
+      const target=record.target instanceof Element?record.target:record.target.parentElement;
+      if(target?.closest(CELL))continue;
+      for(const node of record.addedNodes){
+        if(node instanceof Element&&!node.matches(CELL)&&(node.matches(PAGE_ADDED)||node.querySelector(PAGE_ADDED)))return true;
+      }
+    }
+    return false;
   }
   function schedule(records=[]) {
     if(!booted)return;
     if(Array.isArray(records)&&records.length){records=records.filter(record=>!quietText(record)&&!ignorable(record));if(!records.length)return;}
-    const pageAdded=Array.isArray(records)&&records.some(record=>record.type==='childList'&&[...record.addedNodes].some(node=>node instanceof Element&&!node.closest(CELL)&&(node.matches('main,[data-testid="primaryColumn"],[data-testid="xchatEmbedRoute"],[data-page-header],[role="tablist"],[data-testid="tweetTextarea_0"],textarea[aria-multiline="true"],[data-testid="toolBar"],form[role="search"],input[role="combobox"],[data-testid="sidebarColumn"]')||node.querySelector('main,[data-testid="primaryColumn"],[data-testid="xchatEmbedRoute"],[data-page-header],[role="tablist"],[data-testid="tweetTextarea_0"],textarea[aria-multiline="true"],[data-testid="toolBar"],form[role="search"],input[role="combobox"],[data-testid="sidebarColumn"]'))));
-    if(location.pathname!==lastRoute||pageAdded){refresh();return;}
+    if(location.pathname!==lastRoute||(Array.isArray(records)&&records.length&&hasPageAdded(records))){refresh();return;}
     const cells=timelineCells(records);
     if(cells){queueCells(cells);return;}
     if(scheduled)return;scheduled=true;
@@ -8151,11 +8196,26 @@ void main() {
   function observePage(){
     // Observe X's changing content, not the attributes this script writes itself.
     new MutationObserver(records=>{
-      if(records.some(record=>record.attributeName==='aria-expanded'&&record.target.matches('article [aria-haspopup="menu"]')))updateShareMenu();
-      // Apply popup material in the mutation microtask, before its first paint.
-      if(records.some(record=>record.type==='attributes'?record.target.matches(INTERFACE_GLASS):[...record.addedNodes].some(node=>node instanceof Element&&(node.matches(INTERFACE_GLASS)||node.querySelector(INTERFACE_GLASS))))){
-        updateShareMenu();updateInterfaceGlass();
+      let shareDirty=false,glassDirty=false;
+      const checkGlass=settings.enabled&&settings.sidebarMode!=='solid';
+      for(const record of records){
+        if(!shareDirty&&record.attributeName==='aria-expanded'&&record.target.matches('article [aria-haspopup="menu"]'))shareDirty=true;
+        if(checkGlass&&!glassDirty){
+          if(record.type==='attributes'){
+            if(!record.target.closest('article')&&record.target.matches(INTERFACE_GLASS))glassDirty=true;
+          }else if(record.addedNodes.length){
+            const target=record.target instanceof Element?record.target:record.target.parentElement;
+            if(!target?.closest('article')){
+              for(const node of record.addedNodes){
+                if(node instanceof Element&&!node.matches('article')&&(node.matches(INTERFACE_GLASS)||!node.matches(CELL)&&node.querySelector(INTERFACE_GLASS))){glassDirty=true;break;}
+              }
+            }
+          }
+        }
       }
+      if(shareDirty||glassDirty)updateShareMenu();
+      // Apply popup material in the mutation microtask, before its first paint.
+      if(glassDirty)updateInterfaceGlass();
       schedule(records);
     }).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['data-open','hidden','aria-hidden','aria-expanded','href','data-href','datetime']});
     new MutationObserver(schedule).observe(document.body,{attributes:true,attributeOldValue:true,attributeFilter:['style','class']});
@@ -8170,9 +8230,11 @@ void main() {
   window.addEventListener('pageshow',schedule);
   window.addEventListener('resize',schedule);
   document.addEventListener('load',event=>{
-    if(!(event.target instanceof HTMLImageElement&&event.target.src.includes('pbs.twimg.com/')))return;
+    if(!settings.enabled||!(settings.mediaDownloadEnabled||settings.imageGrid))return;
+    if(!(event.target instanceof HTMLImageElement&&event.target.src.includes('pbs.twimg.com/media/')))return;
     const cell=event.target.closest(CELL);
-    if(cell&&location.pathname===lastRoute&&document.querySelector('[data-xm-primary]')?.contains(cell))queueCells([cell]);else schedule();
+    const primary=markedPrimary?.isConnected?markedPrimary:document.querySelector('[data-xm-primary]');
+    if(cell&&location.pathname===lastRoute&&primary?.contains(cell))queueCells([cell]);
   },true);
   if(typeof GM_registerMenuCommand==='function')GM_registerMenuCommand('X 極簡設定',openSettings);
   if(typeof GM_addValueChangeListener==='function'){
@@ -9298,13 +9360,22 @@ void main() {
 
   // Buttons this script adds to a post's action bar; X's own last button is the one they line up with.
   const OWN_POST_ACTIONS='[data-xm-download],[data-xm-screenshot]';
+  const STATUS_PATH_RE=/^\/([a-z0-9_]+)\/status\/(\d+)(?:\/|$)/i;
+  const actionColorCache=new WeakMap(),mediaArticleCache=new WeakMap();
   function postIdentity(article){
     for(const link of article.querySelectorAll('a[href*="/status/"]')){
       if(!ownsPostContent(article,link))continue;
+      const raw=link.getAttribute('href')||'';
+      if(raw.charCodeAt(0)===47&&raw.charCodeAt(1)!==47){
+        const cut=raw.search(/[?#]/);
+        const match=(cut<0?raw:raw.slice(0,cut)).match(STATUS_PATH_RE);
+        if(match)return {author:match[1],id:match[2]};
+        continue;
+      }
       try {
         const url=new URL(link.href,location.href);
         if(!/^(www\.)?(x\.com|twitter\.com)$/.test(url.hostname)||url.protocol!=='https:')continue;
-        const match=url.pathname.match(/^\/([a-z0-9_]+)\/status\/(\d+)(?:\/|$)/i);
+        const match=url.pathname.match(STATUS_PATH_RE);
         if(match)return {author:match[1],id:match[2]};
       }catch{}
     }
@@ -9326,7 +9397,15 @@ void main() {
     return button;
   }
   function tintPostAction(button,native){
-    if(native&&!button.hasAttribute('data-xm-native-action')&&!native.matches(':hover'))button.style.setProperty('--xm-action-muted',getComputedStyle(native.querySelector('svg')||native).color);
+    if(!native||button.hasAttribute('data-xm-native-action')||native.matches(':hover'))return;
+    const icon=native.querySelector('svg')||native;
+    const key=`${themeRGB.join(' ')}|${root.dataset.xmReading||''}|${icon.getAttribute('class')||''}|${icon.style.color}|${native.getAttribute('class')||''}`;
+    let cached=actionColorCache.get(native);
+    if(!cached||cached.key!==key){
+      cached={key,color:getComputedStyle(icon).color};
+      actionColorCache.set(native,cached);
+    }
+    if(button.style.getPropertyValue('--xm-action-muted')!==cached.color)button.style.setProperty('--xm-action-muted',cached.color);
   }
   function placePostAction(article,button,{actions,native}){
     tintPostAction(button,native);
@@ -9338,13 +9417,16 @@ void main() {
   function createMediaDownloader(getEnabled) {
     const resolver=createMediaResolver();
     const ACTION='[data-xm-download]';
+    const MEDIA_NODES='img[src*="pbs.twimg.com/media/"],img[src*="video_thumb/"],video,[data-testid="videoPlayer"]';
     function postMedia(article){
+      const mediaEls=article.querySelectorAll(MEDIA_NODES);
+      if(!mediaEls.length)return null;
       const identity=postIdentity(article);
       if(!identity)return null;
       const photos=[],seen=new Set();let hasVideo=false;
-      for(const element of article.querySelectorAll('img,video,[data-testid="videoPlayer"]')){
+      for(const element of mediaEls){
         if(!ownsPostContent(article,element))continue;
-        if(element.matches('video,[data-testid="videoPlayer"]')){hasVideo=true;continue;}
+        if(element.tagName==='VIDEO'||element.getAttribute('data-testid')==='videoPlayer'){hasVideo=true;continue;}
         try {
           const url=new URL(element.currentSrc||element.src,location.href);
           if(url.protocol!=='https:'||url.hostname!=='pbs.twimg.com')continue;
@@ -9449,32 +9531,52 @@ void main() {
       if(button.hasAttribute('data-xm-download-error')){setIcon(button,ICON_ERROR);return;}
       const saved=downloadHistory[post.id];
       if(!saved){
-        setIcon(button,ICON_DOWNLOAD);button.removeAttribute('data-xm-downloaded');button.removeAttribute('data-xm-download-partial');
-        button.title='下載這則貼文的所有媒體';button.setAttribute('aria-label','下載媒體');
+        setIcon(button,ICON_DOWNLOAD);
+        if(button.hasAttribute('data-xm-downloaded'))button.removeAttribute('data-xm-downloaded');
+        if(button.hasAttribute('data-xm-download-partial'))button.removeAttribute('data-xm-download-partial');
+        if(button.title!=='下載這則貼文的所有媒體')button.title='下載這則貼文的所有媒體';
+        if(button.getAttribute('aria-label')!=='下載媒體')button.setAttribute('aria-label','下載媒體');
         if(output.textContent)output.textContent='';
         return;
       }
       const count=new Set(Object.values(saved.files).map(file=>file.index)).size;
       const done=count>=saved.total;
       setIcon(button,done?ICON_DONE:ICON_DOWNLOAD);
-      button.toggleAttribute('data-xm-downloaded',done);
-      button.toggleAttribute('data-xm-download-partial',!done);
-      button.title=done?`已下載 ${count} 個媒體；按住 Shift 再按可重新下載，按住 Alt 可選畫質。`:`已下載 ${count}/${saved.total} 個媒體；點擊繼續下載，按住 Alt 可選畫質。`;
-      button.setAttribute('aria-label',button.title);
+      if(button.hasAttribute('data-xm-downloaded')!==done)button.toggleAttribute('data-xm-downloaded',done);
+      if(button.hasAttribute('data-xm-download-partial')===done)button.toggleAttribute('data-xm-download-partial',!done);
+      const nextTitle=done?`已下載 ${count} 個媒體；按住 Shift 再按可重新下載，按住 Alt 可選畫質。`:`已下載 ${count}/${saved.total} 個媒體；點擊繼續下載，按住 Alt 可選畫質。`;
+      if(button.title!==nextTitle)button.title=nextTitle;
+      if(button.getAttribute('aria-label')!==nextTitle)button.setAttribute('aria-label',nextTitle);
       const text=done?'✓':`${count}/${saved.total}`;
       if(output.textContent!==text)output.textContent=text;
     }
     function update(scope=document){
       if(!getEnabled()){for(const button of scope.querySelectorAll(ACTION))button.remove();return;}
       for(const article of scope.querySelectorAll('article')){
+        const mediaEls=article.querySelectorAll(MEDIA_NODES);
+        const cached=mediaArticleCache.get(article);
+        if(!mediaEls.length){
+          if(cached?.button?.isConnected)cached.button.remove();
+          else if(!cached){for(const b of article.querySelectorAll(ACTION))if(b.closest('article')===article)b.remove();}
+          mediaArticleCache.set(article,{sig:'',button:null,native:null,history:downloadHistory,post:null});
+          continue;
+        }
+        let sig='';
+        for(const el of mediaEls)sig+=(el.tagName==='IMG'?el.getAttribute('src')||'':el.tagName)+'|';
+        if(cached&&cached.sig===sig&&cached.button&&cached.button.isConnected&&cached.native?.isConnected){
+          if(cached.history!==downloadHistory){cached.history=downloadHistory;decorate(cached.button,cached.post);}
+          tintPostAction(cached.button,cached.native);
+          continue;
+        }
         const post=postMedia(article);
         const buttons=[...article.querySelectorAll(ACTION)].filter(button=>button.closest('article')===article);
         let button=buttons.find(button=>post&&button.dataset.xmDownload===post.id);
         for(const previous of buttons)if(previous!==button)previous.remove();
-        if(!post){button?.remove();continue;}
+        if(!post){button?.remove();mediaArticleCache.set(article,{sig,button:null,native:null,history:downloadHistory,post:null});continue;}
         const slot=postActionSlot(article);
-        if(button){decorate(button,post);tintPostAction(button,slot.native);continue;}
-        placePostAction(article,makeButton(article,post,slot.native),slot);
+        if(button){decorate(button,post);tintPostAction(button,slot.native);}
+        else{button=makeButton(article,post,slot.native);placePostAction(article,button,slot);}
+        mediaArticleCache.set(article,{sig,button,native:slot.native,history:downloadHistory,post});
       }
     }
     return {update};
@@ -10487,18 +10589,23 @@ void main() {
       if(!interfaceGlass.has(element))radii.set(element,parseFloat(getComputedStyle(element).borderTopLeftRadius)||0);
       if(element.matches('[data-xm-composer],[data-xm-header],[data-xm-home-tabs],[data-xm-page-glass],[role="tablist"]')){
         for(const child of element.querySelectorAll('div,header')){
-          if(child.classList.contains('lg-surface')||!isReadingSurface(child))continue;
-          const ownGlass=child.closest('[data-xm-ui-glass]');
-          if(ownGlass&&ownGlass!==element)continue;
-          if(child.hasAttribute('data-xm-ui-clear')){nextPaints.add(child);continue;}
-          const key=`${themeKey}|${child.getAttribute('class')||''}|${child.style.cssText}`;
+          if(child.classList.contains('lg-surface'))continue;
+          const key=`${themeKey}|${child.getAttribute('class')||''}|${child.style.cssText}|${child.children.length}`;
           let cached=uiClearCache.get(child);
-          if(!cached||cached.key!==key){
-            const css=getComputedStyle(child),rgb=colorRGB(css.backgroundColor);
-            const clear=css.backdropFilter!=='none'||!!rgb?.every((c,i)=>c===themeRGB[i]);
-            cached={key,clear};uiClearCache.set(child,cached);
+          if(cached&&cached.key===key&&cached.owner===element){
+            if(cached.clear)nextPaints.add(child);
+            continue;
           }
-          if(cached.clear)nextPaints.add(child);
+          if(!isReadingSurface(child)){uiClearCache.set(child,{key,owner:element,clear:false});continue;}
+          const ownGlass=child.closest('[data-xm-ui-glass]');
+          if(ownGlass&&ownGlass!==element){uiClearCache.set(child,{key,owner:element,clear:false});continue;}
+          let clear=child.hasAttribute('data-xm-ui-clear');
+          if(!clear){
+            const css=getComputedStyle(child),rgb=colorRGB(css.backgroundColor);
+            clear=css.backdropFilter!=='none'||!!rgb?.every((c,i)=>c===themeRGB[i]);
+          }
+          uiClearCache.set(child,{key,owner:element,clear});
+          if(clear)nextPaints.add(child);
         }
       }
     }

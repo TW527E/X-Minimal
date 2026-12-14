@@ -190,7 +190,9 @@
   function isReadingSurface(element){
     // Liquid Glass layers paint the theme colour themselves when solid; clearing them would let the page show through.
     if(element.closest('.lg-surface,button,a,[role="button"],[role="slider"],[role="dialog"],[role="menu"],[role="listbox"],[role="tooltip"],[data-slot="xds-popover-content"],[data-testid="tweetPhoto"],[data-testid="videoPlayer"],[data-testid="card.wrapper"]'))return false;
-    if(element.querySelector(':scope > img,:scope > video')||element.children.length===1&&element.firstElementChild.matches('button,[role="button"]'))return false;
+    const kids=element.children;
+    if(kids.length===1&&(kids[0].tagName==='BUTTON'||kids[0].getAttribute('role')==='button'))return false;
+    for(let i=0;i<kids.length;i++){const tag=kids[i].tagName;if(tag==='IMG'||tag==='VIDEO')return false;}
     return true;
   }
   function sampleWallpaper(rect){
@@ -593,18 +595,22 @@
       if(module&&(home||inSide))add(module);
     }
   }
+  const GROK_ICON_SEL='[data-icon*="grok"],use[href*="grok"],path[d^="M12.745 20.54"]';
+  const GROK_CTRL_SEL='[data-testid="GrokButton"],[data-testid="grokButton"],[data-testid="grokImgGen"],button[aria-label*="Grok"],button[aria-label="Explain this post"],button[aria-label="解釋這則貼文"]';
   const GROK_LINKS='a[href="/i/grok"],a[href="/i/ai"],a[href^="https://x.com/i/grok"],a[href^="https://x.com/i/ai"],a[href^="https://twitter.com/i/grok"],a[href^="https://twitter.com/i/ai"]';
+  const GROK_CELL_QUERY=`${GROK_ICON_SEL},${GROK_CTRL_SEL},${GROK_LINKS}`;
+  const GROK_DOC_QUERY=`${GROK_ICON_SEL},${GROK_CTRL_SEL},article ${GROK_LINKS},[data-testid="tweet"] ${GROK_LINKS}`;
   function markGrok(scope,nav,into=null){
     if(!settings.enabled||!settings.hideGrok)return;
     const record=control=>{
       if(into){markControl(control,'grok',into);}
       else{const dock=control.closest('[data-slot="xds-dock-window"],[data-slot="xds-dock-item"]');const target=control.closest('[data-slot="xds-dock-panel"]')?control:dock||control;groks.add(target);mark(target,'grok');}
     };
-    for(const icon of scope.querySelectorAll('[data-icon*="grok"],use[href*="grok"],path[d^="M12.745 20.54"]')){
-      const control=icon.closest('button,a,[role="button"]');if(control&&!nav?.contains(control))record(control);
+    for(const node of scope.querySelectorAll(scope===document?GROK_DOC_QUERY:GROK_CELL_QUERY)){
+      if(node.tagName==='A'){if(['/i/grok','/i/ai'].includes(xPath(node)))record(node);continue;}
+      if(node.matches(GROK_CTRL_SEL)){if(!nav?.contains(node))record(node);continue;}
+      const control=node.closest('button,a,[role="button"]');if(control&&!nav?.contains(control))record(control);
     }
-    for(const control of scope.querySelectorAll('[data-testid="GrokButton"],[data-testid="grokButton"],[data-testid="grokImgGen"],button[aria-label*="Grok"],button[aria-label="Explain this post"],button[aria-label="解釋這則貼文"]'))if(!nav?.contains(control))record(control);
-    for(const link of scope.querySelectorAll(scope===document?`article ${GROK_LINKS},[data-testid="tweet"] ${GROK_LINKS}`:GROK_LINKS))if(['/i/grok','/i/ai'].includes(xPath(link)))record(link);
   }
   let pendingCells=new Set(),cellFrame=0;
   // New timeline cells only need their own markers; the full refresh is for changes to the page layout.
