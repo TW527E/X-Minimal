@@ -67,8 +67,9 @@
     try{GM_setValue(SYNC_META_KEY,syncMeta);}catch{syncMessage='本機設定已變更，但同步版本紀錄儲存失敗。';}
   }
   function storageSnapshot(){
+    const base=typeof persistedSettings==='function'?persistedSettings():settings;
     const fields=Object.create(null);
-    for(const [key,value] of Object.entries({...settings,videoVolume})){
+    for(const [key,value] of Object.entries({...base,videoVolume})){
       if(key==='mutedKeywords'||EXPERIMENTAL_KEYS.includes(key))continue;
       const stamp=syncMeta.fields[key]||{at:0,device:''};
       // Untouched defaults stay local, so older versions never see settings they do not know yet.
@@ -79,17 +80,21 @@
   }
   let pendingCSS=null;
   function applySynchronized(document){
-    const next={...settings},applied=[];
+    const base=typeof persistedSettings==='function'?persistedSettings():settings;
+    const next={...base},applied=[];
     for(const [key,field] of Object.entries(document.fields)){
       if(key==='videoVolume'||EXPERIMENTAL_KEYS.includes(key)||!applicableSyncValue(key,field.value))continue;
-      if(key==='customCSS'&&field.value.trim()&&field.value!==settings.customCSS){
+      if(key==='customCSS'&&field.value.trim()&&field.value!==base.customCSS){
         // CSS runs on x.com, so another device's stylesheet waits for confirmation here.
         pendingCSS={value:field.value,at:field.at,device:field.device};continue;
       }
       next[key]=field.value;applied.push(key);
     }
-    if(pendingCSS&&(document.fields.customCSS?.value!==pendingCSS.value||settings.customCSS===pendingCSS.value))pendingCSS=null;
-    if(JSON.stringify(next)!==JSON.stringify(settings)&&!commit(next,'',false))throw Error('本機設定儲存失敗，雲端版本已保留。');
+    if(pendingCSS&&(document.fields.customCSS?.value!==pendingCSS.value||base.customCSS===pendingCSS.value))pendingCSS=null;
+    if(JSON.stringify(next)!==JSON.stringify(base)){
+      if(typeof leaveCompare==='function')leaveCompare(true);
+      if(!commit(next,'',false))throw Error('本機設定儲存失敗，雲端版本已保留。');
+    }
     const volume=document.fields.videoVolume;
     if(volume&&applicableSyncValue('videoVolume',volume.value)){
       if(videoVolume!==volume.value&&!saveVideoVolume(volume.value,false))throw Error('本機音量儲存失敗。');
@@ -136,8 +141,19 @@
     for(const field of shadow.querySelectorAll('[data-sync-provider]'))field.hidden=field.dataset.syncProvider!==provider;
     if(syncFormProvider!==provider){syncFormProvider=provider;syncFormDirty=false;clearSecretFields();}
     if(!syncFormDirty){$('#sync-url').value=entry.url;$('#sync-user').value=syncConfig.webdav.user;}
-    $('#sync-key').placeholder=syncConfig.drive.key?'已儲存；留白保留目前的密鑰':'貼上 configureSync 產生的密鑰';
-    $('#sync-password').placeholder=syncConfig.webdav.password?'已儲存；留白保留目前的密碼':'WebDAV 應用程式密碼';
+    $('#sync-key').placeholder=syncConfig.drive.key?t('syncKeySaved'):t('syncKeyHint');
+    $('#sync-password').placeholder=syncConfig.webdav.password?t('syncPassSaved'):t('syncPassHint');
+  }
+  function renderSyncMessage(msg,lang){
+    if(!msg)return '';
+    if(typeof msg==='string')return msg;
+    if(msg.key){
+      const vars={...(msg.vars||{})};
+      if(msg.time)vars.time=new Date(msg.time).toLocaleString(lang);
+      if(msg.targetKey)vars.target=t(msg.targetKey);
+      return t(msg.key,vars);
+    }
+    return msg.text||'';
   }
   function syncConnectionUI(){
     const provider=syncConfig.provider,entry=syncConfig[provider];
@@ -146,14 +162,16 @@
     $('#sync-now').disabled=syncRunning||syncFormDirty;
     $('#sync-auto').disabled=syncFormDirty&&!syncConfig.auto;
     $('#sync-discard').hidden=!syncFormDirty;
-    const destination=entry.url?`「立即同步」使用已儲存的連線：${provider==='drive'?'Google Drive':'WebDAV · '+entry.user} · ${entry.url}`:'尚未儲存連線。';
-    const warning=syncFormDirty?'連線有未儲存的變更，請先儲存或捨棄草稿，才能立即同步或開啟自動同步。'+(syncConfig.auto?'自動同步仍使用已儲存的連線。':''):'';
+    const destLabel=provider==='drive'?`Google Drive · ${entry.url}`:`WebDAV · ${entry.user} · ${entry.url}`;
+    const destination=entry.url?t('syncDestSaved',{dest:destLabel}):t('syncDestNone');
+    const warning=syncFormDirty?t('syncDraftWarn')+(syncConfig.auto?t('syncDraftAutoNote'):''):'';
     $('#sync-connection').textContent=warning+destination;
-    $('#sync-state').textContent=syncMessage||(syncConfig.lastSuccess?`上次同步：${new Date(syncConfig.lastSuccess).toLocaleString()}`:'尚未同步。');
+    const lang=typeof activeLang==='function'?activeLang():'en';
+    $('#sync-state').textContent=renderSyncMessage(syncMessage,lang)||(syncConfig.lastSuccess?t('syncLastOk',{time:new Date(syncConfig.lastSuccess).toLocaleString(lang)}):t('syncNever'));
   }
   function persistSyncConfig(next){
-    try{GM_setValue(SYNC_CONFIG_KEY,next);syncConfig=next;syncMessage='';syncConnectionUI();return true;}
-    catch{syncMessage='同步連線設定儲存失敗。';syncConnectionUI();return false;}
+    try{GM_setValue(SYNC_CONFIG_KEY,next);syncConfig=next;syncMessage=null;syncConnectionUI();return true;}
+    catch{syncMessage={key:'syncConfigSaveFail'};syncConnectionUI();return false;}
   }
   // Reads the connection form. Empty secret fields keep the saved secret for the same address.
   function connectionFromForm(){
@@ -233,9 +251,9 @@
       if(syncRunning){dirty=true;return;}
       const config=syncConfig,connection=config[config.provider];
       const same=JSON.stringify(connection),active=()=>config.provider===syncConfig.provider&&same===JSON.stringify(syncConfig[config.provider]);
-      if(!config[config.provider].url){syncMessage='請先設定同步連線。';syncConnectionUI();return;}
+      if(!config[config.provider].url){syncMessage={key:'syncNeedConfig'};syncConnectionUI();return;}
       if(!manual&&(!config.auto||Date.now()<retryAt||document.hidden))return;
-      syncRunning=true;dirty=false;clearTimeout(timer);timer=0;syncMessage='正在合併並同步…';syncConnectionUI();
+      syncRunning=true;dirty=false;clearTimeout(timer);timer=0;syncMessage={key:'syncRunning'};syncConnectionUI();
       try{
         let completed=false;
         for(let attempt=0;attempt<3;attempt++){
@@ -255,8 +273,8 @@
         if(!completed)throw Error('多裝置同時更新，請稍後再同步；本機資料已保留。');
         failures=0;retryAt=0;
         const lastSuccess=Date.now();GM_setValue(SYNC_CONFIG_KEY,{...syncConfig,lastSuccess});syncConfig={...syncConfig,lastSuccess};
-        syncMessage=`同步完成 · ${new Date(lastSuccess).toLocaleString()}`;
-      }catch(error){failures++;retryAt=Date.now()+Math.min(300000,30000*2**Math.min(failures,4));syncMessage=error.message||'同步失敗，本機資料已保留。';}
+        syncMessage={key:'syncDone',time:lastSuccess};
+      }catch(error){failures++;retryAt=Date.now()+Math.min(300000,30000*2**Math.min(failures,4));syncMessage=error.message?{text:error.message}:{key:'syncFail'};}
       finally{syncRunning=false;syncConnectionUI();if(dirty&&syncConfig.auto)changed();}
     }
     function changed(){if(syncRunning)dirty=true;if(!syncConfig.auto)return;clearTimeout(timer);timer=setTimeout(()=>{timer=0;run();},1500);}
@@ -264,29 +282,29 @@
     function saveConnection(){
       try{
         const {provider,entry}=connectionFromForm();
-        if(persistSyncConfig({...syncConfig,auto:false,[provider]:entry,lastSuccess:0})){syncFormDirty=false;clearSecretFields();cache=null;syncMessage='已儲存連線。按「測試連線」或「立即同步」確認設定。';syncConnectionUI();}
-      }catch(error){syncMessage=error.message;syncConnectionUI();}
+        if(persistSyncConfig({...syncConfig,auto:false,[provider]:entry,lastSuccess:0})){syncFormDirty=false;clearSecretFields();cache=null;syncMessage={key:'syncSavedOk'};syncConnectionUI();}
+      }catch(error){syncMessage={text:error.message};syncConnectionUI();}
     }
     $('#sync-save').addEventListener('click',event=>{if(event.isTrusted)saveConnection();});
     $('#sync-discard').addEventListener('click',event=>{
       if(!event.isTrusted)return;
-      syncFormDirty=false;clearSecretFields();syncMessage='已捨棄連線草稿。';syncConnectionUI();
+      syncFormDirty=false;clearSecretFields();syncMessage={key:'syncDiscarded'};syncConnectionUI();
     });
     $('#sync-test').addEventListener('click',async event=>{
       if(!event.isTrusted)return;
-      const button=$('#sync-test'),target=syncFormDirty?'未儲存的草稿':'已儲存的連線';
-      const testing=`正在測試${target}…`;
+      const button=$('#sync-test'),targetKey=syncFormDirty?'syncTargetDraft':'syncTargetSaved';
+      const testing={key:'syncTesting',targetKey};
       button.disabled=true;syncMessage=testing;syncConnectionUI();
       try{
         const {provider,entry}=connectionFromForm();
         const remote=await read({...syncConfig,provider,[provider]:entry},null);
         if(remote.data!==null)normalizeSyncDocument(remote.data);
-        if(syncMessage===testing)syncMessage=`${target}測試成功。`+(remote.data===null?'雲端還沒有同步資料，第一次同步時會建立。':'雲端資料可以讀取。');
-      }catch(error){if(syncMessage===testing)syncMessage=`${target}測試失敗：${error.message}`;}
+        if(syncMessage===testing)syncMessage={key:remote.data===null?'syncTestOkEmpty':'syncTestOkData',targetKey};
+      }catch(error){if(syncMessage===testing)syncMessage={key:'syncTestFail',targetKey,vars:{msg:error.message||''}};}
       finally{button.disabled=false;syncConnectionUI();}
     });
     for(const id of ['#sync-url','#sync-key','#sync-user','#sync-password'])$(id).addEventListener('keydown',event=>{if(event.key==='Enter'&&event.isTrusted){event.preventDefault();saveConnection();}});
-    $('#sync-auto').addEventListener('change',event=>{if(!event.isTrusted||event.target.checked&&syncFormDirty){syncConnectionUI();return;}if(event.target.checked&&!syncConfig[syncConfig.provider].url){syncMessage='請先設定同步連線。';syncConnectionUI();return;}if(persistSyncConfig({...syncConfig,auto:event.target.checked}))changed();});
+    $('#sync-auto').addEventListener('change',event=>{if(!event.isTrusted||event.target.checked&&syncFormDirty){syncConnectionUI();return;}if(event.target.checked&&!syncConfig[syncConfig.provider].url){syncMessage={key:'syncNeedConfig'};syncConnectionUI();return;}if(persistSyncConfig({...syncConfig,auto:event.target.checked}))changed();});
     $('#sync-now').addEventListener('click',event=>{if(event.isTrusted)run(true);});
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)changed();});
     setInterval(()=>{if(!document.hidden&&syncConfig.auto)run();},60000);

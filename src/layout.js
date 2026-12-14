@@ -10,13 +10,14 @@
     if(next)mark(next,name);
     return next||null;
   }
-  let paths=new Set(),surfaces=new Set(),dividers=new Set(),headers=new Set(),homeTabs=new Set(),composers=new Set(),composerToolbars=new Set(),feeds=new Set(),columnWraps=new Set(),promptRoots=new Set(),promptBoxes=new Set();
+  let paths=new Set(),surfaces=new Set(),dividers=new Set(),postRows=new Set(),adRows=new Set(),headers=new Set(),homeTabs=new Set(),composers=new Set(),composerToolbars=new Set(),feeds=new Set(),columnWraps=new Set(),promptRoots=new Set(),promptBoxes=new Set();
   let suggestions=new Set(),groks=new Set(),chatDocks=new Set(),premiumUpsells=new Set(),navStacks=new Set();
-  let searchHosts=new Set(),searchPaths=new Set(),searchLists=new Set(),searchSpacers=new Set(),searchBoxes=new Set(),searchAncestors=new Set();
+  let searchHosts=new Set(),searchPaths=new Set(),searchLists=new Set(),searchSpacers=new Set(),searchBoxes=new Set(),searchAncestors=new Set(),searchFillSet=new Set(),searchMarkSet=new Set();
   let pageGlasses=new Set(),utilityPaths=new Set();
-  let markedPrimary=null,markedNav=null,markedSidebar=null,markedTabbar=null,markedNavPanel=null,markedSidebarSurface=null,hasEdgeAlign=false;
+  let markedPrimary=null,markedNav=null,markedSidebar=null,markedTabbar=null,markedNavPanel=null,markedSidebarSurface=null,markedGrid=null,markedShell=null,markedOldMain=null,markedOldShell=null,markedOldHeader=null,markedOldColumns=null,hasEdgeAlign=false;
   const healthState=createHealthState();
-  const stickyCache=new WeakMap(),postRowCache=new WeakMap(),sidebarPanels=new WeakMap(),navPanels=new WeakMap(),postInkCache=new WeakMap(),columnWrapCache=new WeakMap();
+  let stickyCache=new WeakMap(),postRowCache=new WeakMap(),sidebarPanels=new WeakMap(),navPanels=new WeakMap(),postInkCache=new WeakMap(),columnWrapCache=new WeakMap();
+  function invalidateLayoutCaches(){stickyCache=new WeakMap();navPanels=new WeakMap();columnWrapCache=new WeakMap();}
   let wallpaperSampleCache=null;
   let chatRoot=null,chatObserver=null,chatStyle=null,chatProbe=0;
   let lastRoute='',lastFullRefresh=0;
@@ -26,20 +27,25 @@
   const NAV_MENU='#layers :is([role="menu"],[data-testid="Dropdown"],[data-testid="sheetDialog"],[data-testid="HoverCard"]:has([role="menuitem"])),[data-slot="xds-menu-content"]';
   const boundNavs=new WeakSet();
   // Without the floating rail, X lays the navigation out itself: it folds below 1265px and never opens on hover.
+  function previewViewportWidth(){
+    const {leftInset,rightInset}=editorInsets();
+    return Math.max(0,(document.documentElement.clientWidth||innerWidth)-leftInset-rightInset);
+  }
   function compactNavigation(){
     if(!settings.enabled)return false;
-    if(!settings.floatingSidebars)return innerWidth<1265;
-    return settings.navLabels!=='always'||settings.autoCollapseNav&&innerWidth<Math.max(1280,settings.width+256+(settings.hideSidebar?0:380));
+    const width=previewViewportWidth();
+    if(!settings.floatingSidebars)return width<1265;
+    return settings.navLabels!=='always'||settings.autoCollapseNav&&width<Math.max(1280,settings.width+256+(settings.hideSidebar?0:380));
   }
   function updateLauncherState(nav){
     // The sidebar stays expanded while a menu it opened is showing, and folds once that menu closes.
     if(navHeldByMenu&&!document.querySelector(NAV_MENU)){navHeldByMenu=false;navHoverReady=navPointerInside;}
     const compact=compactNavigation();
-    const keyboard=!!nav?.querySelector(':focus-visible')||(shadow.activeElement===$('#launcher')&&$('#launcher').matches(':focus-visible'));
+    const keyboard=!!nav?.querySelector(':focus-visible')||(launcherShadow.activeElement===launcherBtn&&launcherBtn.matches(':focus-visible'));
     const expanded=!compact||settings.floatingSidebars&&settings.navLabels!=='hidden'&&(navHoverReady||keyboard);
     root.dataset.xmNavCompact=String(compact);root.dataset.xmNavExpanded=String(expanded);
-    host.dataset.labels=settings.enabled?(compact?(settings.navLabels==='hidden'?'hidden':'hover'):settings.navLabels):'always';
-    host.toggleAttribute('data-nav-expanded',expanded);
+    launcherHost.dataset.labels=settings.enabled?(compact?(settings.navLabels==='hidden'?'hidden':'hover'):settings.navLabels):'always';
+    launcherHost.toggleAttribute('data-nav-expanded',expanded);
   }
   function navigationPointer(inside){
     if(inside===navPointerInside)return;
@@ -66,7 +72,7 @@
     }
     updateLauncherState(nav);
   }
-  for(const event of ['focus','blur'])$('#launcher').addEventListener(event,()=>queueMicrotask(()=>updateLauncherState(activeNav)));
+  for(const event of ['focus','blur'])launcherBtn.addEventListener(event,()=>queueMicrotask(()=>updateLauncherState(activeNav)));
   function xPath(element){
     const href=element.getAttribute('href');if(!href)return '';
     if(href.charCodeAt(0)===47&&href.charCodeAt(1)!==47){
@@ -113,7 +119,7 @@
     if(!native)return;
     const rows=[],menu=native.closest(SHARE_MENU);
     if(url){
-      const {row,label}=shareRow(native,'fixup-row','複製 FixupX 連結',async()=>{
+      const {row,label}=shareRow(native,'fixup-row',typeof t==='function'?t('copyFixup'):'複製 FixupX 連結',async()=>{
         try{
           await navigator.clipboard.writeText(url);
           label.textContent='已複製連結';
@@ -126,7 +132,7 @@
       rows.push(row);mark(native,'share-native');
     }
     if(mute){
-      const {row,label}=shareRow(native,'mute-row','不看引用這則貼文的貼文',()=>{
+      const {row,label}=shareRow(native,'mute-row',typeof t==='function'?t('muteQuotesMenu'):'不看引用這則貼文的貼文',()=>{
         if(!settings.enabled||!settings.muteQuotes||path!==postPath(article))return;
         const author=path.split('/')[1],time=[...article.querySelectorAll('time[datetime]')].find(t=>t.closest('a')&&xPath(t.closest('a'))===path)?.dateTime||'';
         if(commit({...settings,mutedQuotes:[...settings.mutedQuotes,{id,author,time}]}))closeShareMenu(native,trigger);
@@ -198,7 +204,8 @@
   }
   function sampleWallpaper(rect){
     if(!settings.enabled||!shownBackground()||!navImage?.naturalWidth||!rect)return themeRGB;
-    const w=innerWidth,h=innerHeight;
+    const {leftInset,rightInset}=editorInsets();
+    const w=Math.max(0,innerWidth-leftInset-rightInset),h=innerHeight;
     if(!w||!h)return themeRGB;
     let cache=wallpaperSampleCache;
     if(!cache||cache.image!==navImage||cache.source!==navImageSource||cache.w!==w||cache.h!==h||cache.fit!==settings.backgroundFit||cache.pos!==settings.backgroundPosition){
@@ -221,7 +228,7 @@
     }
     if(cache.tainted||!cache.data)return themeRGB;
     const {scale,cw,ch,data}=cache;
-    const left=Math.max(0,Math.min(cw-1,Math.floor(rect.left*scale))),top=Math.max(0,Math.min(ch-1,Math.floor(rect.top*scale)));
+    const left=Math.max(0,Math.min(cw-1,Math.floor((rect.left-leftInset)*scale))),top=Math.max(0,Math.min(ch-1,Math.floor(rect.top*scale)));
     const sw=Math.max(1,Math.min(cw-left,Math.ceil(rect.width*scale))),sh=Math.max(1,Math.min(ch-top,Math.ceil(rect.height*scale)));
     const dim=1-settings.backgroundDim/100,t0=themeRGB[0],t1=themeRGB[1],t2=themeRGB[2];
     let r=0,g=0,b=0,count=0;
@@ -421,7 +428,7 @@
       const texts=[];const walker=document.createTreeWalker(item,NodeFilter.SHOW_TEXT);
       while(walker.nextNode())if(walker.currentNode.data.trim())texts.push(walker.currentNode);
       if(!texts.length)continue;
-      texts[0].data='介面設定';for(const text of texts.slice(1))text.data='';
+      texts[0].data=typeof t==='function'?t('launcherLabel'):'介面設定';for(const text of texts.slice(1))text.data='';
       const highlight=on=>{if(on){for(const other of menu.querySelectorAll('[data-highlighted]'))other.removeAttribute('data-highlighted');item.setAttribute('data-highlighted','');}else item.removeAttribute('data-highlighted');};
       const activate=event=>{
         event.preventDefault();event.stopPropagation();
@@ -447,10 +454,7 @@
     }
   }
   function moveSettings(target,placement){
-    const reopen=dialog.open;
-    if(reopen)dialog.close();
-    target.append(host);host.dataset.placement=placement;
-    if(reopen)dialog.showModal();
+    target.append(launcherHost);launcherHost.dataset.placement=placement;
   }
   function sidebarModule(heading,sidebar){
     for(let parent=heading.parentElement;parent&&parent!==sidebar;parent=parent.parentElement){
@@ -464,23 +468,41 @@
     const transparent=wallpaperVisible(settings.sidebarMode,settings.sidebarOpacity,sidebarStates.get(kind)?.renderer);
     return luminance(transparent?sampleWallpaper(panel?.getBoundingClientRect()):themeRGB)<.179;
   }
+  const SIDEBAR_MODULES='h2,h3,aside[role="complementary"][aria-label],section:has(h2,h3)';
+  function commonAncestorWithin(nodes,boundary){
+    if(!nodes.length)return null;
+    let anc=nodes[0];
+    while(anc&&anc!==boundary&&!nodes.every(n=>anc.contains(n)))anc=anc.parentElement;
+    return anc&&anc!==boundary?anc:null;
+  }
   function updateSidebarTheme(sidebar){
+    const prevSurface=markedSidebarSurface;
+    const sidebarHidden=settings.enabled&&settings.hideSidebar;
     let panel=null;
-    if(sidebar){
+    if(sidebar&&!sidebarHidden){
+      const modules=[...sidebar.querySelectorAll(SIDEBAR_MODULES)].filter(e=>!e.closest('button,a,[role="dialog"],[role="menu"],[role="listbox"],.lg-surface'));
+      const coversModules=el=>!modules.length||modules.every(m=>el.contains(m));
       const cached=sidebarPanels.get(sidebar);
-      if(cached&&cached.isConnected&&sidebar.contains(cached)&&!cached.closest('.lg-surface'))panel=cached;
-      else{
-        const native=[...sidebar.querySelectorAll('div,section')].filter(e=>!e.closest('.lg-surface'));
-        panel=native.find(e=>['sticky','fixed'].includes(getComputedStyle(e).position))||native.find(e=>e.parentElement===sidebar)||null;
-        if(panel)sidebarPanels.set(sidebar,panel);
+      if(cached&&cached.isConnected&&sidebar.contains(cached)&&!cached.closest('.lg-surface')&&coversModules(cached)){
+        panel=cached;
+      }else{
+        sidebarPanels.delete(sidebar);
+        const native=[...sidebar.querySelectorAll('div,section')].filter(e=>!e.closest('.lg-surface')&&coversModules(e));
+        const anchor=commonAncestorWithin(modules,sidebar);
+        panel=native.find(e=>['sticky','fixed'].includes(getComputedStyle(e).position))
+          ||(anchor&&!anchor.matches('h2,h3')?anchor:null)
+          ||native.find(e=>e.parentElement===sidebar)
+          ||sidebar.firstElementChild||null;
+        if(panel&&!panel.closest('.lg-surface'))sidebarPanels.set(sidebar,panel);
       }
     }
+    if(prevSurface&&prevSurface!==panel)unmark(prevSurface,'rail-renderer');
     markedSidebarSurface=setSingleMark(markedSidebarSurface,panel,'sidebar-surface');
     if(!sidebar)return;
     const dark=darkRail(sidebar,'right');
     const vars={'--xm-rail-rgb':dark?'15 20 25':'255 255 255','--xm-rail-text':dark?'#eff3f4':'#0f1419','--xm-rail-muted':dark?'#b1b8bd':'#4e5962','--xm-rail-opacity':String(settings.sidebarOpacity/100)};
     for(const [key,value] of Object.entries(vars))if(sidebar.style.getPropertyValue(key)!==value)sidebar.style.setProperty(key,value);
-    if(settings.enabled&&settings.hideSidebar)return;
+    if(sidebarHidden)return;
     const cards=new Set(sidebar.querySelectorAll('section,aside,[style*="background-color"],[data-xm-sidebar-card]'));
     for(const heading of sidebar.querySelectorAll('h2,h3,aside[role="complementary"][aria-label]')){const module=sidebarModule(heading,sidebar);if(module)cards.add(module);}
     for(const element of cards){
@@ -499,7 +521,8 @@
     const panel=nav?.closest('[data-xm-nav-panel]')||markedNavPanel||document.querySelector('[data-xm-nav-panel]');
     const sidebar=findSidebarAnchor(document,primary);
     let moved=false,anyActive=false;
-    for(const [element,name,active,direction] of [[panel,'edge-nav',settings.enabled&&settings.navAlignLeft&&nav?.getClientRects().length,'left'],[sidebar,'edge-sidebar',settings.enabled&&settings.rightAlignSidebar,'right']]){
+    const rightAlignActive=settings.enabled&&settings.rightAlignSidebar&&!settings.hideSidebar&&root.getAttribute('data-xm-floating-search')!=='true';
+    for(const [element,name,active,direction] of [[panel,'edge-nav',settings.enabled&&settings.navAlignLeft&&nav?.getClientRects().length,'left'],[sidebar,'edge-sidebar',rightAlignActive,'right']]){
       for(const previous of document.querySelectorAll(`[data-xm-${name}]`))if(previous!==element){unmark(previous,name);previous.style.removeProperty('--xm-edge-x');}
       if(!element)continue;
       const previous=parseFloat(element.style.getPropertyValue('--xm-edge-x'))||0;
@@ -510,7 +533,8 @@
       anyActive=true;
       mark(element,name);
       const rect=element.getBoundingClientRect();
-      const shift=direction==='left'?Math.min(0,previous-rect.left):Math.max(0,(document.documentElement.clientWidth||innerWidth)-rect.right+previous);
+      const {leftInset,rightInset}=editorInsets();
+      const shift=direction==='left'?Math.min(0,previous+leftInset-rect.left):Math.max(0,((document.documentElement.clientWidth||innerWidth)-rightInset)-rect.right+previous);
       const value=Math.round(shift*1000)/1000;
       if(value!==previous){element.style.setProperty('--xm-edge-x',`${value}px`);moved=true;}
     }
@@ -535,10 +559,14 @@
       sideWidth=legacy?sidebar.getBoundingClientRect().width+(parseFloat(css.marginInlineStart)||0)+(parseFloat(css.marginInlineEnd)||0)+(parseFloat(getComputedStyle(sidebar.parentElement).columnGap)||0):380;
     }
     const rail=Math.max(navWidth,sideWidth);
-    const balanced=(document.documentElement.clientWidth||innerWidth)>=settings.width+2*rail||rail===0;
+    const balanced=previewViewportWidth()>=settings.width+2*rail||rail===0;
     const vars={'--xm-nav-width':navWidth,'--xm-side-width':sideWidth,'--xm-center-max':settings.width+(balanced?2*rail:navWidth+sideWidth),'--xm-center-pad-start':balanced?Math.max(0,sideWidth-navWidth):0,'--xm-center-pad-end':balanced?Math.max(0,navWidth-sideWidth):0};
     for(const [key,value] of Object.entries(vars))if(root.style.getPropertyValue(key)!==`${value}px`)root.style.setProperty(key,`${value}px`);
-    if(legacy&&header){mark(main.parentElement,'old-shell');mark(header,'old-header');mark(primary.parentElement,'old-columns');}
+    if(legacy&&header){
+      markedOldShell=setSingleMark(markedOldShell,main.parentElement,'old-shell');
+      markedOldHeader=setSingleMark(markedOldHeader,header,'old-header');
+      markedOldColumns=setSingleMark(markedOldColumns,primary.parentElement,'old-columns');
+    }
   }
   const SURFACE='[data-testid="cellInnerDiv"], [data-testid="tweet"], [data-testid="primaryColumn"] > div, .bg-primary, [class~="bg-primary/80"]';
   function collectSurfaces(scope,into){
@@ -555,12 +583,15 @@
     }
   }
   function postRow(article,primary){
-    let row,divider;
+    const row=article.closest('[data-testid="cellInnerDiv"]')||article.closest('[data-href]')||article;
+    let divider;
     const cached=postRowCache.get(article);
-    if(cached&&cached.primary===primary&&cached.row.isConnected&&(!cached.divider||cached.divider.isConnected)){
-      row=cached.row;divider=cached.divider;
+    if(cached&&cached.primary===primary&&cached.row===row&&cached.row.isConnected&&(!cached.divider||(cached.divider.isConnected&&cached.divider.contains(article)))){
+      divider=cached.divider;
     }else{
-      row=article.closest('[data-testid="cellInnerDiv"]')||article.closest('[data-href]')||article;
+      if(cached?.row&&cached.row!==row&&cached.row.isConnected&&!cached.row.querySelector('article')){
+        unmark(cached.row,'post');unmark(cached.row,'ad');postRows.delete(cached.row);adRows.delete(cached.row);
+      }
       divider=null;
       for(let edge=article;edge&&edge!==primary;edge=edge.parentElement){
         if(edge!==article&&edge.matches('article'))break;
@@ -658,12 +689,17 @@
     // Read every computed style first and write the markers afterwards, as the full pass does.
     const found=new Set(),posts=[];
     guard('cells:surfaces',()=>{for(const cell of cells)collectSurfaces(cell,found);});
-    guard('cells:posts',()=>{for(const cell of cells)for(const article of cell.querySelectorAll('article'))posts.push(postRow(article,primary));});
+    guard('cells:posts',()=>{
+      for(const cell of cells){
+        if(cell.hasAttribute('data-xm-post')&&!cell.querySelector('article')){unmark(cell,'post');unmark(cell,'ad');postRows.delete(cell);adRows.delete(cell);}
+        for(const article of cell.querySelectorAll('article'))posts.push(postRow(article,primary));
+      }
+    });
     guard('cells:filters',()=>filterTimeline(primary,cells));
     for(const element of found){surfaces.add(element);mark(element,'surface');}
     for(const [row,divider,ad] of posts){
-      mark(row,'post');if(divider){dividers.add(divider);mark(divider,'post-divider');}
-      if(ad)mark(row,'ad');else unmark(row,'ad');
+      postRows.add(row);mark(row,'post');if(divider){dividers.add(divider);mark(divider,'post-divider');}
+      if(ad){adRows.add(row);mark(row,'ad');}else{adRows.delete(row);unmark(row,'ad');}
     }
     for(const cell of cells){
       guard('cells:prompts',()=>markPrompts(cell));
@@ -949,8 +985,11 @@
     const key=`${element.getAttribute('class')||''}|${element.style.maxWidth}`;
     const cached=columnWrapCache.get(element);
     if(cached&&cached.key===key)return cached.constrained;
+    const hadWrap=element.hasAttribute('data-xm-column-wrap');
+    if(hadWrap)unmark(element,'column-wrap');
     const maxW=parseFloat(getComputedStyle(element).maxWidth);
     const constrained=Number.isFinite(maxW)&&maxW>0&&maxW<=700;
+    if(hadWrap&&constrained)mark(element,'column-wrap');
     columnWrapCache.set(element,{key,constrained});
     return constrained;
   }
@@ -966,6 +1005,9 @@
     homeTabs=syncMarks(homeTabs,new Set(),'home-tabs');
     composers=syncMarks(composers,new Set(),'composer');
     composerToolbars=syncMarks(composerToolbars,new Set(),'composer-toolbar');
+    dividers=syncMarks(dividers,new Set(),'post-divider');
+    postRows=syncMarks(postRows,new Set(),'post');
+    adRows=syncMarks(adRows,new Set(),'ad');
     feeds=syncMarks(feeds,new Set(),'feed');
     columnWraps=syncMarks(columnWraps,new Set(),'column-wrap');
     navStacks=syncMarks(navStacks,new Set(),'nav-stack');
@@ -997,7 +1039,7 @@
     const utility=/^\/(settings|messages|i\/chat)(\/|$)/.test(route);
     const excluded=utility||/^\/i\/(grok|calls)(\/|$)/.test(route);
     guard('utilityGlass',()=>updateUtilityGlass(utility));
-    const nav=guard('nav:find',()=>findNavAnchor(document,host),null);
+    const nav=guard('nav:find',()=>findNavAnchor(document,launcherHost),null);
     markedNav=setSingleMark(markedNav,nav,'nav');
     const navVisible=!!(nav&&nav.getClientRects().length>0);
     // Narrow windows turn the side navigation into a bottom tab bar; the launcher then joins it as one more tab.
@@ -1008,8 +1050,8 @@
     const moreButton=navVisible&&!tabbar?guard('nav:more',()=>navMoreButton(nav),null):null;
     const placement=!navVisible||moreButton?'menu':tabbar?'tabbar':'nav';
     const parent=placement==='tabbar'||placement==='nav'?nav:document.body;
-    if(host.parentElement!==parent)guard('settings:move',()=>moveSettings(parent,placement));
-    else if(host.dataset.placement!==placement)host.dataset.placement=placement;
+    if(launcherHost.parentElement!==parent)guard('settings:move',()=>moveSettings(parent,placement));
+    else if(launcherHost.dataset.placement!==placement)launcherHost.dataset.placement=placement;
     guard('menuLauncher',()=>injectMenuLauncher());
     guard('navTheme',()=>updateNavTheme(nav));
     guard('bindNavigation',()=>bindNavigation(nav));
@@ -1037,22 +1079,32 @@
       lastRoute=route;
       return;
     }
+    const narrowPreview=previewViewportWidth()<1024;
+    if(root.dataset.xmNarrowPreview!==String(narrowPreview))root.dataset.xmNarrowPreview=String(narrowPreview);
     guard('centering',()=>measureCentering(primary,nav));
     markedPrimary=setSingleMark(markedPrimary,primary,'primary');
-    if(!primary)for(const old of document.querySelectorAll('[data-xm-layout],[data-xm-shell],[data-xm-old-shell],[data-xm-old-header],[data-xm-old-columns]')){for(const name of ['layout','shell','old-shell','old-header','old-columns'])unmark(old,name);}
+    const oldLayout=!!primary&&primary.tagName!=='MAIN';
+    const xdsGrid=!oldLayout&&primary?.parentElement?.querySelector(':scope > aside')?primary.parentElement:null;
+    markedGrid=setSingleMark(markedGrid,xdsGrid,'layout');
+    if(xdsGrid)mark(xdsGrid,'layout','new-grid');
+    markedShell=setSingleMark(markedShell,xdsGrid?.parentElement||null,'shell');
+    markedOldMain=setSingleMark(markedOldMain,oldLayout?primary.closest('main'):null,'layout');
+    if(oldLayout&&markedOldMain)mark(markedOldMain,'layout','old-main');
+    if(!oldLayout){
+      markedOldShell=setSingleMark(markedOldShell,null,'old-shell');
+      markedOldHeader=setSingleMark(markedOldHeader,null,'old-header');
+      markedOldColumns=setSingleMark(markedOldColumns,null,'old-columns');
+    }
     const nextPaths=new Set(),nextSurfaces=new Set(),nextDividers=new Set();
-    const nextHeaders=new Set(),nextHomeTabs=new Set(),nextComposers=new Set(),nextComposerToolbars=new Set(),nextFeeds=new Set(),nextColumnWraps=new Set(),nextPromptRoots=new Set(),nextPromptBoxes=new Set();
+    const nextHeaders=new Set(),nextHomeTabs=new Set(),nextComposers=new Set(),nextComposerToolbars=new Set(),nextFeeds=new Set(),nextColumnWraps=new Set(),nextPromptRoots=new Set(),nextPromptBoxes=new Set(),nextPostRows=new Set(),nextAdRows=new Set();
     if(primary){
       guard('prompts',()=>markPrompts(primary,nextPromptRoots,nextPromptBoxes));
       const old=primary.tagName!=='MAIN';
-      const grid=primary.parentElement;
-      if(!old&&grid?.querySelector(':scope > aside')){mark(grid,'layout','new-grid');mark(grid.parentElement,'shell');}
       if(old){
-        const main=primary.closest('main');mark(main,'layout','old-main');
         guard('columnWraps',()=>{
           for(const anchor of [firstArticle,primary.querySelector('[role="tablist"] [role="tab"]')]){
             for(let el=anchor?.parentElement;el&&el!==primary;el=el.parentElement){
-              if(el.hasAttribute('data-xm-column-wrap')||isConstrainedColumnWrap(el))nextColumnWraps.add(el);
+              if(isConstrainedColumnWrap(el))nextColumnWraps.add(el);
             }
           }
         });
@@ -1100,10 +1152,12 @@
       const posts=guard('posts',()=>[...primary.querySelectorAll('article')].map(article=>postRow(article,primary)),[]);
       guard('filters',()=>filterTimeline(primary));
       for(const [row,divider,ad] of posts){
-        mark(row,'post');if(divider)nextDividers.add(divider);
-        if(ad)mark(row,'ad');else unmark(row,'ad');
+        nextPostRows.add(row);if(divider)nextDividers.add(divider);
+        if(ad)nextAdRows.add(row);
       }
     }
+    postRows=syncMarks(postRows,nextPostRows,'post');
+    adRows=syncMarks(adRows,nextAdRows,'ad');
     homeTabs=syncMarks(homeTabs,nextHomeTabs,'home-tabs');
     composers=syncMarks(composers,nextComposers,'composer');
     composerToolbars=syncMarks(composerToolbars,nextComposerToolbars,'composer-toolbar');
@@ -1119,18 +1173,25 @@
     paths=syncMarks(paths,nextPaths,'path');
     surfaces=syncMarks(surfaces,nextSurfaces,'surface');
     markedSidebar=setSingleMark(markedSidebar,sidebar,'sidebar');
-    const nextSearchHosts=new Set(),nextSearchPaths=new Set(),nextSearchLists=new Set(),nextSearchSpacers=new Set(),nextSearchBoxes=new Set(),nextSearchAncestors=new Set();
-    const searchFills=[],searchMarks=[];
+    // When sidebar becomes visible, clear floating-search overrides BEFORE measuring sidebar panels so outer sticky wrappers are never forced static.
+    if(!settings.enabled||!settings.hideSidebar){
+      if(root.getAttribute('data-xm-floating-search')!=='false')root.setAttribute('data-xm-floating-search','false');
+      searchAncestors=syncMarks(searchAncestors,new Set(),'search-ancestor');
+      searchBoxes=syncMarks(searchBoxes,new Set(),'search-box');
+    }
+    guard('sidebarTheme',()=>updateSidebarTheme(sidebar));
+    const nextSearchHosts=new Set(),nextSearchPaths=new Set(),nextSearchLists=new Set(),nextSearchSpacers=new Set(),nextSearchBoxes=new Set(),nextSearchAncestors=new Set(),nextSearchFills=new Set(),nextSearchMarks=new Set();
     guard('sidebarSearch',()=>{
+      const hasModules=el=>!!el.querySelector(SIDEBAR_MODULES);
       for(const search of sidebar?.querySelectorAll('form[role="search"],[data-testid="SearchBox_Search_Input"]')||[]){
         const form=search.closest('form')||search;
         for(let p=form.querySelector('input')?.parentElement;p&&form.contains(p);p=p.parentElement){
-          if(p.hasAttribute('data-xm-search-fill')||parseFloat(getComputedStyle(p).borderRadius)>=8){searchFills.push(p);break;}
+          if(p.hasAttribute('data-xm-search-fill')||parseFloat(getComputedStyle(p).borderRadius)>=8){nextSearchFills.add(p);break;}
         }
-        searchMarks.push(form.closest('[class~="bg-primary"]')||form);
+        nextSearchMarks.add(form.closest('[class~="bg-primary"]')||form);
         let hostEl=null;
         if(sidebar.tagName!=='ASIDE')for(let p=form.parentElement;p&&p!==sidebar;p=p.parentElement){
-          if(p.hasAttribute('data-xm-sidebar-surface'))break;
+          if(p===markedSidebarSurface||p.hasAttribute('data-xm-sidebar-surface')||hasModules(p))break;
           if(p.hasAttribute('data-xm-search-host')||['fixed','sticky'].includes(getComputedStyle(p).position)){
             hostEl=p;nextSearchHosts.add(p);
             if(!p.parentElement.hasAttribute('data-xm-sidebar-surface'))nextSearchLists.add(p.parentElement);
@@ -1140,19 +1201,25 @@
           }
           nextSearchPaths.add(p);
         }
-        // The sticky box around the field (and its suggestions) is what stays on screen when the sidebar is hidden.
+        // The sticky box around the field (and its suggestions) stays on screen when the sidebar is hidden; never include trends/news modules.
         let box=hostEl;
-        if(!box)for(let p=form.parentElement;p&&p!==sidebar;p=p.parentElement)if(['fixed','sticky'].includes(getComputedStyle(p).position)){box=p;break;}
-        if(!box){box=form;while(box.parentElement&&box.parentElement!==sidebar&&!box.parentElement.hasAttribute('data-xm-sidebar-surface'))box=box.parentElement;}
+        if(!box)for(let p=form.parentElement;p&&p!==sidebar;p=p.parentElement){
+          if(p===markedSidebarSurface||p.hasAttribute('data-xm-sidebar-surface')||hasModules(p))break;
+          if(['fixed','sticky'].includes(getComputedStyle(p).position)){box=p;break;}
+        }
+        if(!box){
+          box=form;
+          while(box.parentElement&&box.parentElement!==sidebar&&box.parentElement!==markedSidebarSurface&&!box.parentElement.hasAttribute('data-xm-sidebar-surface')&&!hasModules(box.parentElement))box=box.parentElement;
+        }
         nextSearchBoxes.add(box);
         for(let anc=box.parentElement;anc&&anc!==sidebar;anc=anc.parentElement)nextSearchAncestors.add(anc);
       }
     });
     // Measure timelineEdge before writing search markers so layout is not dirtied yet.
-    const timelineEdge=primary?.getBoundingClientRect().right||0,searchRoom=timelineEdge?(document.documentElement.clientWidth||innerWidth)-timelineEdge-48:0;
+    const timelineEdge=primary?.getBoundingClientRect().right||0,searchRoom=timelineEdge?((document.documentElement.clientWidth||innerWidth)-editorInsets().rightInset)-timelineEdge-48:0;
     const floatingSearch=settings.enabled&&settings.hideSidebar&&!settings.hideSearch&&nextSearchBoxes.size>0&&searchRoom>=240;
-    for(const p of searchFills)mark(p,'search-fill');
-    for(const s of searchMarks)mark(s,'search');
+    searchFillSet=syncMarks(searchFillSet,nextSearchFills,'search-fill');
+    searchMarkSet=syncMarks(searchMarkSet,nextSearchMarks,'search');
     searchHosts=syncMarks(searchHosts,nextSearchHosts,'search-host');
     searchPaths=syncMarks(searchPaths,nextSearchPaths,'search-path');
     searchLists=syncMarks(searchLists,nextSearchLists,'search-list');
@@ -1197,14 +1264,14 @@
           let label=inner&&[...inner.children].find(e=>!e.hasAttribute('data-xm-generated-nav-label')&&e.textContent.trim()&&!e.querySelector('svg'));
           const generated=inner?.querySelector('[data-xm-generated-nav-label]');
           if(label){generated?.remove();unmark(inner,'generated-nav-wrap');}
-          else if(inner&&settings.enabled){
+          else if(inner&&settings.enabled&&settings.floatingSidebars){
             label=generated||document.createElement('span');
             if(!generated){mark(label,'generated-nav-label');inner.append(label);}
             mark(inner,'generated-nav-wrap');
-            const text=NAV.find(n=>n[0]===key)?.[1]||link.getAttribute('aria-label')||key;
+            const text=typeof navLabel==='function'?navLabel(key):(NAV.find(n=>n[0]===key)?.[1]||link.getAttribute('aria-label')||key);
             if(label.textContent!==text)label.textContent=text;
           }
-          if(!settings.enabled){generated?.remove();unmark(inner,'generated-nav-wrap');}
+          if(!settings.enabled||!settings.floatingSidebars){generated?.remove();unmark(inner,'generated-nav-wrap');}
           mark(label,'nav-label');
         }
       }
@@ -1258,7 +1325,6 @@
     chatDocks=syncMarks(chatDocks,nextChatDocks,'chat-dock');
     guard('titleCount',()=>syncDocumentTitle());
     if(guard('edgeAlign',()=>alignSidebarEdges(primary,nav),false))guard('navTheme',()=>updateNavTheme(nav));
-    guard('sidebarTheme',()=>updateSidebarTheme(sidebar));
     guard('liquid',()=>liquid?.update(primary));
     guard('readingTheme',()=>updateReadingTheme(primary));
     guard('videos',()=>scanVideos());

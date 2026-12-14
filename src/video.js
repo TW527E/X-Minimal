@@ -64,7 +64,7 @@
     if(!event.isTrusted)return;
     if(name!=='wheel'&&document.querySelector('video'))audioBalance?.resume();
     const path=event.composedPath().filter(element=>element instanceof Element);
-    if(path.includes(host))return;
+    if(path.includes(host)||path.includes(launcherHost))return;
     if(name==='pointerdown')draggingVolume=false;
     if(path.some(isVolumeControl)){volumeGesture=Date.now();if(name==='pointerdown')draggingVolume=true;}
   },{capture:true,passive:true});

@@ -89,7 +89,7 @@
       button=document.createElement('button');button.type='button';mark(button,'reveal');
       row.append(button);
     }
-    const label=`已隱藏一則貼文（符合「${match.label}」）`;
+    const label=typeof t==='function'?t('revealHidden',{rule:match.label}):`已隱藏一則貼文（符合「${match.label}」）`;
     if(button.textContent!==label){
       button.textContent=label;button.setAttribute('aria-label',`${label}，點擊展開`);
     }

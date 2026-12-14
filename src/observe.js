@@ -39,7 +39,7 @@
     return !!parent?.closest('article')&&!(settings.enabled&&(keywordRules.length&&parent.closest(`${POST_TEXT},${POST_NAME}`)||parent.closest('[data-xm-plain-count]')));
   };
   // Nodes this script and the glass library add, and nodes that never change the layout (X's script chunks, tracking frames).
-  const OWN='.lg-surface,.lg-defs,.lg-cursor,[data-xm-download],[data-xm-reveal],[data-xm-count-link],#xm-wallpaper,#xm-style,#xm-pre-style,#xm-custom-style';
+  const OWN='.lg-surface,.lg-defs,.lg-cursor,[data-xm-download],[data-xm-reveal],[data-xm-count-link],#xm-wallpaper,#xm-style,#xm-pre-style,#xm-custom-style,#xm-settings,#xm-launcher,#xm-picker-box,#xm-shot-studio';
   const inert=node=>node.nodeType!==1?node.nodeType===8:node.matches(OWN)||/^(SCRIPT|IFRAME|NOSCRIPT)$/.test(node.tagName)||node.matches('link[rel~="preload"],link[rel~="modulepreload"],link[rel~="prefetch"]');
   const withoutLibraryClasses=value=>(value||'').split(/\s+/).filter(name=>name&&!name.startsWith('lg-')).sort().join(' ');
   const withoutOwnVariables=value=>(value||'').split(';').map(part=>part.trim()).filter(part=>part&&!/^--(xm|lg)-/.test(part)).join(';');
@@ -49,7 +49,7 @@
     // The variables this script writes on <html> (theme colours, reading tone) do not need another pass.
     if(record.type==='attributes'&&record.attributeName==='style'&&record.target===root)return withoutOwnVariables(record.oldValue)===withoutOwnVariables(root.getAttribute('style'));
     const target=record.target.nodeType===1?record.target:record.target.parentElement;
-    if(target===host||target?.closest(OWN))return true;
+    if(target===host||target===launcherHost||target?.closest(OWN))return true;
     if(record.type!=='childList')return false;
     const added=record.addedNodes,removed=record.removedNodes;
     if(!added.length&&!removed.length)return false;
@@ -120,13 +120,18 @@
     document.addEventListener('visibilitychange',()=>guard('event:visibility',()=>{if(!document.hidden&&pendingVisibleRefresh){pendingVisibleRefresh=false;schedule();}}));
   }
   new MutationObserver(records=>guard('observer:root',()=>{
-    // X hydration replaces the root attributes after document-end.
+    // X hydration replaces the root attributes after document-end (including <html lang>).
     if(root.dataset.xmEnabled!==String(settings.enabled)||root.style.getPropertyValue('--xm-width')!==`${settings.width}px`){apply();if(booted)updateTheme();}
+    if(records.some(r=>r.attributeName==='lang')&&settings.language==='auto'&&typeof relocalizeAll==='function')relocalizeAll();
     schedule(records);
-  })).observe(root,{attributes:true,attributeOldValue:true,attributeFilter:['data-theme','class','style','data-xm-enabled']});
+  })).observe(root,{attributes:true,attributeOldValue:true,attributeFilter:['data-theme','class','style','lang','data-xm-enabled']});
   window.addEventListener('popstate',()=>guard('event:popstate',()=>schedule()));
   window.addEventListener('pageshow',()=>guard('event:pageshow',()=>schedule()));
-  window.addEventListener('resize',()=>guard('event:resize',()=>schedule()));
+  window.addEventListener('resize',()=>guard('event:resize',()=>{if(typeof invalidateLayoutCaches==='function')invalidateLayoutCaches();schedule();}));
+  let scrolledState=false;
+  const syncScrolled=()=>{const next=(scrollY>8)||((markedPrimary?.scrollTop||0)>8);if(next!==scrolledState){scrolledState=next;root.dataset.xmScrolled=String(next);}};
+  syncScrolled();
+  window.addEventListener('scroll',syncScrolled,{passive:true,capture:true});
   document.addEventListener('load',event=>guard('event:mediaLoad',()=>{
     if(!settings.enabled||!(settings.mediaDownloadEnabled||settings.imageGrid))return;
     if(!(event.target instanceof HTMLImageElement&&event.target.src.includes('pbs.twimg.com/media/')))return;
@@ -135,7 +140,7 @@
     if(cell&&location.pathname===lastRoute&&primary?.contains(cell))queueCells([cell]);
   }),true);
   if(typeof GM_addValueChangeListener==='function'){
-    GM_addValueChangeListener(KEY,(_key,_old,value,remote)=>{if(remote){imageRequest++;const next=normalize(value),reset=next.liquidTier!==settings.liquidTier,resetSidebar=next.sidebarTier!==settings.sidebarTier;settings=next;if(reset)liquid?.resetPerformance();if(resetSidebar){for(const effect of sidebarLiquids)effect.controller.resetPerformance();for(const record of interfaceGlass.values())record.controller.resetPerformance();}apply();refresh();updateVideoAudio();syncUI();}});
+    GM_addValueChangeListener(KEY,(_key,_old,value,remote)=>{if(remote){imageRequest++;const incoming=normalize(value),reset=incoming.liquidTier!==settings.liquidTier,resetSidebar=incoming.sidebarTier!==settings.sidebarTier;if(typeof applyRemoteSettings==='function')applyRemoteSettings(incoming);else settings=incoming;if(reset)liquid?.resetPerformance();if(resetSidebar){for(const effect of sidebarLiquids)effect.controller.resetPerformance();for(const record of interfaceGlass.values())record.controller.resetPerformance();}apply();refresh();updateVideoAudio();syncUI();}});
     GM_addValueChangeListener(SYNC_META_KEY,(_key,_old,value,remote)=>{if(remote){for(const [key,stamp] of Object.entries(value?.fields||{})){const old=syncMeta.fields[key];if([...Object.keys(DEFAULTS),'videoVolume'].includes(key)&&Number.isSafeInteger(stamp?.at)&&stamp.at>=0&&typeof stamp.device==='string'&&/^[-\w]{0,80}$/.test(stamp.device)&&(!old||stamp.at>old.at||stamp.at===old.at&&stamp.device>old.device))syncMeta.fields[key]={at:stamp.at,device:stamp.device};}syncController?.changed();}});
     GM_addValueChangeListener(SYNC_CONFIG_KEY,(_key,_old,_value,remote)=>{if(remote){const old=syncConfig;syncConfig=loadSyncConfig();syncMessage='';syncConnectionUI();if(old.provider!==syncConfig.provider||old.auto!==syncConfig.auto||JSON.stringify(old[old.provider])!==JSON.stringify(syncConfig[syncConfig.provider]))syncController?.changed();}});
     GM_addValueChangeListener(DOWNLOAD_KEY,(_key,_old,value,remote)=>{if(remote){const merged=mergeDownloadHistory(downloadHistory,value);downloadHistory=merged;try{if(JSON.stringify(merged)!==JSON.stringify(normalizeDownloadHistory(value)))GM_setValue(DOWNLOAD_KEY,merged);}catch{}syncDownloadHistoryUI();mediaDownloader?.update();}});

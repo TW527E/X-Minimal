@@ -50,7 +50,7 @@
     more:'<circle cx="12" cy="12" r="9"/><circle cx="7.5" cy="12" r=".8"/><circle cx="12" cy="12" r=".8"/><circle cx="16.5" cy="12" r=".8"/>'
   };
   const DEFAULTS = {
-    enabled: true, width: 680, centerTimeline: false, hideSidebar: true, removeBorders: false, removePostBorders: false,
+    enabled: true, language: 'auto', width: 680, centerTimeline: false, hideSidebar: true, removeBorders: false, removePostBorders: false,
     stickyHeader: true, hideTopTabs: false, defaultFollowing: false, followingRecent: false, searchLatest: false, repliesLatest: false, hideComposer: false, zen: false,
     hideAds: true, hideSuggestions: true, hideViewCount: true, hideReplyCount: false,
     hideRepostCount: false, hideLikeCount: false, hideFollowCount: false,
@@ -65,13 +65,14 @@
     timelineMode: 'solid', liquidLite: false, liquidTier: 'auto', opacity: 78, blur: 20, customCSS: '',
     rememberVideoVolume: true, balanceVideoAudio: true, mediaDownloadEnabled: true,
     downloadFilenameTemplate: '{handle}_{id}_{index}.{ext}', rightClickSaveOrig: false,
+    postActionOrder: ['reply', 'repost', 'like', 'views', 'bookmark', 'share', 'screenshot', 'download'],
     postScreenshot: true, screenshotAction: 'copy', screenshotThread: false, screenshotFullText: true, screenshotExcerpt: true, screenshotFooter: false,
     fixupCopy: true, hideNativeCopyLink: false,
     postTimeMode: 'relative', imageGrid: false, skipTco: false,
     navAlignLeft: false, rightAlignSidebar: false, readingTextTone: 'auto',
     sidebarMode: 'liquid', sidebarOpacity: 42, sidebarBlur: 20, sidebarLite: false, sidebarTier: 'auto', magneticCursor: false, hideNativeCursor: false,
     ignoreReducedTransparency: false,
-    showBackground: true, floatingSidebars: true, autoCollapseNav: true,
+    showBackground: true, floatingSidebars: true, floatingTimeline: false, autoCollapseNav: true,
     navRadius: 24, sidebarRadius: 24, timelineRadius: 28, floatingRadius: 16, itemRadius: 12,
     expContentVisibility: false, expDisableAnimations: false, expDeferMedia: false, expContainOffscreen: false
   };
@@ -87,7 +88,7 @@
   }
 
   function normalize(value) {
-    const result = { ...DEFAULTS, navHidden: [...DEFAULTS.navHidden], mutedQuotes: [] };
+    const result = { ...DEFAULTS, navHidden: [...DEFAULTS.navHidden], postActionOrder: [...DEFAULTS.postActionOrder], mutedQuotes: [] };
     if (!value || typeof value !== 'object' || Array.isArray(value)) return result;
     for (const [key, fallback] of Object.entries(DEFAULTS)) {
       if (typeof fallback === 'boolean' && typeof value[key] === 'boolean') result[key] = value[key];
@@ -95,8 +96,16 @@
     for (const [key, min, max] of [['width', 480, 1100], ['blur', 0, 60], ['opacity', 15, 100], ['backgroundDim', 0, 80], ['sidebarBlur', 0, 60], ['sidebarOpacity', 15, 100], ['navRadius', 0, 32], ['sidebarRadius', 0, 32], ['timelineRadius', 0, 40], ['floatingRadius', 0, 32], ['itemRadius', 0, 24]]) {
       if (typeof value[key] === 'number' && Number.isFinite(value[key])) result[key] = Math.min(max, Math.max(min, value[key]));
     }
-    for (const [key, allowed] of Object.entries({navLabels:['always','hover','hidden'], timelineMode:['solid','glass','liquid'], sidebarMode:['solid','glass','liquid'], backgroundFit:['cover','contain','repeat'], backgroundPosition:['center','top','bottom'],readingTextTone:['auto','light','dark'],postTimeMode:['relative','absolute','mixed'],screenshotAction:['copy','download','both']})) {
+    for (const [key, allowed] of Object.entries({language:['auto','en','ja','ko','zh-Hant','zh-Hans'], navLabels:['always','hover','hidden'], timelineMode:['solid','glass','liquid'], sidebarMode:['solid','glass','liquid'], backgroundFit:['cover','contain','repeat'], backgroundPosition:['center','top','bottom'],readingTextTone:['auto','light','dark'],postTimeMode:['relative','absolute','mixed'],screenshotAction:['copy','download','both']})) {
       if (allowed.includes(value[key])) result[key] = value[key];
+    }
+    if (Array.isArray(value.postActionOrder)) {
+      const seen = new Set(), order = [];
+      for (const item of value.postActionOrder) {
+        if (DEFAULTS.postActionOrder.includes(item) && !seen.has(item)) { seen.add(item); order.push(item); }
+      }
+      for (const item of DEFAULTS.postActionOrder) if (!seen.has(item)) order.push(item);
+      result.postActionOrder = order;
     }
     if (typeof value.downloadFilenameTemplate === 'string') {
       const template = value.downloadFilenameTemplate.trim().slice(0, 200);
@@ -142,8 +151,8 @@
   // The Tampermonkey menu turns them all off without opening the page's own settings, then reloads.
   const EXPERIMENTAL_KEYS=Object.keys(DEFAULTS).filter(key=>/^exp[A-Z]/.test(key));
   // Both menu entries are registered here, first thing, so they work even if the page fails later.
-  if(typeof GM_registerMenuCommand==='function')GM_registerMenuCommand('X 極簡設定',()=>openSettings());
-  if(typeof GM_registerMenuCommand==='function')GM_registerMenuCommand('X 極簡：關閉所有實驗性功能',()=>{
+  if(typeof GM_registerMenuCommand==='function')GM_registerMenuCommand(typeof t==='function'?t('menuOpen'):'X 極簡設定',()=>openSettings());
+  if(typeof GM_registerMenuCommand==='function')GM_registerMenuCommand(typeof t==='function'?t('menuResetExp'):'X 極簡：關閉所有實驗性功能',()=>{
     try{const stored=normalize(GM_getValue(KEY,DEFAULTS));for(const key of EXPERIMENTAL_KEYS)stored[key]=false;GM_setValue(KEY,stored);}catch{}
     location.reload();
   });

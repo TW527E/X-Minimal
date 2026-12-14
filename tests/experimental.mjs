@@ -55,10 +55,10 @@ test('experimental keys default to false, appear in #experimental-options, and a
   const coreText = source('core');
   const uiText = source('settings-ui');
 
-  // Verify every experimental option has a row inside #experimental-options.
-  const optionsBlock = uiText.match(/id="experimental-options">([\s\S]*?)<\/div>/)?.[1] || '';
+  // Verify every experimental option is declared inside #experimental-options.
+  const optionsBlock = uiText.match(/id:\s*'experimental-options'[\s\S]*?\n\s*\)/)?.[0] || '';
   for (const key of expected) {
-    assert.ok(optionsBlock.includes(`data-key="${key}"`), `missing UI checkbox for ${key}`);
+    assert.ok(optionsBlock.includes(`'${key}'`), `missing UI checkbox for ${key}`);
   }
 
   // Run core.js in a minimal sandbox to inspect DEFAULTS, EXPERIMENTAL_KEYS, and the GM escape hatch.

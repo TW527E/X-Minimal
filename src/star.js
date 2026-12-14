@@ -5,7 +5,7 @@
   function createStarPrompt(getEnabled){
     let state='done',host=null,view=null,placed='',ready=false;
     try{state=GM_getValue(STAR_KEY,'done');}catch{}
-    function remove(){host?.remove();host=null;view=null;placed='';}
+    function remove(){host?.remove();host=null;view=null;placed='';magneticCursor?.update();}
     function dismiss(){
       state='done';remove();
       try{GM_setValue(STAR_KEY,'done');}catch{}
@@ -36,13 +36,13 @@
         @media (prefers-reduced-motion:reduce){.dot{animation:none}.close{transition:none}}
       </style>
       <div class="card" id="card" role="dialog" aria-labelledby="title" hidden>
-        <h2 id="title">喜歡 X 極簡嗎？</h2>
-        <p>到 GitHub 幫專案點個 Star，讓更多人找到它，也是作者繼續維護的動力。</p>
-        <div class="row"><a href="${STAR_URL}" target="_blank" rel="noopener noreferrer">前往 GitHub</a><button type="button" data-dismiss>不再顯示</button></div>
-        <small>這只是一般連結，腳本不會讀取你的 GitHub 帳號，也不會送出任何資料。</small>
+        <h2 id="title">${t('starTitle')}</h2>
+        <p>${t('starBody')}</p>
+        <div class="row"><a href="${STAR_URL}" target="_blank" rel="noopener noreferrer" data-lg-cursor="highlight" data-lg-cursor-radius="999">${t('starGo')}</a><button type="button" data-dismiss data-lg-cursor="highlight" data-lg-cursor-radius="999">${t('starDismiss')}</button></div>
+        <small>${t('starNote')}</small>
       </div>
-      <button type="button" class="dot" aria-label="支持 X 極簡：到 GitHub 點 Star" aria-expanded="false" aria-controls="card" title="支持 X 極簡"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ffc107" stroke="#e0a800" stroke-width="1" stroke-linejoin="round" d="m12 2.8 2.8 5.8 6.4.9-4.6 4.5 1.1 6.3L12 17.3l-5.7 3 1.1-6.3-4.6-4.5 6.4-.9z"/></svg></button>
-      <button type="button" class="close" data-dismiss aria-label="關閉 Star 提示，不再顯示" title="關閉，不再顯示">×</button>`;
+      <button type="button" class="dot" data-lg-cursor="lift" data-lg-cursor-radius="16" aria-label="${t('starTitle')}" aria-expanded="false" aria-controls="card" title="${t('starTitle')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ffc107" stroke="#e0a800" stroke-width="1" stroke-linejoin="round" d="m12 2.8 2.8 5.8 6.4.9-4.6 4.5 1.1 6.3L12 17.3l-5.7 3 1.1-6.3-4.6-4.5 6.4-.9z"/></svg></button>
+      <button type="button" class="close" data-dismiss data-lg-cursor="highlight" data-lg-cursor-radius="999" aria-label="${t('starDismiss')}" title="${t('starDismiss')}">×</button>`;
       const dot=view.querySelector('.dot'),card=view.querySelector('.card');
       const toggle=open=>{card.hidden=!open;dot.setAttribute('aria-expanded',String(open));host.toggleAttribute('data-open',open);};
       dot.addEventListener('click',()=>toggle(card.hidden));
@@ -51,14 +51,17 @@
       view.querySelector('a').addEventListener('click',()=>setTimeout(dismiss,0));
       view.addEventListener('keydown',event=>{if(event.key==='Escape'&&!card.hidden){toggle(false);dot.focus();}});
       document.body.append(host);
+      magneticCursor?.update();
     }
     // Sit beside X's own floating Grok and chat buttons, in the same row.
     function place(){
-      let right=35,bottom=12;
+      const info=editorInsets();
+      const rightOffset=info.rightInset||(info.open&&!info.collapsed&&!info.push&&info.side==='right'?Math.min(ui.width,innerWidth):0);
+      let right=35+rightOffset,bottom=12;
       const native=[...document.querySelectorAll(X_FLOATING)].map(element=>element.getBoundingClientRect()).filter(rect=>rect.width&&rect.height);
       if(native.length){
         const left=Math.min(...native.map(rect=>rect.left));
-        right=Math.round(document.documentElement.clientWidth-left+12);bottom=Math.max(0,Math.round(document.documentElement.clientHeight-Math.max(...native.map(rect=>rect.bottom))));
+        right=Math.max(rightOffset+16,Math.round(document.documentElement.clientWidth-left+12));bottom=Math.max(0,Math.round(document.documentElement.clientHeight-Math.max(...native.map(rect=>rect.bottom))));
       }
       const next=`${right} ${bottom}`;
       if(next===placed)return;
@@ -79,5 +82,12 @@
       try{GM_setValue(STAR_KEY,state);}catch{}
       update();
     }
-    return {start,update,setVisible,visible:()=>state==='pending'};
+    function relocalize(){
+      if(!view)return;
+      const h=view.querySelector('#title'),p=view.querySelector('.card p'),a=view.querySelector('.card a'),b=view.querySelector('.card button'),sm=view.querySelector('.card small'),dot=view.querySelector('.dot'),cls=view.querySelector('.close');
+      if(h)h.textContent=t('starTitle');if(p)p.textContent=t('starBody');if(a)a.textContent=t('starGo');if(b)b.textContent=t('starDismiss');if(sm)sm.textContent=t('starNote');
+      if(dot){dot.setAttribute('aria-label',t('starTitle'));dot.title=t('starTitle');}
+      if(cls){cls.setAttribute('aria-label',t('starDismiss'));cls.title=t('starDismiss');}
+    }
+    return {start,update,setVisible,relocalize,visible:()=>state==='pending',root:()=>view};
   }

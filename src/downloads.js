@@ -95,25 +95,26 @@
     }
     return out;
   }
-  let historyLimit=50,renderedHistory=null,renderedLimit=0;
+  let historyLimit=50,renderedHistory=null,renderedLimit=0,renderedHistLang='';
   function syncDownloadHistoryUI(){
-    if(renderedHistory===downloadHistory&&renderedLimit===historyLimit)return;
-    renderedHistory=downloadHistory;renderedLimit=historyLimit;
+    const lang=typeof activeLang==='function'?activeLang():'en';
+    if(renderedHistory===downloadHistory&&renderedLimit===historyLimit&&renderedHistLang===lang)return;
+    renderedHistory=downloadHistory;renderedLimit=historyLimit;renderedHistLang=lang;
     const posts=Object.entries(downloadHistory).map(([id,post])=>({id,...post,count:Object.keys(post.files).length,at:Math.max(...Object.values(post.files).map(file=>file.downloadedAt))})).sort((a,b)=>b.at-a.at||a.id.localeCompare(b.id));
-    $('#history-count').textContent=posts.length?`${posts.length} 則`:'';
-    $('#download-summary').textContent=posts.length?`已記錄 ${posts.length} 則貼文、${posts.reduce((sum,post)=>sum+post.count,0)} 個媒體。`:'尚無下載紀錄。';
+    $('#history-count').textContent=posts.length?t('historyCount',{n:posts.length}):'';
+    $('#download-summary').textContent=posts.length?t('historySummary',{posts:posts.length,media:posts.reduce((sum,post)=>sum+post.count,0)}):t('historyEmpty');
     const list=$('#download-history'),fragment=document.createDocumentFragment();
     for(const post of posts.slice(0,historyLimit)){
       const row=document.createElement('li'),link=document.createElement('a'),detail=document.createElement('span');
       link.href=`https://x.com/${post.author}/status/${post.id}`;link.target='_blank';link.rel='noopener noreferrer';link.textContent=`@${post.author} · ${post.id}`;
-      detail.textContent=`${post.count} 個媒體 · ${new Date(post.at).toLocaleString()}`;
+      detail.textContent=`${post.count} · ${new Date(post.at).toLocaleString(lang)}`;
       const files=document.createElement('details'),summary=document.createElement('summary'),names=document.createElement('ul');
-      summary.textContent='檔案紀錄';files.append(summary,names);
+      summary.textContent='Files';files.append(summary,names);
       for(const file of Object.values(post.files).sort((a,b)=>a.index-b.index)){
-        const item=document.createElement('li');item.textContent=`${file.name} · ${new Date(file.downloadedAt).toLocaleString()}`;names.append(item);
+        const item=document.createElement('li');item.textContent=`${file.name} · ${new Date(file.downloadedAt).toLocaleString(lang)}`;names.append(item);
       }
-      const remove=document.createElement('button');remove.type='button';remove.className='history-remove';remove.textContent='移除這筆紀錄';
-      remove.setAttribute('aria-label',`移除 @${post.author} 貼文 ${post.id} 的下載紀錄`);
+      const remove=document.createElement('button');remove.type='button';remove.className='history-remove';remove.textContent=t('historyRemove');
+      remove.setAttribute('aria-label',`${t('historyRemove')} @${post.author} ${post.id}`);
       remove.addEventListener('click',event=>{if(event.isTrusted)removeDownloads(post.id);});
       row.append(link,detail,files,remove);fragment.append(row);
     }
@@ -193,11 +194,15 @@
     // Fail open when no recognizable action bar exists so buttons are never appended directly to an article.
     return actions&&native?{actions,native}:{actions:null,native:null};
   }
-  // A round icon button styled like X's own actions; in the xds layout it copies the native pill.
+  // A round icon button styled like X's own actions; in the xds layout it copies only visual classes (never layout/margin classes).
   function makePostAction(native,shape){
     const button=document.createElement('button');button.type='button';button.className='xm-media-download';
     const pill=native?.querySelector('.x-engagement-pill');
-    if(pill){button.className=`${native.className} xm-media-download`;button.setAttribute('data-xm-native-action','');}
+    if(pill){
+      const safeClasses=(native.className||'').split(/\s+/).filter(c=>c&&!/^(?:m[lrtbxyse]?-|flex-|grow\b|shrink\b|w-full\b|justify-|self-|order-)/.test(c)).join(' ');
+      button.className=`${safeClasses} xm-media-download`.trim();
+      button.setAttribute('data-xm-native-action','');
+    }
     button.innerHTML=`<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${shape}"/></svg><span class="xm-media-result" role="status" aria-live="polite"></span>`;
     if(pill){const frame=document.createElement('span');frame.className=pill.className;frame.append(button.firstElementChild);button.prepend(frame);}
     return button;
@@ -226,23 +231,75 @@
       if(native?.isConnected)tintPostAction(button,native);
     }
   }
+  function classifyPostAction(node){
+    const matchAny=sel=>node.matches(sel)||!!node.querySelector(sel);
+    if(node.matches('[data-xm-download]'))return 'download';
+    if(node.matches('[data-xm-screenshot]'))return 'screenshot';
+    if(matchAny('[data-testid="reply"],[data-engagement-action="reply"]'))return 'reply';
+    if(matchAny('[data-testid="retweet"],[data-testid="unretweet"],[data-engagement-action="retweet"],[data-engagement-action="repost"]'))return 'repost';
+    if(matchAny('[data-testid="like"],[data-testid="unlike"],[data-engagement-action="like"]'))return 'like';
+    if(matchAny('a[href$="/analytics"],[data-engagement-action="views"]'))return 'views';
+    if(matchAny('[data-testid="bookmark"],[data-testid="removeBookmark"],[data-engagement-action="bookmark"]'))return 'bookmark';
+    if(matchAny('[data-engagement-action="share"],use[href*="share"]'))return 'share';
+    const aria=(node.getAttribute('aria-label')||node.querySelector('button,[role="button"]')?.getAttribute('aria-label')||'').toLowerCase();
+    if(/bookmark|書籤|书签|ブックマーク|북마크/.test(aria))return 'bookmark';
+    if(/share|分享|共有|공유/.test(aria))return 'share';
+    return '';
+  }
   function placePostAction(article,button,{actions,native}){
     if(!actions)return false;
     if(native)postActionNatives.set(button,native);
     tintPostAction(button,native);
-    const tail=native?.parentElement;
-    const destination=button.hasAttribute('data-xm-native-action')&&tail!==actions&&getComputedStyle(tail).display.includes('flex')?tail:actions;
-    destination.append(button);
-    if(destination===actions)spreadPostActions(actions,native);
+    actions.append(button);
+    spreadPostActions(actions,native);
     return true;
   }
-  // With our buttons added, X's bookmark/share cluster on the right gets crowded. Spread every icon
-  // evenly across the bar instead: the cluster is unwrapped (display:contents) so its buttons take part.
+  function unspreadPostActions(actions){
+    if(!actions||!actions.hasAttribute('data-xm-spread-actions'))return;
+    unmark(actions,'spread-actions');
+    for(const el of actions.querySelectorAll('[data-xm-actions-tail],[data-xm-action-kind]')){
+      unmark(el,'actions-tail');unmark(el,'action-kind');
+    }
+  }
+  // Spread every action icon evenly across the bar (unwrapping X's right-side bookmark/share cluster)
+  // and tag each flex participant with data-xm-action-kind so CSS `order` reorders them cleanly without touching React's tree.
   function spreadPostActions(actions,native){
     mark(actions,'spread-actions');
     let tail=native;
     while(tail&&tail.parentElement!==actions)tail=tail.parentElement;
-    if(tail&&!tail.matches(OWN_POST_ACTIONS))mark(tail,'actions-tail');
+    const isTail=!!(tail&&!tail.matches(OWN_POST_ACTIONS)&&tail.querySelectorAll('button,[role="button"],a').length>1);
+    for(const child of actions.children){
+      if(child===tail&&isTail)mark(child,'actions-tail');
+      else unmark(child,'actions-tail');
+    }
+    const items=[];
+    for(const child of actions.children){
+      if(child.hasAttribute('data-xm-actions-tail')){
+        unmark(child,'action-kind');
+        for(const sub of child.children)items.push(sub);
+      }else items.push(child);
+    }
+    for(const item of items){
+      const kind=classifyPostAction(item);
+      if(kind)mark(item,'action-kind',kind);
+      else unmark(item,'action-kind');
+    }
+  }
+  function positionAnchoredPopup(menu,anchor){
+    menu.style.cssText='position:fixed;left:0;top:0;visibility:hidden;z-index:2147483060;max-height:none;overflow:visible;';
+    if(!menu.isConnected)document.body.append(menu);
+    const rect=anchor.getBoundingClientRect();
+    const w=menu.offsetWidth||180,naturalH=menu.offsetHeight||80;
+    const {leftInset,rightInset}=typeof editorInsets==='function'?editorInsets():{leftInset:0,rightInset:0};
+    const minLeft=leftInset+8,maxLeft=Math.max(minLeft,innerWidth-rightInset-w-8);
+    const left=Math.max(minLeft,Math.min(rect.left,maxLeft));
+    const availBelow=Math.max(0,innerHeight-rect.bottom-12);
+    const availAbove=Math.max(0,rect.top-12);
+    const openBelow=availBelow>=naturalH||availBelow>=availAbove;
+    const maxH=Math.max(72,openBelow?availBelow:availAbove);
+    const finalH=Math.min(naturalH,maxH);
+    const top=openBelow?rect.bottom+6:Math.max(6,rect.top-6-finalH);
+    menu.style.cssText=`position:fixed;left:${Math.round(left)}px;top:${Math.round(top)}px;max-height:${Math.round(maxH)}px;overflow-y:auto;z-index:2147483060;visibility:visible;`;
   }
 
   function createMediaDownloader(getEnabled) {
@@ -279,21 +336,23 @@
           const kb=variant.bitrate?`${Math.round(variant.bitrate/1000)} kbps`:'MP4';
           return `<button type="button" role="menuitem" data-index="${i}">${kb}</button>`;
         }).join('');
-        const rect=anchor.getBoundingClientRect();
-        menu.style.cssText=`position:fixed;left:${Math.round(rect.left)}px;top:${Math.round(rect.bottom+4)}px;z-index:100000;`;
+        positionAnchoredPopup(menu,anchor);
         const finish=choice=>{
           menu.remove();document.removeEventListener('keydown',onKey,true);document.removeEventListener('pointerdown',onOutside,true);
+          window.removeEventListener('scroll',onViewport,true);window.removeEventListener('resize',onViewport);
           resolve(choice);
         };
         const onKey=event=>{if(event.key==='Escape')finish(null);};
         const onOutside=event=>{if(!menu.contains(event.target))finish(null);};
+        const onViewport=event=>{if(event?.type==='scroll'&&menu.contains(event.target))return;finish(null);};
         menu.addEventListener('click',event=>{
           const button=event.target.closest('button[data-index]');
           if(!button)return;
           event.preventDefault();event.stopPropagation();
           finish(variants[Number(button.dataset.index)]||null);
         });
-        document.body.append(menu);document.addEventListener('keydown',onKey,true);document.addEventListener('pointerdown',onOutside,true);
+        document.addEventListener('keydown',onKey,true);document.addEventListener('pointerdown',onOutside,true);
+        window.addEventListener('scroll',onViewport,true);window.addEventListener('resize',onViewport);
         menu.querySelector('button')?.focus();
       });
     }
@@ -382,7 +441,18 @@
       if(output.textContent!==text)output.textContent=text;
     }
     function update(scope=document){
-      if(!getEnabled()){for(const button of scope.querySelectorAll(ACTION))button.remove();return;}
+      const customOrder=settings.enabled&&JSON.stringify(settings.postActionOrder)!==JSON.stringify(DEFAULTS.postActionOrder);
+      const syncSlotSpread=article=>{
+        const slot=postActionSlot(article);
+        if(!slot.actions)return;
+        if(customOrder||slot.actions.querySelector(OWN_POST_ACTIONS))spreadPostActions(slot.actions,slot.native);
+        else unspreadPostActions(slot.actions);
+      };
+      if(!getEnabled()){
+        for(const button of scope.querySelectorAll(ACTION))button.remove();
+        for(const article of scope.querySelectorAll('article'))syncSlotSpread(article);
+        return;
+      }
       for(const article of scope.querySelectorAll('article')){
         const mediaEls=article.querySelectorAll(MEDIA_NODES);
         const cached=mediaArticleCache.get(article);
@@ -390,6 +460,7 @@
           if(cached?.button?.isConnected)cached.button.remove();
           else if(!cached){for(const b of article.querySelectorAll(ACTION))if(b.closest('article')===article)b.remove();}
           mediaArticleCache.set(article,{sig:'',button:null,native:null,history:downloadHistory,post:null});
+          syncSlotSpread(article);
           continue;
         }
         let sig='';
@@ -397,16 +468,17 @@
         if(cached&&cached.sig===sig&&cached.button&&cached.button.isConnected&&cached.native?.isConnected){
           if(cached.history!==downloadHistory){cached.history=downloadHistory;decorate(cached.button,cached.post);}
           tintPostAction(cached.button,cached.native);
+          syncSlotSpread(article);
           continue;
         }
         const post=postMedia(article);
         const buttons=[...article.querySelectorAll(ACTION)].filter(button=>button.closest('article')===article);
         let button=buttons.find(button=>post&&button.dataset.xmDownload===post.id);
         for(const previous of buttons)if(previous!==button)previous.remove();
-        if(!post){button?.remove();mediaArticleCache.set(article,{sig,button:null,native:null,history:downloadHistory,post:null});continue;}
+        if(!post){button?.remove();mediaArticleCache.set(article,{sig,button:null,native:null,history:downloadHistory,post:null});syncSlotSpread(article);continue;}
         const slot=postActionSlot(article);
         if(!slot.actions){button?.remove();mediaArticleCache.set(article,{sig,button:null,native:null,history:downloadHistory,post:null});continue;}
-        if(button){decorate(button,post);tintPostAction(button,slot.native);}
+        if(button){decorate(button,post);tintPostAction(button,slot.native);spreadPostActions(slot.actions,slot.native);}
         else{button=makeButton(article,post,slot.native);placePostAction(article,button,slot);}
         mediaArticleCache.set(article,{sig,button,native:slot.native,history:downloadHistory,post});
       }

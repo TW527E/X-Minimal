@@ -15,9 +15,10 @@ const read = (path) => readFileSync(root + path, "utf8");
 
 // Order matters: later parts use the bindings earlier ones declare.
 export const PARTS = [
+  "i18n",         // 5-language localization (en, ja, ko, zh-Hant, zh-Hans) + X language detection
   "core",         // storage keys, defaults, settings normalization, page roots
   "resilience",   // error isolation, anchor fallback chains, fail-open health checks
-  "settings-ui",  // the settings dialog: markup, navigation, commit, open and close
+  "settings-ui",  // docked live-preview settings editor (left/right WordPress Customizer style)
   "video",        // video volume memory
   "background",   // background image picking and import/export
   "styles",       // apply() and the page stylesheet
