@@ -9565,6 +9565,8 @@ void main() {
   // The system asks for less transparency; the user can still keep the glass they picked (ignoreReducedTransparency).
   // The floating rails: the glass cards around the side navigation and the right column, and the navigation's own sizing.
   const RAIL=`${ENABLED}[data-xm-floating-sidebars="true"]`;
+  const EXPANDING_NAV=`${RAIL}[data-xm-nav-compact="true"][data-xm-nav-align-left="false"]`;
+  const NAV_MOTION_TARGETS=':is([data-xm-nav-panel],[data-xm-nav-panel] :is([data-xm-post-button],[data-xm-nav-account]),[data-xm-nav] :is(a,button,[role="button"])>:is(span,div):first-child:has([data-xm-nav-label]))';
   const REDUCED=`${ENABLED}:not([data-xm-ignore-reduced-transparency="true"])`;
   // Direct X-markup selectors live in a removable pre-paint stylesheet so Blink drops their :has() invalidation once JS marks data-xm-*.
   const prePrimary=(extra='')=>`${ENABLED}[data-xm-image="true"][data-xm-home="true"]${extra} [data-testid="primaryColumn"]`;
@@ -9638,16 +9640,28 @@ void main() {
     ${ENABLED}[data-xm-hide-sidebar="true"]:not([data-xm-center-timeline="true"]) [data-xm-layout="old-main"]{flex:1 1 var(--xm-width)!important;max-width:none!important}
     ${ENABLED}[data-xm-hide-sidebar="true"]:not([data-xm-center-timeline="true"]) [data-xm-layout="old-main"] [data-xm-path]{width:var(--xm-width)!important;min-width:0!important;max-width:100%!important}
     ${ENABLED}[data-xm-hide-sidebar="false"] [data-xm-layout="old-main"]{max-width:calc(var(--xm-width) + 400px)!important}
-    ${ENABLED}[data-xm-center-timeline="true"] [data-xm-shell],${ENABLED}[data-xm-center-timeline="true"] [data-xm-old-shell]{width:100%!important;max-width:var(--xm-center-max)!important;margin-inline:auto!important}
-    @media(min-width:700px){${ENABLED}[data-xm-center-timeline="true"] [data-xm-shell]{grid-template-columns:auto minmax(0,1fr)!important}}
-    ${ENABLED}[data-xm-center-timeline="true"] [data-xm-layout="new-grid"]{box-sizing:border-box!important;grid-template-columns:minmax(0,1fr) var(--xm-side-width)!important;padding-inline-start:var(--xm-center-pad-start)!important;padding-inline-end:var(--xm-center-pad-end)!important}
-    ${ENABLED}[data-xm-center-timeline="true"] [data-xm-old-header]{flex:0 0 var(--xm-nav-width)!important;width:var(--xm-nav-width)!important;min-width:0!important}
-    ${ENABLED}[data-xm-center-timeline="true"] [data-xm-layout="old-main"]{box-sizing:border-box!important;flex:1 1 0!important;width:auto!important;min-width:0!important;max-width:none!important;align-items:stretch!important;padding-inline-start:var(--xm-center-pad-start)!important;padding-inline-end:var(--xm-center-pad-end)!important}
+    /* Balance outside the rails so fixed panels and their account switchers follow the nav track. */
+    ${ENABLED}[data-xm-center-timeline="true"] :is([data-xm-shell],[data-xm-old-shell]){box-sizing:border-box!important;width:100%!important;max-width:var(--xm-center-max)!important;margin-inline:auto!important;padding-inline:var(--xm-center-pad-start) var(--xm-center-pad-end)!important;column-gap:0!important}
+    ${ENABLED}[data-xm-center-timeline="true"] :is([data-xm-old-header]>:has([data-xm-nav]),[data-xm-shell]>[data-app-frame-nav],[data-xm-nav-rail]:not([data-xm-shell],[data-xm-old-shell])){margin-inline:0!important}
+    ${ENABLED}[data-xm-center-timeline="true"] :is([data-xm-shell],[data-xm-old-shell]) [data-xm-nav-panel]{inset-inline:auto!important}
+    ${RAIL}[data-xm-center-timeline="true"] :is([data-xm-old-header],[data-xm-nav-rail]:not([data-xm-shell]),[data-app-frame-nav]):has([data-xm-nav-panel]){box-sizing:border-box!important;width:var(--xm-nav-width)!important;padding-inline:0!important}
+    @media(min-width:700px){
+      ${ENABLED}[data-xm-center-timeline="true"] [data-xm-shell]{grid-template-columns:var(--xm-nav-track,auto) minmax(0,1fr)!important}
+      ${ENABLED}[data-xm-center-timeline="true"] [data-xm-layout="new-grid"]{grid-column:2!important}
+    }
+    ${ENABLED}[data-xm-center-timeline="true"] :is([data-xm-layout="new-grid"],[data-xm-layout="old-main"]){box-sizing:border-box!important;padding-inline:0!important;column-gap:0!important}
+    ${ENABLED}:where([data-xm-center-timeline="true"]) [data-xm-layout="new-grid"]{grid-template-columns:minmax(0,1fr) var(--xm-side-width)!important}
+    ${ENABLED}[data-xm-center-timeline="true"] [data-xm-old-header]{flex:0 0 var(--xm-nav-track,auto)!important;min-width:0!important}
+    ${ENABLED}[data-xm-center-timeline="true"] [data-xm-layout="old-main"]{flex:1 1 0!important;width:auto!important;min-width:0!important;max-width:none!important;align-items:stretch!important}
     ${ENABLED}[data-xm-center-timeline="true"] [data-xm-layout="old-main"] [data-xm-path]:not([data-xm-old-columns]){box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:none!important}
     ${ENABLED} [data-xm-column-wrap]{width:100%!important;max-width:var(--xm-width)!important}
-    ${ENABLED}[data-xm-center-timeline="true"] [data-xm-old-columns]{display:flex!important;width:100%!important;min-width:0!important;max-width:none!important}
+    ${ENABLED}[data-xm-center-timeline="true"] [data-xm-old-columns]{display:flex!important;width:100%!important;min-width:0!important;max-width:none!important;column-gap:0!important}
     ${ENABLED}[data-xm-center-timeline="true"] [data-xm-old-columns]>[data-xm-primary]{box-sizing:border-box!important;flex:1 1 0!important;width:0!important;margin-inline:0!important}
-    ${ENABLED}[data-xm-center-timeline="true"] [data-xm-old-columns]>[data-xm-sidebar]{flex-shrink:0!important}
+    /* Native cards start at the floating search inset (8px frame + 16px content). */
+    ${ENABLED}[data-xm-center-timeline="true"][data-xm-floating-sidebars="false"]{--xm-sidebar-gutter:24px;--xm-sidebar-gutter-end:12px}
+    ${ENABLED}[data-xm-center-timeline="true"][data-xm-hide-sidebar="false"] [data-xm-layout="new-grid"]>[data-xm-sidebar]{box-sizing:border-box!important;width:100%!important;max-width:none!important;min-width:0!important;margin-inline:0!important;padding-inline:var(--xm-sidebar-gutter,0px) var(--xm-sidebar-gutter-end,0px)!important}
+    ${ENABLED}[data-xm-center-timeline="true"][data-xm-floating-sidebars="false"] [data-xm-layout="new-grid"] [data-xm-sidebar-surface]{box-sizing:border-box!important;min-width:0!important;max-width:100%!important}
+    ${ENABLED}[data-xm-center-timeline="true"][data-xm-hide-sidebar="false"] [data-xm-old-columns]>[data-xm-sidebar]{flex-shrink:0!important;margin-inline:var(--xm-sidebar-gutter,0px) 0!important;padding-inline:0!important}
     ${ENABLED}[data-xm-image="true"] [data-xm-primary]{background-color:rgb(var(--xm-rgb))!important}
     ${ENABLED}[data-xm-image="true"][data-xm-mode="glass"] [data-xm-primary]{background-color:rgb(var(--xm-rgb) / var(--xm-opacity))!important;backdrop-filter:blur(var(--xm-blur));-webkit-backdrop-filter:blur(var(--xm-blur))}
     @media(prefers-reduced-transparency:reduce){${REDUCED}[data-xm-image="true"][data-xm-mode="glass"] [data-xm-primary]{background-color:rgb(var(--xm-rgb))!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
@@ -9736,9 +9750,10 @@ void main() {
     ${RAIL} [data-xm-sidebar] [data-xm-search] input{color:var(--xm-rail-text)}
     ${RAIL} [data-xm-sidebar] :is([role="dialog"],[role="menu"],[role="listbox"],[data-slot="xds-popover-content"]){color:var(--xm-text);--x-fg-primary:var(--xm-text);--x-fg-secondary:var(--xm-muted);--x-fg-tertiary:var(--xm-muted);--xm-rail-text:var(--xm-text);--xm-rail-muted:var(--xm-muted)}
     ${ENABLED}[data-xm-nav-align-left="true"] [data-xm-edge-nav],${ENABLED}[data-xm-right-align-sidebar="true"] [data-xm-edge-sidebar]{translate:var(--xm-edge-x,0px) 0}
-    ${ENABLED}[data-xm-nav-align-left="true"] header[role="banner"]:has([data-xm-edge-nav]){overflow:visible!important}
+    ${ENABLED}[data-xm-nav-align-left="true"] header[role="banner"]:has([data-xm-edge-nav]),${EXPANDING_NAV} header[role="banner"]:has([data-xm-nav-panel]){overflow:visible!important}
     ${ENABLED}[data-xm-nav-align-left="true"] [class~="overflow-x-clip"]:has([data-xm-nav-panel]){overflow-x:visible!important}
     ${ENABLED}:is([data-xm-nav-align-left="true"],[data-xm-right-align-sidebar="true"]) [data-xm-shell]{overflow-x:visible!important}
+    ${EXPANDING_NAV} :is([data-xm-shell],[data-xm-old-shell],[class~="overflow-x-clip"]:has([data-xm-nav-panel])){overflow-x:visible!important}
     ${ENABLED} [data-xm-primary] [id^="urt:"]{max-width:100%!important;--x-timeline-max-width:var(--xm-width)}
     ${rules('hide-sidebar','[data-xm-sidebar]')}
     ${ENABLED}[data-xm-floating-search="true"] [data-xm-sidebar]{display:block!important;position:fixed!important;inset:0 calc(24px + var(--xm-editor-right,0px)) auto auto!important;z-index:3!important;width:var(--xm-floating-search-width,350px)!important;min-width:0!important;max-width:none!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;background:none!important;translate:none!important}
@@ -9792,10 +9807,19 @@ void main() {
     ${ENABLED} [data-xm-tabbar]>:has([data-xm-nav-hidden="true"]):not(:has([data-xm-nav-hidden="false"])){display:none!important}
     ${ENABLED} [data-xm-tabbar] [data-xm-nav-label]{display:none!important}
     :where(${RAIL} [data-xm-nav-rail]){position:relative}
+    ${RAIL} [data-xm-nav-rail]{transition:none!important}
     /* Motion Prompt #050 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#050 */
     /* Drawer timing adapted to a width reveal so the icon rail stays in place. */
-    ${RAIL}[data-xm-nav-compact="true"] [data-xm-nav-panel]{transition:width 350ms linear(0.000000,0.000122,0.000977,0.003296,0.007812,0.015259,0.026367,0.041870,0.062500,0.088989,0.122070,0.162476,0.210938,0.268188,0.334961,0.411987,0.500000,0.588013,0.665039,0.731812,0.789062,0.837524,0.877930,0.911011,0.937500,0.958130,0.973633,0.984741,0.992188,0.996704,0.999023,0.999878,1.000000)}
-    ${RAIL}[data-xm-nav-compact="true"][data-xm-nav-expanded="true"] [data-xm-nav-panel]{transition:width 380ms cubic-bezier(.333333,1,.666667,1)}
+    ${RAIL}[data-xm-nav-compact="true"] [data-xm-nav-panel]{--xm-nav-motion:350ms linear(0.000000,0.000122,0.000977,0.003296,0.007812,0.015259,0.026367,0.041870,0.062500,0.088989,0.122070,0.162476,0.210938,0.268188,0.334961,0.411987,0.500000,0.588013,0.665039,0.731812,0.789062,0.837524,0.877930,0.911011,0.937500,0.958130,0.973633,0.984741,0.992188,0.996704,0.999023,0.999878,1.000000);transition:width var(--xm-nav-motion)}
+    ${RAIL}[data-xm-nav-compact="true"][data-xm-nav-expanded="true"] [data-xm-nav-panel]{--xm-nav-motion:380ms cubic-bezier(.333333,1,.666667,1)}
+    /* The magnetic cursor sets an inline transition on its target. Keep the controls in sync with the rail. */
+    ${RAIL}[data-xm-nav-compact="true"] [data-xm-nav-panel] :is([data-xm-post-button],[data-xm-nav-account]){transition:width var(--xm-nav-motion)!important;overflow:hidden!important}
+    ${RAIL}[data-xm-nav-compact="true"][data-xm-nav-expanded="true"] [data-xm-nav-account]{width:224px!important}
+    ${RAIL}[data-xm-nav-compact="true"] [data-xm-nav] :is(a,button,[role="button"])>:is(span,div):first-child:has([data-xm-nav-label]){min-width:0!important;max-width:232px!important;overflow:hidden!important;transition:max-width var(--xm-nav-motion)!important}
+    ${RAIL}[data-xm-nav-compact="true"][data-xm-nav-expanded="false"] [data-xm-nav] :is(a,button,[role="button"])>:is(span,div):first-child:has([data-xm-nav-label]){max-width:48px!important}
+    /* Both properties share the width transition's duration and easing in each direction. */
+    ${EXPANDING_NAV} [data-xm-nav-panel]{transition-property:width,translate;translate:0px 0}
+    ${EXPANDING_NAV}[data-xm-nav-expanded="true"] [data-xm-nav-panel]{translate:var(--xm-nav-expand-x,0px) 0;z-index:30}
     ${RAIL}[data-xm-nav-compact="true"] [class~="overflow-x-clip"]:has([data-xm-nav-panel]){--x-nav-open:0!important}
     ${RAIL}[data-xm-nav-compact="false"] [class~="overflow-x-clip"]:has([data-xm-nav-panel]){--x-nav-open:1!important}
     ${RAIL} [data-xm-nav-panel]>div:has([data-xm-nav]){box-sizing:border-box!important;width:256px!important;min-width:256px!important;max-width:256px!important;overflow-x:clip!important;padding-inline:0!important}
@@ -9806,8 +9830,15 @@ void main() {
     ${RAIL} [data-xm-account-avatar] img{width:100%;height:100%}
     ${RAIL}[data-xm-nav-compact="true"][data-xm-nav-expanded="false"] [data-xm-nav-account]{height:48px!important;width:40px!important}
     ${RAIL}[data-xm-nav-compact="true"][data-xm-nav-expanded="false"] [data-xm-account-detail]{display:none!important}
-    @media(prefers-reduced-motion:reduce){${RAIL} [data-xm-nav-panel]{transition:none!important}}
-    ${RAIL}[data-xm-nav-compact="true"] [data-xm-nav-rail]{box-sizing:border-box!important;width:72px!important;min-width:72px!important;flex:0 0 72px!important;overflow:visible!important}
+    ${RAIL}[data-xm-nav-instant="true"] ${NAV_MOTION_TARGETS}{transition:none!important}
+    @media(prefers-reduced-motion:reduce){
+      ${RAIL} [data-xm-nav-panel],${RAIL}[data-xm-nav-compact="true"] ${NAV_MOTION_TARGETS}{transition:none!important}
+    }
+    ${RAIL}[data-xm-nav-compact="true"] [data-xm-nav-rail]:not([data-xm-shell]){box-sizing:border-box!important;width:72px!important;min-width:72px!important;flex:0 0 72px!important;overflow:visible!important}
+    @media(min-width:700px){
+      ${RAIL}[data-xm-nav-compact="true"][data-xm-center-timeline="false"] [data-xm-shell][data-xm-nav-rail]{max-width:calc(72px + var(--xm-width) + var(--xm-grid-side,380px))!important;margin-inline:auto!important;grid-template-columns:72px minmax(0,1fr)!important}
+      ${RAIL}[data-xm-nav-compact="true"] [data-xm-shell][data-xm-nav-rail]>[data-xm-layout="new-grid"]{grid-column:2!important}
+    }
     ${RAIL}[data-xm-nav-compact="false"] [data-xm-nav-panel]{width:256px!important;--x-sidebar-expanded:1!important}
     ${RAIL}[data-xm-nav-compact="true"] [data-xm-nav-panel]{width:72px!important;--x-sidebar-expanded:0!important}
     ${RAIL}[data-xm-nav-compact="true"][data-xm-nav-expanded="true"] [data-xm-nav-panel]{width:256px!important;--x-sidebar-expanded:1!important}
@@ -10110,6 +10141,7 @@ void main() {
   let lastRoute='',lastFullRefresh=0;
   let originalTitle='',cleanTitle='';
   let activeNav=null,activeNavPanel=null,navPointerInside=false,navHoverReady=false,navHoverTimer=0,navHeldByMenu=false;
+  let navInstantFrame=0;
   // Menus opened from the sidebar (More, the account switcher) render outside it, in X's layers.
   const NAV_MENU='#layers :is([role="menu"],[data-testid="Dropdown"],[data-testid="sheetDialog"],[data-testid="HoverCard"]:has([role="menuitem"])),[data-slot="xds-menu-content"]';
   const boundNavs=new WeakSet();
@@ -10124,10 +10156,23 @@ void main() {
     if(!settings.floatingSidebars)return width<1265;
     return settings.navLabels!=='always'||settings.autoCollapseNav&&width<Math.max(1280,settings.width+256+(settings.hideSidebar?0:380));
   }
+  function clearNavInstant(){
+    cancelAnimationFrame(navInstantFrame);navInstantFrame=0;
+    delete root.dataset.xmNavInstant;
+  }
   function updateLauncherState(nav){
     // The sidebar stays expanded while a menu it opened is showing, and folds once that menu closes.
     if(navHeldByMenu&&!document.querySelector(NAV_MENU)){navHeldByMenu=false;navHoverReady=navPointerInside;}
-    const compact=compactNavigation();
+    const compact=compactNavigation(),previous=root.dataset.xmNavCompact;
+    if(previous!==undefined&&previous!==String(compact)){
+      clearTimeout(navHoverTimer);navHoverTimer=0;navHoverReady=navHeldByMenu=false;
+      // A mode change moves the rail itself. Snap its contents through the first paint.
+      if(settings.enabled&&settings.floatingSidebars){
+        root.dataset.xmNavInstant='true';
+        cancelAnimationFrame(navInstantFrame);
+        navInstantFrame=requestAnimationFrame(()=>{navInstantFrame=requestAnimationFrame(clearNavInstant);});
+      }
+    }
     const keyboard=!!nav?.querySelector(':focus-visible')||(launcherShadow.activeElement===launcherBtn&&launcherBtn.matches(':focus-visible'));
     const expanded=!compact||settings.floatingSidebars&&settings.navLabels!=='hidden'&&(navHoverReady||keyboard);
     root.dataset.xmNavCompact=String(compact);root.dataset.xmNavExpanded=String(expanded);
@@ -10602,7 +10647,21 @@ void main() {
       if(role)mark(element,'rail-color',role);else unmark(element,'rail-color');
     }
   }
+  function updateNavExpansion(panel){
+    const key='--xm-nav-expand-x';
+    if(!settings.enabled||!settings.floatingSidebars||settings.navAlignLeft||root.dataset.xmNavCompact!=='true'||!panel?.getClientRects().length){
+      root.style.removeProperty(key);return;
+    }
+    // Recover the resting rail edge even during an interrupted width/translate transition.
+    const rect=panel.getBoundingClientRect(),offset=parseFloat(getComputedStyle(panel).translate)||0;
+    const {leftInset,rightInset}=editorInsets(),rtl=getComputedStyle(root).direction==='rtl';
+    const room=rtl?(root.clientWidth||innerWidth)-rightInset-(rect.right-offset):rect.left-offset-leftInset;
+    const shift=(rtl?1:-1)*Math.min(256-72,Math.max(0,room));
+    const value=`${Math.round(shift*1000)/1000}px`;
+    if(root.style.getPropertyValue(key)!==value)root.style.setProperty(key,value);
+  }
   function alignSidebarEdges(primary,nav){
+    updateNavExpansion(markedNavPanel);
     const wantsAlign=settings.enabled&&(settings.navAlignLeft||settings.rightAlignSidebar);
     if(!wantsAlign&&!hasEdgeAlign)return false;
     const panel=nav?.closest('[data-xm-nav-panel]')||markedNavPanel||document.querySelector('[data-xm-nav-panel]');
@@ -10631,15 +10690,23 @@ void main() {
   function measureCentering(primary,nav){
     if(!primary||!settings.enabled||!settings.centerTimeline)return;
     const legacy=primary.tagName!=='MAIN';
-    const main=primary.closest('main');
-    const header=legacy?main?.parentElement?.querySelector(':scope > header[role="banner"]'):null;
+    const header=legacy?markedOldHeader:null;
     const sidebar=findSidebarAnchor(document,primary);
-    const navBox=legacy?header?.firstElementChild:primary.parentElement?.parentElement?.firstElementChild;
+    const navBox=legacy?header&&([...header.children].find(child=>child.contains(nav))||header.firstElementChild):primary.parentElement?.parentElement?.firstElementChild;
+    // Let native in-flow rails size themselves before measuring, including after a floating-to-native switch.
+    const floatingNav=settings.floatingSidebars&&nav&&!nav.hasAttribute('data-xm-tabbar')&&nav.getClientRects().length;
+    const navCSS=navBox&&getComputedStyle(navBox);
+    const outOfFlow=navCSS&&['fixed','absolute'].includes(navCSS.position);
+    const navTrack=floatingNav||outOfFlow?'var(--xm-nav-width)':'auto';
+    if(root.style.getPropertyValue('--xm-nav-track')!==navTrack)root.style.setProperty('--xm-nav-track',navTrack);
     // Signed-out XDS still reserves the navigation track even without a primary <nav>.
     let navWidth=!legacy&&navBox?.hasAttribute('data-app-frame-nav')?navBox.getBoundingClientRect().width:
       nav?.getClientRects().length?navBox?.getBoundingClientRect().width||nav.getBoundingClientRect().width:0;
-    if(navWidth&&header){const css=getComputedStyle(header);navWidth+=['paddingInlineStart','paddingInlineEnd','borderInlineStartWidth','borderInlineEndWidth'].reduce((sum,key)=>sum+(parseFloat(css[key])||0),0);}
-    if(nav&&navWidth&&settings.floatingSidebars&&compactNavigation())navWidth=72;
+    if(floatingNav)navWidth=compactNavigation()?72:256;
+    else if(navWidth){
+      if(navCSS&&!outOfFlow)navWidth+=(parseFloat(navCSS.marginInlineStart)||0)+(parseFloat(navCSS.marginInlineEnd)||0);
+      if(header){const css=getComputedStyle(header);navWidth+=['paddingInlineStart','paddingInlineEnd','borderInlineStartWidth','borderInlineEndWidth'].reduce((sum,key)=>sum+(parseFloat(css[key])||0),0);}
+    }
     let sideWidth=0;
     if(sidebar&&!settings.hideSidebar&&getComputedStyle(sidebar).display!=='none'){
       const css=getComputedStyle(sidebar);
@@ -10649,11 +10716,6 @@ void main() {
     const balanced=previewViewportWidth()>=settings.width+2*rail||rail===0;
     const vars={'--xm-nav-width':navWidth,'--xm-side-width':sideWidth,'--xm-center-max':settings.width+(balanced?2*rail:navWidth+sideWidth),'--xm-center-pad-start':balanced?Math.max(0,sideWidth-navWidth):0,'--xm-center-pad-end':balanced?Math.max(0,navWidth-sideWidth):0};
     for(const [key,value] of Object.entries(vars))if(root.style.getPropertyValue(key)!==`${value}px`)root.style.setProperty(key,`${value}px`);
-    if(legacy&&header){
-      markedOldShell=setSingleMark(markedOldShell,main.parentElement,'old-shell');
-      markedOldHeader=setSingleMark(markedOldHeader,header,'old-header');
-      markedOldColumns=setSingleMark(markedOldColumns,primary.parentElement,'old-columns');
-    }
   }
   const SURFACE='[data-testid="cellInnerDiv"], [data-testid="tweet"], [data-testid="primaryColumn"] > div, .bg-primary, [class~="bg-primary/80"]';
   function collectSurfaces(scope,into){
@@ -11081,6 +11143,8 @@ void main() {
     return constrained;
   }
   function clearLayoutMarkers(){
+    clearNavInstant();
+    root.style.removeProperty('--xm-nav-expand-x');
     markedPrimary=setSingleMark(markedPrimary,null,'primary');
     markedSidebar=setSingleMark(markedSidebar,null,'sidebar');
     markedSidebarSurface=setSingleMark(markedSidebarSurface,null,'sidebar-surface');
@@ -11168,8 +11232,8 @@ void main() {
     }
     const narrowPreview=previewViewportWidth()<1024;
     if(root.dataset.xmNarrowPreview!==String(narrowPreview))root.dataset.xmNarrowPreview=String(narrowPreview);
-    guard('centering',()=>measureCentering(primary,nav));
     markedPrimary=setSingleMark(markedPrimary,primary,'primary');
+    markedSidebar=setSingleMark(markedSidebar,sidebar,'sidebar');
     const oldLayout=!!primary&&primary.tagName!=='MAIN';
     const xdsGrid=!oldLayout&&primary?.parentElement?.querySelector(':scope > aside')?primary.parentElement:null;
     markedGrid=setSingleMark(markedGrid,xdsGrid,'layout');
@@ -11177,11 +11241,11 @@ void main() {
     markedShell=setSingleMark(markedShell,xdsGrid?.parentElement||null,'shell');
     markedOldMain=setSingleMark(markedOldMain,oldLayout?primary.closest('main'):null,'layout');
     if(oldLayout&&markedOldMain)mark(markedOldMain,'layout','old-main');
-    if(!oldLayout){
-      markedOldShell=setSingleMark(markedOldShell,null,'old-shell');
-      markedOldHeader=setSingleMark(markedOldHeader,null,'old-header');
-      markedOldColumns=setSingleMark(markedOldColumns,null,'old-columns');
-    }
+    const oldHeader=markedOldMain?.parentElement?.querySelector(':scope > header[role="banner"]')||null;
+    markedOldShell=setSingleMark(markedOldShell,oldHeader?.parentElement||null,'old-shell');
+    markedOldHeader=setSingleMark(markedOldHeader,oldHeader,'old-header');
+    markedOldColumns=setSingleMark(markedOldColumns,oldHeader?primary.parentElement:null,'old-columns');
+    guard('centering',()=>measureCentering(primary,nav));
     const nextPaths=new Set(),nextSurfaces=new Set(),nextDividers=new Set();
     const nextHeaders=new Set(),nextHomeTabs=new Set(),nextComposers=new Set(),nextComposerToolbars=new Set(),nextFeeds=new Set(),nextColumnWraps=new Set(),nextPromptRoots=new Set(),nextPromptBoxes=new Set(),nextPostRows=new Set(),nextAdRows=new Set();
     if(primary){
@@ -11259,7 +11323,6 @@ void main() {
     dividers=syncMarks(dividers,nextDividers,'post-divider');
     paths=syncMarks(paths,nextPaths,'path');
     surfaces=syncMarks(surfaces,nextSurfaces,'surface');
-    markedSidebar=setSingleMark(markedSidebar,sidebar,'sidebar');
     // When sidebar becomes visible, clear floating-search overrides BEFORE measuring sidebar panels so outer sticky wrappers are never forced static.
     if(!settings.enabled||!settings.hideSidebar){
       if(root.getAttribute('data-xm-floating-search')!=='false')root.setAttribute('data-xm-floating-search','false');
@@ -11644,6 +11707,49 @@ void main() {
     const AVATAR_LINK = '[data-testid^="UserAvatar"],[data-testid="Tweet-User-Avatar"]';
 
     let handle = null, chat = null, star = null, shot = null, shown = false, hidden = false, disposed = false;
+    let navState = '', movingPanel = null, navFrame = 0;
+    const movingProperties = new Set();
+    const navEvents = ['transitionrun', 'transitionend', 'transitioncancel'];
+
+    function stopTracking() {
+      cancelAnimationFrame(navFrame);
+      navFrame = 0;
+      movingPanel = null;
+      movingProperties.clear();
+    }
+
+    function settleNav() {
+      if (!handle?.enabled || navFrame) return;
+      // Let the pending pointer pick release a departed target before refresh resets the cached hit.
+      window.dispatchEvent(new Event('lg:shift'));
+      navFrame = requestAnimationFrame(() => { navFrame = 0; handle?.refresh(); });
+    }
+
+    function trackPanel() {
+      if (!handle?.enabled || !movingPanel?.isConnected || !movingPanel.hasAttribute('data-xm-nav-panel')) {
+        stopTracking();
+        settleNav();
+        return;
+      }
+      // Invalidate the cached target rect without releasing the magnet on every frame.
+      window.dispatchEvent(new Event('lg:shift'));
+      navFrame = requestAnimationFrame(trackPanel);
+    }
+
+    function onNavTransition(event) {
+      const { target, propertyName } = event;
+      if (event.pseudoElement || (propertyName !== 'width' && propertyName !== 'translate')) return;
+      if (event.type === 'transitionrun') {
+        if (!handle?.enabled || !target.matches?.('[data-xm-nav-panel]')) return;
+        if (target !== movingPanel) stopTracking();
+        movingPanel = target;
+        movingProperties.add(propertyName);
+        if (!navFrame) navFrame = requestAnimationFrame(trackPanel);
+      } else if (target === movingPanel && movingProperties.delete(propertyName) && !movingProperties.size) {
+        stopTracking();
+        settleNav();
+      }
+    }
 
     function sliderRail(slider) {
       const box = slider.getBoundingClientRect(), parent = slider.parentElement?.getBoundingClientRect();
@@ -11784,11 +11890,18 @@ void main() {
           radius,
           roots: [shadow, launcherShadow],
         });
+        for (const type of navEvents) document.addEventListener(type, onNavTransition, true);
       }
       if (hidden !== !!getHideNative()) { hidden = !hidden; handle.setHideNative(hidden); }
       let changed = shown !== on;
       shown = on;
       handle.setEnabled(on);
+      if (!handle.enabled && navFrame) stopTracking();
+      // Pinning, mode changes and instant expansion may not emit a transition.
+      const { xmNavExpanded, xmNavCompact, xmNavAlignLeft, xmFloatingSidebars } = root.dataset;
+      const state = [xmNavExpanded, xmNavCompact, xmNavAlignLeft, xmFloatingSidebars, root.style.getPropertyValue('--xm-nav-expand-x')].join('|');
+      if (state !== navState && !changed) settleNav();
+      navState = state;
       const r1 = syncRoot(chat, chatRoot); chat = r1.root; changed ||= r1.changed;
       const r2 = syncRoot(star, starPrompt?.root?.() || null); star = r2.root; changed ||= r2.changed;
       const r3 = syncRoot(shot, postScreenshot?.studioRoot?.() || null); shot = r3.root; changed ||= r3.changed;
@@ -11796,7 +11909,13 @@ void main() {
     }
 
     update();
-    return { update, dispose() { disposed = true; handle?.destroy(); handle = null; } };
+    return { update, dispose() {
+      disposed = true;
+      for (const type of navEvents) document.removeEventListener(type, onNavTransition, true);
+      stopTracking();
+      handle?.destroy();
+      handle = null;
+    } };
   }
   // Liquid Glass is drawn by @tw527e/liquid-glass (inlined above this script's body). Each group below is one library
   // instance: its own tier, automatic step-down and remembered performance level. The timeline is one group; the

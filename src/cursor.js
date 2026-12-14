@@ -56,6 +56,49 @@
     const AVATAR_LINK = '[data-testid^="UserAvatar"],[data-testid="Tweet-User-Avatar"]';
 
     let handle = null, chat = null, star = null, shot = null, shown = false, hidden = false, disposed = false;
+    let navState = '', movingPanel = null, navFrame = 0;
+    const movingProperties = new Set();
+    const navEvents = ['transitionrun', 'transitionend', 'transitioncancel'];
+
+    function stopTracking() {
+      cancelAnimationFrame(navFrame);
+      navFrame = 0;
+      movingPanel = null;
+      movingProperties.clear();
+    }
+
+    function settleNav() {
+      if (!handle?.enabled || navFrame) return;
+      // Let the pending pointer pick release a departed target before refresh resets the cached hit.
+      window.dispatchEvent(new Event('lg:shift'));
+      navFrame = requestAnimationFrame(() => { navFrame = 0; handle?.refresh(); });
+    }
+
+    function trackPanel() {
+      if (!handle?.enabled || !movingPanel?.isConnected || !movingPanel.hasAttribute('data-xm-nav-panel')) {
+        stopTracking();
+        settleNav();
+        return;
+      }
+      // Invalidate the cached target rect without releasing the magnet on every frame.
+      window.dispatchEvent(new Event('lg:shift'));
+      navFrame = requestAnimationFrame(trackPanel);
+    }
+
+    function onNavTransition(event) {
+      const { target, propertyName } = event;
+      if (event.pseudoElement || (propertyName !== 'width' && propertyName !== 'translate')) return;
+      if (event.type === 'transitionrun') {
+        if (!handle?.enabled || !target.matches?.('[data-xm-nav-panel]')) return;
+        if (target !== movingPanel) stopTracking();
+        movingPanel = target;
+        movingProperties.add(propertyName);
+        if (!navFrame) navFrame = requestAnimationFrame(trackPanel);
+      } else if (target === movingPanel && movingProperties.delete(propertyName) && !movingProperties.size) {
+        stopTracking();
+        settleNav();
+      }
+    }
 
     function sliderRail(slider) {
       const box = slider.getBoundingClientRect(), parent = slider.parentElement?.getBoundingClientRect();
@@ -196,11 +239,18 @@
           radius,
           roots: [shadow, launcherShadow],
         });
+        for (const type of navEvents) document.addEventListener(type, onNavTransition, true);
       }
       if (hidden !== !!getHideNative()) { hidden = !hidden; handle.setHideNative(hidden); }
       let changed = shown !== on;
       shown = on;
       handle.setEnabled(on);
+      if (!handle.enabled && navFrame) stopTracking();
+      // Pinning, mode changes and instant expansion may not emit a transition.
+      const { xmNavExpanded, xmNavCompact, xmNavAlignLeft, xmFloatingSidebars } = root.dataset;
+      const state = [xmNavExpanded, xmNavCompact, xmNavAlignLeft, xmFloatingSidebars, root.style.getPropertyValue('--xm-nav-expand-x')].join('|');
+      if (state !== navState && !changed) settleNav();
+      navState = state;
       const r1 = syncRoot(chat, chatRoot); chat = r1.root; changed ||= r1.changed;
       const r2 = syncRoot(star, starPrompt?.root?.() || null); star = r2.root; changed ||= r2.changed;
       const r3 = syncRoot(shot, postScreenshot?.studioRoot?.() || null); shot = r3.root; changed ||= r3.changed;
@@ -208,5 +258,11 @@
     }
 
     update();
-    return { update, dispose() { disposed = true; handle?.destroy(); handle = null; } };
+    return { update, dispose() {
+      disposed = true;
+      for (const type of navEvents) document.removeEventListener(type, onNavTransition, true);
+      stopTracking();
+      handle?.destroy();
+      handle = null;
+    } };
   }
