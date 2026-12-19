@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         X 極簡｜新舊介面・背景圖片・毛玻璃
 // @namespace    local.x-minimal
-// @version      1.14.1
+// @version      1.14.2
 // @description  精簡 X 新舊介面，自訂背景與 Liquid Glass，附貼文截圖、媒體下載與紀錄、影片音量記憶與平衡、選用跨裝置同步及繁體中文設定。
 // @author       TW527E
 // @homepageURL  https://github.com/TW527E/X-Minimal
@@ -9697,7 +9697,9 @@ void main() {
     ${ENABLED}[data-xm-floating-timeline="true"] [data-xm-primary] :is([data-xm-header],[data-xm-home-tabs],[data-xm-composer]){border-top-left-radius:var(--xm-timeline-radius,28px);border-top-right-radius:var(--xm-timeline-radius,28px)}
     ${ENABLED}[data-xm-image="true"]:is([data-xm-mode="glass"],[data-xm-mode="liquid"]) [data-xm-primary] :is([data-xm-composer],[data-xm-header],[data-xm-home-tabs],[role="tablist"]),
     ${ENABLED}[data-xm-image="true"]:is([data-xm-mode="glass"],[data-xm-mode="liquid"]) [data-xm-primary] :is([data-xm-composer],[data-xm-header],[data-xm-home-tabs]) :is([class*="backdrop-blur"],[class~="bg-primary"],[class*="bg-primary/"],[data-xm-ui-clear]){background-color:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-    ${ENABLED}[data-xm-image="true"][data-xm-mode="glass"][data-xm-sticky-header="true"][data-xm-scrolled="true"] [data-xm-primary] :is([data-xm-header],[data-xm-home-tabs]){background-color:rgb(var(--xm-rgb) / .76)!important;backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important}
+    /* The new X header paints its opaque backdrop on .x-page-header-surface::before, not on the header itself. */
+    ${ENABLED}[data-xm-image="true"]:is([data-xm-mode="glass"],[data-xm-mode="liquid"]) [data-xm-primary] [data-xm-header]::before{background-color:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+    ${ENABLED}[data-xm-image="true"][data-xm-mode="glass"][data-xm-sticky-header="true"][data-xm-scrolled="true"] [data-xm-primary] :is([data-xm-header],[data-xm-home-tabs]){background-color:rgb(var(--xm-rgb) / .28)!important;backdrop-filter:blur(16px) saturate(1.3)!important;-webkit-backdrop-filter:blur(16px) saturate(1.3)!important}
     ${ENABLED}[data-xm-image="true"]:is([data-xm-mode="glass"],[data-xm-mode="liquid"]) :is([data-xm-surface],[data-xm-composer-toolbar]){background-color:transparent!important}
     ${ENABLED} [data-xm-primary] :is([data-xm-prompt-root],[data-testid="inlinePrompt"]){background-color:transparent!important}
     ${ENABLED} [data-xm-primary] [data-testid="inlinePrompt"] :is([role="heading"],[role="heading"] span){color:var(--xm-reading-text,var(--xm-text))!important}
@@ -9891,6 +9893,7 @@ void main() {
     ${EXPANDING_NAV} [data-xm-shell][data-xm-nav-rail]>[data-xm-nav-panel]{justify-self:end!important}
     ${EXPANDING_NAV} [data-xm-nav-panel]{inset-inline:auto!important;align-self:flex-end!important;flex-shrink:0}
     ${EXPANDING_NAV} [data-xm-nav-panel]:is([data-xm-panel-open="true"],[data-xm-panel-anim="true"]){z-index:30}
+    ${EXPANDING_NAV}[data-xm-nav-inward] [data-xm-nav-panel]:is([data-xm-panel-open="true"],[data-xm-panel-anim="true"]){margin-inline-end:calc(72px - var(--xm-nav-expand-w,256px))!important}
     ${RAIL}[data-xm-nav-compact="true"] [class~="overflow-x-clip"]:has([data-xm-nav-panel]){--x-nav-open:0!important}
     ${RAIL}[data-xm-nav-compact="false"] [class~="overflow-x-clip"]:has([data-xm-nav-panel]){--x-nav-open:1!important}
     ${RAIL} [data-xm-nav-panel]>div:has([data-xm-nav]){box-sizing:border-box!important;width:256px!important;min-width:256px!important;max-width:256px!important;overflow-x:clip!important;padding-inline:0!important}
@@ -9915,8 +9918,6 @@ void main() {
     ${EXPANDING_NAV} [data-xm-nav-panel]:is([data-xm-panel-open="true"],[data-xm-panel-anim="true"]) [data-xm-post-button]{width:calc(var(--xm-nav-expand-w,256px) - 24px)!important}
     ${EXPANDING_NAV} [data-xm-nav-panel]:is([data-xm-panel-open="true"],[data-xm-panel-anim="true"]) [data-xm-nav-account]{width:calc(var(--xm-nav-expand-w,256px) - 32px)!important}
     ${EXPANDING_NAV} [data-xm-nav-panel]:is([data-xm-panel-open="true"],[data-xm-panel-anim="true"]) [data-xm-nav] :is(a,button,[role="button"])>:is(span,div):first-child:has([data-xm-nav-label]){max-width:calc(var(--xm-nav-expand-w,256px) - 24px)!important}
-    ${EXPANDING_NAV}[data-xm-nav-no-room] :is([data-xm-nav-label],[data-xm-account-detail],[data-xm-post-button]>*){display:none!important}
-    ${EXPANDING_NAV}[data-xm-nav-no-room] [data-xm-post-button]::after{display:none!important}
     ${RAIL}[data-xm-nav-compact="true"] [data-xm-nav-rail][data-xm-rail-open="true"]{z-index:30}
     ${RAIL}[data-xm-nav-compact="true"] [data-xm-nav-panel][data-xm-panel-open="false"]:not([data-xm-panel-anim="true"]) [data-xm-nav-label]{display:none!important}
     ${ENABLED}[data-xm-labels="hidden"] [data-xm-nav-label]{opacity:0!important;display:none!important}
@@ -10232,7 +10233,7 @@ void main() {
     const cardW=Math.max(56,expandingW-16);
     const delta=Math.max(0,expandingW-72);
     const rtl=getComputedStyle(root).direction==='rtl';
-    const outward=!settings.navAlignLeft;
+    const outward=!settings.navAlignLeft&&!root.hasAttribute('data-xm-nav-inward');
     const slideSign=(rtl===outward)?-1:1;
     const collapsedX=slideSign*delta;
     const anchor=slideSign>0?'right':'left';
@@ -10274,7 +10275,7 @@ void main() {
     }
   }
   function navDualEligible(panel){
-    if(!settings.enabled||!settings.floatingSidebars||settings.sidebarMode!=='liquid'||!shownBackground()||!panel?.isConnected||!compactNavigation()||root.hasAttribute('data-xm-nav-no-room'))return false;
+    if(!settings.enabled||!settings.floatingSidebars||settings.sidebarMode!=='liquid'||!shownBackground()||!panel?.isConnected||!compactNavigation())return false;
     if(navExpandedWidth()-72<1)return false;
     const state=typeof sidebarStates!=='undefined'?sidebarStates.get('nav'):null;
     return !state||state.renderer==='off'||(state.renderer==='webgl'&&state.engine==='composite');
@@ -10445,6 +10446,14 @@ void main() {
         const s0=(56+delta*fromOpen)/cardW,s1=(56+delta*toOpen)/cardW;
         anims.push(navShadowEl.animate([{transform:`scaleX(${s0})`},{transform:`scaleX(${s1})`}],opts));
       }
+      // The collapsed card caps its radius at 28px; ease the rim and clip toward it instead of snapping when the slide ends.
+      if(geo.cardR!==navR){
+        const r0=`${geo.cardR+(navR-geo.cardR)*fromOpen}px`,r1=`${geo.cardR+(navR-geo.cardR)*toOpen}px`;
+        if(navViewportEl?.isConnected)anims.push(navViewportEl.animate([{borderRadius:r0},{borderRadius:r1}],opts));
+        for(const surf of [anchorSurf,edgeSurf]){
+          try{anims.push(surf.animate([{borderRadius:r0},{borderRadius:r1}],{...opts,pseudoElement:'::after'}));}catch{}
+        }
+      }
     }else if(glassBox){
       removeNavSlide();
       setNavAnimState(panel,true,anchor);
@@ -10547,7 +10556,7 @@ void main() {
       if(navAnim||navSlideEl?.isConnected)stopNavAnimation();
     }else if(previous==='true'&&prevExpanded!==undefined&&prevExpanded!==String(expanded)){
       const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if(root.dataset.xmNavInstant==='true'||reduced||root.hasAttribute('data-xm-nav-no-room')||!panel?.isConnected||typeof panel.animate!=='function'){
+      if(root.dataset.xmNavInstant==='true'||reduced||!panel?.isConnected||typeof panel.animate!=='function'){
         stopNavAnimation();
         magneticCursor?.update();
       }else animateNavPanel(panel,expanded);
@@ -11024,20 +11033,21 @@ void main() {
   }
   function clearNavExpansion(){
     root.style.removeProperty('--xm-nav-expand-w');
-    root.removeAttribute('data-xm-nav-no-room');
+    root.removeAttribute('data-xm-nav-inward');
   }
   function updateNavExpansion(panel){
     if(!settings.enabled||!settings.floatingSidebars||settings.navAlignLeft||root.dataset.xmNavCompact!=='true'||!panel?.getClientRects().length){
       clearNavExpansion();return;
     }
-    // The panel stays anchored to its timeline-facing edge, so that edge stays invariant mid-transition.
+    // An outward panel keeps its timeline-facing edge, an inward one its outer edge; read the collapsed box from whichever stays put.
     const rect=panel.getBoundingClientRect();
     const {leftInset,rightInset}=editorInsets(),rtl=getComputedStyle(root).direction==='rtl';
-    const room=rtl?(root.clientWidth||innerWidth)-rightInset-(rect.left+72):(rect.right-72)-leftInset;
-    const grow=room<20?0:Math.min(256-72,room);
-    root.toggleAttribute('data-xm-nav-no-room',!grow);
-    const value=`${Math.round((72+grow)*1000)/1000}px`;
-    if(root.style.getPropertyValue('--xm-nav-expand-w')!==value)root.style.setProperty('--xm-nav-expand-w',value);
+    const wasInward=root.hasAttribute('data-xm-nav-inward');
+    const outerEdge=rtl?(wasInward?rect.right:rect.left+72):(wasInward?rect.left:rect.right-72);
+    const room=rtl?(root.clientWidth||innerWidth)-rightInset-outerEdge:outerEdge-leftInset;
+    // Without room for the full width outside, the panel opens over the timeline instead of truncating its labels.
+    root.toggleAttribute('data-xm-nav-inward',room<256-72);
+    if(root.style.getPropertyValue('--xm-nav-expand-w')!=='256px')root.style.setProperty('--xm-nav-expand-w','256px');
   }
   function alignSidebarEdges(primary,nav){
     updateNavExpansion(markedNavPanel);
@@ -11323,8 +11333,12 @@ void main() {
     if(/^(top|熱門|热门|トップ|話題)$/i.test(text))return 'top';
     return '';
   }
+  // Legacy X sort menus use plain menuitems (Popular, Recent); the new XDS menus use menuitemradio (Recent, Popular) with aria-checked.
+  const SORT_ITEM='[role="menuitem"],[role="menuitemradio"]';
+  const sortItems=menu=>[...menu.querySelectorAll(SORT_ITEM)];
+  const legacyOrder=items=>items.length>0&&items.every(item=>item.getAttribute('role')==='menuitem');
   function menuTitle(menu){
-    const span=[...menu.querySelectorAll('span')].find(node=>!node.closest('[role="menuitem"]')&&node.textContent.trim());
+    const span=[...menu.querySelectorAll('span')].find(node=>!node.closest(SORT_ITEM)&&node.textContent.trim());
     return (span?.textContent||'').replace(/\s+/g,' ').trim();
   }
   function menuKind(menu){
@@ -11332,22 +11346,26 @@ void main() {
     const title=menuTitle(menu);
     if(isSortByTitle(title))return 'following';
     if(isSortRepliesTitle(title))return 'reply';
-    const labels=[...menu.querySelectorAll('[role="menuitem"]')].map(controlText);
+    const labels=sortItems(menu).map(controlText);
     const recent=labels.some(isRecent),popular=labels.some(isPopular),relevant=labels.some(isRelevant),likes=labels.some(isLikes);
     if(recent&&popular&&!relevant&&!likes)return 'following';
     if(recent&&(relevant||likes))return 'reply';
     return '';
   }
   function openMenus(){
-    return [...document.querySelectorAll(SHARE_MENU)].filter(menu=>menu.querySelector('[role="menuitem"]')&&menu.getClientRects().length);
+    return [...document.querySelectorAll(SHARE_MENU)].filter(menu=>menu.querySelector(SORT_ITEM)&&menu.getClientRects().length);
   }
-  function itemChecked(item){return !!item?.lastElementChild?.querySelector('svg');}
+  function itemChecked(item){
+    if(!item)return false;
+    if(item.hasAttribute('aria-checked'))return item.getAttribute('aria-checked')==='true';
+    return !!item.lastElementChild?.querySelector('svg');
+  }
   function menuChoice(menu,kind,family){
-    const items=[...menu.querySelectorAll('[role="menuitem"]')];
+    const items=sortItems(menu);
     const test=kind==='recent'?isRecent:isPopular;
     const found=items.find(item=>test(controlText(item)));
     if(found)return found;
-    if(menuKind(menu)!==family)return null;
+    if(menuKind(menu)!==family||!legacyOrder(items))return null;
     if(family==='following'&&items.length>=2)return kind==='recent'?items[1]:items[0];
     if(family==='reply'&&kind==='recent'&&items.length>=2)return items[1];
     return null;
@@ -11389,21 +11407,21 @@ void main() {
     if(event.type==='keydown'&&event.key!=='Enter'&&event.key!==' '&&event.key!=='Spacebar')return;
     const node=event.target instanceof Element?event.target:event.target?.parentElement;
     if(!node)return;
-    const item=node.closest('[role="menuitem"]');
+    const item=node.closest(SORT_ITEM);
     if(item){
       const menu=item.closest(SHARE_MENU);
       const kind=intentMenuKind(menu);
       const label=controlText(item);
       if(kind==='following'){
-        const items=[...menu.querySelectorAll('[role="menuitem"]')];
-        const index=items.indexOf(item);
+        const items=sortItems(menu);
+        const index=legacyOrder(items)?items.indexOf(item):-1;
         const choice=isRecent(label)?'recent':isPopular(label)?'popular':index===0?'popular':index===1?'recent':'';
         if(choice){prefer.sort=choice;sortVerified=choice==='recent'?homeTablist():null;sortPhase=null;}
       }else if(kind==='reply'){
         const id=location.pathname.match(/\/status\/(\d+)/)?.[1];
         if(id){
-          const items=[...menu.querySelectorAll('[role="menuitem"]')];
-          const recent=isRecent(label)||(!isRelevant(label)&&!isLikes(label)&&items.indexOf(item)===1);
+          const items=sortItems(menu);
+          const recent=isRecent(label)||(!isRelevant(label)&&!isLikes(label)&&legacyOrder(items)&&items.indexOf(item)===1);
           prefer.reply.set(id,recent?'recent':'other');replyDone.add(id);replyPhase=null;
         }
       }

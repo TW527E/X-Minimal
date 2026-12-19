@@ -94,32 +94,45 @@ function loadLayoutEnv(overrides = {}) {
   return scope;
 }
 
-test('updateNavExpansion computes invariant outward width from the anchored edge in LTR and RTL', () => {
+test('updateNavExpansion opens outward when the full width fits, else over the timeline, in LTR and RTL', () => {
   let dir = 'ltr';
   const scope = loadLayoutEnv({ viewportWidth: 1280, getComputedStyle: () => ({ direction: dir }) });
   scope.root.dataset.xmNavCompact = 'true';
   const { updateNavExpansion } = scope.__exp;
+  const inward = () => scope.root.hasAttribute('data-xm-nav-inward');
 
   const box = (left, right) => ({ getClientRects: () => [{}], getBoundingClientRect: () => ({ left, right, width: right - left }) });
+  // 200px of room left of a collapsed rail at 200..272: the full 184px growth fits outside
+  updateNavExpansion(box(200, 272));
+  assert.equal(scope.root.style.getPropertyValue('--xm-nav-expand-w'), '256px');
+  assert.equal(inward(), false);
+
+  // Open outward: the timeline-facing right edge stays at 272, so the decision holds
+  updateNavExpansion(box(16, 272));
+  assert.equal(inward(), false);
+
+  // Only 114px of room: the panel opens over the timeline at its full width
   updateNavExpansion(box(114, 186));
-  assert.equal(scope.root.style.getPropertyValue('--xm-nav-expand-w'), '186px');
-  assert.equal(scope.root.style.getPropertyValue('--xm-nav-expand-x'), '');
-  assert.equal(scope.root.hasAttribute('data-xm-nav-no-room'), false);
+  assert.equal(scope.root.style.getPropertyValue('--xm-nav-expand-w'), '256px');
+  assert.equal(inward(), true);
 
-  // Mid-transition left moves outward while anchored right stays at 186 -> target width stays identical
-  updateNavExpansion(box(50, 186));
-  assert.equal(scope.root.style.getPropertyValue('--xm-nav-expand-w'), '186px');
+  // Open inward: the outer left edge stays at 114 while the right edge grows, so it stays inward
+  updateNavExpansion(box(114, 370));
+  assert.equal(inward(), true);
 
-  // Tight viewport with no room left of the rail
+  // No room at all left of the rail
   updateNavExpansion(box(0, 72));
-  assert.equal(scope.root.style.getPropertyValue('--xm-nav-expand-w'), '72px');
-  assert.equal(scope.root.hasAttribute('data-xm-nav-no-room'), true);
+  assert.equal(inward(), true);
 
-  // RTL: anchored left edge stays at 1094 while right grows outward
+  // RTL: the outer right edge sits 300px from the viewport's right edge
   dir = 'rtl';
-  updateNavExpansion(box(1094, 1220));
-  assert.equal(scope.root.style.getPropertyValue('--xm-nav-expand-w'), '186px');
-  assert.equal(scope.root.hasAttribute('data-xm-nav-no-room'), false);
+  updateNavExpansion(box(908, 980));
+  assert.equal(inward(), false);
+  updateNavExpansion(box(1094, 1166));
+  assert.equal(inward(), true);
+  // Open inward in RTL: the right edge stays at 1166 while the left edge grows
+  updateNavExpansion(box(910, 1166));
+  assert.equal(inward(), true);
 });
 
 test('leaving floating sidebars snaps the native nav rail across compare/float-off and cleans up after 2 frames', () => {
