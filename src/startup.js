@@ -112,8 +112,8 @@
     for(const [element,record] of interfaceGlass)if(!targets.has(element)){
       record.controller.dispose();unmark(element,'ui-glass');unmark(element,'glass-renderer');unmark(element,'timeline-menu');unmark(element,'ui-floating');unmark(element,'glass-merged');interfaceGlass.delete(element);
     }
-    // Read inner clear candidates and current border radii before writing markers.
-    const themeKey=`${themeRGB.join(' ')}|${settings.timelineMode}|${shownBackground()?1:0}|${timelineHasGlass?1:0}`,nextPaints=new Set(),radii=new Map();
+    // Read inner clear candidates and current border radii before writing markers (batched to avoid style thrashing).
+    const themeKey=`${themeRGB.join(' ')}|${settings.timelineMode}|${shownBackground()?1:0}|${timelineHasGlass?1:0}`,nextPaints=new Set(),radii=new Map(),uncachedClear=[];
     for(const element of new Set([...targets,...clearOnly])){
       if(targets.has(element))radii.set(element,parseFloat(getComputedStyle(element).borderTopLeftRadius)||0);
       if(element.matches('[data-xm-composer],[data-xm-header],[data-xm-home-tabs],[data-xm-page-glass],[role="tablist"]')){
@@ -128,14 +128,20 @@
           if(!isReadingSurface(child)){uiClearCache.set(child,{key,owner:element,clear:false});continue;}
           const ownGlass=child.closest('[data-xm-ui-glass]');
           if(ownGlass&&ownGlass!==element){uiClearCache.set(child,{key,owner:element,clear:false});continue;}
-          const hadClear=child.hasAttribute('data-xm-ui-clear');
-          if(hadClear)unmark(child,'ui-clear');
-          const css=getComputedStyle(child),rgb=colorRGB(css.backgroundColor);
-          const clear=css.backdropFilter!=='none'||!!rgb?.every((c,i)=>c===themeRGB[i]);
-          if(hadClear&&clear)mark(child,'ui-clear');
-          uiClearCache.set(child,{key,owner:element,clear});
-          if(clear)nextPaints.add(child);
+          uncachedClear.push({child,element,key,hadClear:child.hasAttribute('data-xm-ui-clear'),clear:false});
         }
+      }
+    }
+    if(uncachedClear.length){
+      for(const item of uncachedClear)if(item.hadClear)unmark(item.child,'ui-clear');
+      for(const item of uncachedClear){
+        const css=getComputedStyle(item.child),rgb=colorRGB(css.backgroundColor);
+        item.clear=css.backdropFilter!=='none'||!!rgb?.every((c,i)=>c===themeRGB[i]);
+      }
+      for(const item of uncachedClear){
+        if(item.hadClear&&item.clear)mark(item.child,'ui-clear');
+        uiClearCache.set(item.child,{key:item.key,owner:item.element,clear:item.clear});
+        if(item.clear)nextPaints.add(item.child);
       }
     }
     for(const element of targets){
@@ -163,23 +169,118 @@
     interfacePaints=syncMarks(interfacePaints,nextPaints,'ui-clear');
     syncSidebarLiquidUI();
   }
+  // Keep composite SVG feOffset dx aligned to pane CSS width on mount / viewport resize across single or dual-half nav glass panes.
+  const navGlassPanes=new Set();
+  function syncNavGlassOffset(box){
+    if(!box?.isConnected){if(box&&navGlassPanes.has(box)){navGlassResize?.unobserve(box);navGlassPanes.delete(box);}return;}
+    const width=parseFloat(box.style.width)||box.getBoundingClientRect().width;
+    if(!(width>0))return;
+    const dx=String(-width);
+    for(const fe of box.querySelectorAll(':scope > svg.lg-defs feOffset[in="SourceGraphic"][result="map"]')){
+      if(fe.getAttribute('dx')!==dx)fe.setAttribute('dx',dx);
+    }
+  }
+  const navGlassResize=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{
+    for(const entry of entries)syncNavGlassOffset(entry.target);
+  }):null;
+  function navPaneBox(hostEl){
+    const surf=hostEl?.isConnected?hostEl.querySelector(':scope > .lg-surface'):null;
+    return surf?[...surf.children].find(child=>child.tagName==='DIV'&&child.querySelector(':scope > svg.lg-defs'))||null:null;
+  }
+  let navDualReadyObserver=null;
+  function syncNavDualReady(panel,active=true){
+    if(!active||!panel?.isConnected||panel.getAttribute('data-xm-nav-dual')!=='true'){
+      navDualReadyObserver?.disconnect();
+      if(panel)unmark(panel,'nav-dual-ready');
+      return;
+    }
+    const aBox=navPaneBox(panel.querySelector('.xm-nav-glass-anchor'));
+    const eBox=navPaneBox(panel.querySelector('.xm-nav-glass-edge'));
+    const ready=!!(aBox&&eBox&&aBox.style.visibility==='visible'&&eBox.style.visibility==='visible');
+    if(ready){
+      navDualReadyObserver?.disconnect();
+      mark(panel,'nav-dual-ready','true');
+    }else{
+      unmark(panel,'nav-dual-ready');
+      if((aBox||eBox)&&typeof MutationObserver==='function'){
+        if(!navDualReadyObserver)navDualReadyObserver=new MutationObserver(()=>guard('navDualReady',()=>syncNavDualReady(document.querySelector('[data-xm-nav-panel]'))));
+        navDualReadyObserver.disconnect();
+        for(const b of [aBox,eBox])if(b)navDualReadyObserver.observe(b,{attributes:true,attributeFilter:['style']});
+      }
+    }
+  }
+  function watchNavGlassPane(panel,active){
+    const next=new Set();
+    if(active&&panel?.isConnected){
+      const hosts=panel.getAttribute('data-xm-nav-dual')==='true'
+        ?[panel.querySelector('.xm-nav-glass-anchor'),panel.querySelector('.xm-nav-glass-edge')].filter(Boolean)
+        :[panel];
+      for(const hostEl of hosts){const box=navPaneBox(hostEl);if(box)next.add(box);}
+    }
+    for(const old of [...navGlassPanes])if(!next.has(old)){navGlassResize?.unobserve(old);navGlassPanes.delete(old);}
+    for(const box of next){
+      if(!navGlassPanes.has(box)){navGlassPanes.add(box);navGlassResize?.observe(box);}
+      syncNavGlassOffset(box);
+    }
+    syncNavDualReady(panel,active);
+  }
   for(const [kind,label,selector] of [['nav','左側','[data-xm-nav-panel]'],['right','右側','[data-xm-sidebar-surface]']]){
-    const resizing=new WeakSet();
-    const controller=createLiquidGlass(()=>({...settings,timelineMode:settings.floatingSidebars&&!resizing.has(markedNavPanel)?settings.sidebarMode:'solid',liquidLite:settings.sidebarLite,tier:settings.sidebarTier,opacity:settings.sidebarOpacity,blur:settings.sidebarBlur}),()=>navImage,()=>{
+    const getRailSettings=()=>({...settings,timelineMode:settings.floatingSidebars?settings.sidebarMode:'solid',liquidLite:settings.sidebarLite,tier:settings.sidebarTier,opacity:settings.sidebarOpacity,blur:settings.sidebarBlur});
+    const getRailTint=()=>{
       const panel=document.querySelector(selector);
       return panel?(getComputedStyle(panel).getPropertyValue('--xm-rail-rgb').match(/[\d.]+/g)?.slice(0,3).map(Number)||themeRGB):themeRGB;
-    },state=>{
+    };
+    const railOpts={group:'ui',inset:kind==='right'?0:8,radius:()=>kind==='right'?settings.sidebarRadius:settings.navRadius,local:true,zIndex:kind==='right'?-2:0};
+    let rawEdge=null,navController=null;
+    const raw=createLiquidGlass(getRailSettings,()=>navImage,getRailTint,state=>{
       if((sidebarStates.get(kind)?.renderer==='solid')!==(state.renderer==='solid'))queueMicrotask(schedule);
-      sidebarStates.set(kind,state);mark(document.querySelector(selector),'rail-renderer',state.renderer);syncSidebarLiquidUI();
-    },{group:'ui',inset:kind==='right'?0:8,radius:()=>kind==='right'?settings.sidebarRadius:settings.navRadius,local:true,zIndex:-2});
-    // Keep the CSS blur while the width changes to avoid rasterizing a new map every frame.
-    if(kind==='nav')for(const type of ['transitionrun','transitionend','transitioncancel']){
-      document.addEventListener(type,event=>{
-        if(event.target!==markedNavPanel||event.propertyName!=='width'||event.pseudoElement)return;
-        if(type==='transitionrun')resizing.add(event.target);else resizing.delete(event.target);
-        guard('sidebarLiquids',()=>controller.update(markedNavPanel));
-      },true);
+      sidebarStates.set(kind,state);
+      const panel=document.querySelector(selector);
+      mark(panel,'rail-renderer',state.renderer);
+      if(kind==='nav'){
+        if(panel?.getAttribute('data-xm-nav-dual')==='true'&&state.renderer!=='off'&&(state.renderer!=='webgl'||state.engine!=='composite')){
+          queueMicrotask(()=>guard('navDualFallback',()=>{navController?.update(document.querySelector(selector));}));
+        }else{
+          watchNavGlassPane(panel,state.renderer==='webgl');
+          if(typeof syncNavEdgeRestTrack==='function')syncNavEdgeRestTrack(panel);
+        }
+      }
+      syncSidebarLiquidUI();
+    },kind==='right'?railOpts:{...railOpts,zIndex:-2});
+    if(kind==='nav'){
+      rawEdge=createLiquidGlass(getRailSettings,()=>navImage,getRailTint,state=>{
+        const panel=document.querySelector(selector);
+        watchNavGlassPane(panel,sidebarStates.get('nav')?.renderer==='webgl'||state.renderer==='webgl');
+        if(typeof syncNavEdgeRestTrack==='function')syncNavEdgeRestTrack(panel);
+      },{...railOpts,zIndex:0});
+      navController={
+        update(el){
+          const dual=typeof syncNavDualHosts==='function'?syncNavDualHosts(el):null;
+          if(dual?.anchor&&dual?.edge){
+            raw.update(dual.anchor);
+            rawEdge.update(dual.edge);
+          }else{
+            rawEdge.update(null);
+            raw.update(el);
+          }
+          watchNavGlassPane(el,sidebarStates.get('nav')?.renderer==='webgl');
+          if(typeof syncNavEdgeRestTrack==='function')syncNavEdgeRestTrack(el);
+        },
+        resetPerformance(){
+          raw.resetPerformance();
+          rawEdge.resetPerformance();
+          const el=document.querySelector(selector);
+          watchNavGlassPane(el,sidebarStates.get('nav')?.renderer==='webgl');
+          if(typeof syncNavEdgeRestTrack==='function')syncNavEdgeRestTrack(el);
+        },
+        dispose(){
+          watchNavGlassPane(null,false);
+          rawEdge.dispose();
+          raw.dispose();
+        }
+      };
     }
+    const controller=kind==='nav'?navController:raw;
     sidebarLiquids.push({kind,label,selector,controller});
   }
   let lastAudioState=null;
