@@ -38,7 +38,7 @@
     const cardW=Math.max(56,expandingW-16);
     const delta=Math.max(0,expandingW-72);
     const rtl=getComputedStyle(root).direction==='rtl';
-    const outward=!settings.navAlignLeft;
+    const outward=!settings.navAlignLeft&&!root.hasAttribute('data-xm-nav-inward');
     const slideSign=(rtl===outward)?-1:1;
     const collapsedX=slideSign*delta;
     const anchor=slideSign>0?'right':'left';
@@ -80,7 +80,7 @@
     }
   }
   function navDualEligible(panel){
-    if(!settings.enabled||!settings.floatingSidebars||settings.sidebarMode!=='liquid'||!shownBackground()||!panel?.isConnected||!compactNavigation()||root.hasAttribute('data-xm-nav-no-room'))return false;
+    if(!settings.enabled||!settings.floatingSidebars||settings.sidebarMode!=='liquid'||!shownBackground()||!panel?.isConnected||!compactNavigation())return false;
     if(navExpandedWidth()-72<1)return false;
     const state=typeof sidebarStates!=='undefined'?sidebarStates.get('nav'):null;
     return !state||state.renderer==='off'||(state.renderer==='webgl'&&state.engine==='composite');
@@ -251,6 +251,14 @@
         const s0=(56+delta*fromOpen)/cardW,s1=(56+delta*toOpen)/cardW;
         anims.push(navShadowEl.animate([{transform:`scaleX(${s0})`},{transform:`scaleX(${s1})`}],opts));
       }
+      // The collapsed card caps its radius at 28px; ease the rim and clip toward it instead of snapping when the slide ends.
+      if(geo.cardR!==navR){
+        const r0=`${geo.cardR+(navR-geo.cardR)*fromOpen}px`,r1=`${geo.cardR+(navR-geo.cardR)*toOpen}px`;
+        if(navViewportEl?.isConnected)anims.push(navViewportEl.animate([{borderRadius:r0},{borderRadius:r1}],opts));
+        for(const surf of [anchorSurf,edgeSurf]){
+          try{anims.push(surf.animate([{borderRadius:r0},{borderRadius:r1}],{...opts,pseudoElement:'::after'}));}catch{}
+        }
+      }
     }else if(glassBox){
       removeNavSlide();
       setNavAnimState(panel,true,anchor);
@@ -353,7 +361,7 @@
       if(navAnim||navSlideEl?.isConnected)stopNavAnimation();
     }else if(previous==='true'&&prevExpanded!==undefined&&prevExpanded!==String(expanded)){
       const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if(root.dataset.xmNavInstant==='true'||reduced||root.hasAttribute('data-xm-nav-no-room')||!panel?.isConnected||typeof panel.animate!=='function'){
+      if(root.dataset.xmNavInstant==='true'||reduced||!panel?.isConnected||typeof panel.animate!=='function'){
         stopNavAnimation();
         magneticCursor?.update();
       }else animateNavPanel(panel,expanded);
@@ -830,20 +838,21 @@
   }
   function clearNavExpansion(){
     root.style.removeProperty('--xm-nav-expand-w');
-    root.removeAttribute('data-xm-nav-no-room');
+    root.removeAttribute('data-xm-nav-inward');
   }
   function updateNavExpansion(panel){
     if(!settings.enabled||!settings.floatingSidebars||settings.navAlignLeft||root.dataset.xmNavCompact!=='true'||!panel?.getClientRects().length){
       clearNavExpansion();return;
     }
-    // The panel stays anchored to its timeline-facing edge, so that edge stays invariant mid-transition.
+    // An outward panel keeps its timeline-facing edge, an inward one its outer edge; read the collapsed box from whichever stays put.
     const rect=panel.getBoundingClientRect();
     const {leftInset,rightInset}=editorInsets(),rtl=getComputedStyle(root).direction==='rtl';
-    const room=rtl?(root.clientWidth||innerWidth)-rightInset-(rect.left+72):(rect.right-72)-leftInset;
-    const grow=room<20?0:Math.min(256-72,room);
-    root.toggleAttribute('data-xm-nav-no-room',!grow);
-    const value=`${Math.round((72+grow)*1000)/1000}px`;
-    if(root.style.getPropertyValue('--xm-nav-expand-w')!==value)root.style.setProperty('--xm-nav-expand-w',value);
+    const wasInward=root.hasAttribute('data-xm-nav-inward');
+    const outerEdge=rtl?(wasInward?rect.right:rect.left+72):(wasInward?rect.left:rect.right-72);
+    const room=rtl?(root.clientWidth||innerWidth)-rightInset-outerEdge:outerEdge-leftInset;
+    // Without room for the full width outside, the panel opens over the timeline instead of truncating its labels.
+    root.toggleAttribute('data-xm-nav-inward',room<256-72);
+    if(root.style.getPropertyValue('--xm-nav-expand-w')!=='256px')root.style.setProperty('--xm-nav-expand-w','256px');
   }
   function alignSidebarEdges(primary,nav){
     updateNavExpansion(markedNavPanel);
@@ -1129,8 +1138,12 @@
     if(/^(top|熱門|热门|トップ|話題)$/i.test(text))return 'top';
     return '';
   }
+  // Legacy X sort menus use plain menuitems (Popular, Recent); the new XDS menus use menuitemradio (Recent, Popular) with aria-checked.
+  const SORT_ITEM='[role="menuitem"],[role="menuitemradio"]';
+  const sortItems=menu=>[...menu.querySelectorAll(SORT_ITEM)];
+  const legacyOrder=items=>items.length>0&&items.every(item=>item.getAttribute('role')==='menuitem');
   function menuTitle(menu){
-    const span=[...menu.querySelectorAll('span')].find(node=>!node.closest('[role="menuitem"]')&&node.textContent.trim());
+    const span=[...menu.querySelectorAll('span')].find(node=>!node.closest(SORT_ITEM)&&node.textContent.trim());
     return (span?.textContent||'').replace(/\s+/g,' ').trim();
   }
   function menuKind(menu){
@@ -1138,22 +1151,26 @@
     const title=menuTitle(menu);
     if(isSortByTitle(title))return 'following';
     if(isSortRepliesTitle(title))return 'reply';
-    const labels=[...menu.querySelectorAll('[role="menuitem"]')].map(controlText);
+    const labels=sortItems(menu).map(controlText);
     const recent=labels.some(isRecent),popular=labels.some(isPopular),relevant=labels.some(isRelevant),likes=labels.some(isLikes);
     if(recent&&popular&&!relevant&&!likes)return 'following';
     if(recent&&(relevant||likes))return 'reply';
     return '';
   }
   function openMenus(){
-    return [...document.querySelectorAll(SHARE_MENU)].filter(menu=>menu.querySelector('[role="menuitem"]')&&menu.getClientRects().length);
+    return [...document.querySelectorAll(SHARE_MENU)].filter(menu=>menu.querySelector(SORT_ITEM)&&menu.getClientRects().length);
   }
-  function itemChecked(item){return !!item?.lastElementChild?.querySelector('svg');}
+  function itemChecked(item){
+    if(!item)return false;
+    if(item.hasAttribute('aria-checked'))return item.getAttribute('aria-checked')==='true';
+    return !!item.lastElementChild?.querySelector('svg');
+  }
   function menuChoice(menu,kind,family){
-    const items=[...menu.querySelectorAll('[role="menuitem"]')];
+    const items=sortItems(menu);
     const test=kind==='recent'?isRecent:isPopular;
     const found=items.find(item=>test(controlText(item)));
     if(found)return found;
-    if(menuKind(menu)!==family)return null;
+    if(menuKind(menu)!==family||!legacyOrder(items))return null;
     if(family==='following'&&items.length>=2)return kind==='recent'?items[1]:items[0];
     if(family==='reply'&&kind==='recent'&&items.length>=2)return items[1];
     return null;
@@ -1195,21 +1212,21 @@
     if(event.type==='keydown'&&event.key!=='Enter'&&event.key!==' '&&event.key!=='Spacebar')return;
     const node=event.target instanceof Element?event.target:event.target?.parentElement;
     if(!node)return;
-    const item=node.closest('[role="menuitem"]');
+    const item=node.closest(SORT_ITEM);
     if(item){
       const menu=item.closest(SHARE_MENU);
       const kind=intentMenuKind(menu);
       const label=controlText(item);
       if(kind==='following'){
-        const items=[...menu.querySelectorAll('[role="menuitem"]')];
-        const index=items.indexOf(item);
+        const items=sortItems(menu);
+        const index=legacyOrder(items)?items.indexOf(item):-1;
         const choice=isRecent(label)?'recent':isPopular(label)?'popular':index===0?'popular':index===1?'recent':'';
         if(choice){prefer.sort=choice;sortVerified=choice==='recent'?homeTablist():null;sortPhase=null;}
       }else if(kind==='reply'){
         const id=location.pathname.match(/\/status\/(\d+)/)?.[1];
         if(id){
-          const items=[...menu.querySelectorAll('[role="menuitem"]')];
-          const recent=isRecent(label)||(!isRelevant(label)&&!isLikes(label)&&items.indexOf(item)===1);
+          const items=sortItems(menu);
+          const recent=isRecent(label)||(!isRelevant(label)&&!isLikes(label)&&legacyOrder(items)&&items.indexOf(item)===1);
           prefer.reply.set(id,recent?'recent':'other');replyDone.add(id);replyPhase=null;
         }
       }
