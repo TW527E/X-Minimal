@@ -241,6 +241,7 @@
     if(matchAny('a[href$="/analytics"],[data-engagement-action="views"]'))return 'views';
     if(matchAny('[data-testid="bookmark"],[data-testid="removeBookmark"],[data-engagement-action="bookmark"]'))return 'bookmark';
     if(matchAny('[data-engagement-action="share"],use[href*="share"]'))return 'share';
+    if(matchAny(`${GROK_ICON_SEL},${GROK_CTRL_SEL},${GROK_LINKS}`))return 'grok';
     const aria=(node.getAttribute('aria-label')||node.querySelector('button,[role="button"]')?.getAttribute('aria-label')||'').toLowerCase();
     if(/bookmark|書籤|书签|ブックマーク|북마크/.test(aria))return 'bookmark';
     if(/share|分享|共有|공유/.test(aria))return 'share';
@@ -440,9 +441,39 @@
       const text=done?'✓':`${count}/${saved.total}`;
       if(output.textContent!==text)output.textContent=text;
     }
+    function makeDisabledButton(native){
+      const button=makePostAction(native,ICON_DOWNLOAD);button.dataset.xmDownload='';
+      button.setAttribute('data-xm-download-empty','');
+      button.disabled=true;button.title='這則貼文沒有媒體';button.setAttribute('aria-label','這則貼文沒有媒體');
+      return button;
+    }
+    function syncEmptyButton(article,sig){
+      const cached=mediaArticleCache.get(article);
+      const identity=postIdentity(article);
+      const slot=identity?postActionSlot(article):{actions:null,native:null};
+      if(!slot.actions){
+        if(cached?.button?.isConnected)cached.button.remove();
+        else for(const b of article.querySelectorAll(ACTION))if(b.closest('article')===article)b.remove();
+        mediaArticleCache.set(article,{sig,button:null,native:null,history:downloadHistory,post:null});
+        return;
+      }
+      if(cached&&cached.sig===sig&&cached.button&&cached.button.isConnected&&cached.button.hasAttribute('data-xm-download-empty')&&cached.native===slot.native&&cached.native?.isConnected){
+        tintPostAction(cached.button,slot.native);
+        syncSlotSpread(article);
+        return;
+      }
+      const buttons=[...article.querySelectorAll(ACTION)].filter(button=>button.closest('article')===article);
+      let button=buttons.find(b=>b.hasAttribute('data-xm-download-empty'));
+      for(const previous of buttons)if(previous!==button)previous.remove();
+      if(button){tintPostAction(button,slot.native);spreadPostActions(slot.actions,slot.native);}
+      else{button=makeDisabledButton(slot.native);placePostAction(article,button,slot);}
+      mediaArticleCache.set(article,{sig,button,native:slot.native,history:downloadHistory,post:null});
+    }
+    const customOrderNow=()=>settings.enabled&&JSON.stringify(settings.postActionOrder)!==JSON.stringify(DEFAULTS.postActionOrder);
+    let syncSlotSpread=()=>{};
     function update(scope=document){
-      const customOrder=settings.enabled&&JSON.stringify(settings.postActionOrder)!==JSON.stringify(DEFAULTS.postActionOrder);
-      const syncSlotSpread=article=>{
+      const customOrder=customOrderNow();
+      syncSlotSpread=article=>{
         const slot=postActionSlot(article);
         if(!slot.actions)return;
         if(customOrder||slot.actions.querySelector(OWN_POST_ACTIONS))spreadPostActions(slot.actions,slot.native);
@@ -457,25 +488,22 @@
         const mediaEls=article.querySelectorAll(MEDIA_NODES);
         const cached=mediaArticleCache.get(article);
         if(!mediaEls.length){
-          if(cached?.button?.isConnected)cached.button.remove();
-          else if(!cached){for(const b of article.querySelectorAll(ACTION))if(b.closest('article')===article)b.remove();}
-          mediaArticleCache.set(article,{sig:'',button:null,native:null,history:downloadHistory,post:null});
-          syncSlotSpread(article);
+          syncEmptyButton(article,'');
           continue;
         }
         let sig='';
         for(const el of mediaEls)sig+=(el.tagName==='IMG'?el.getAttribute('src')||'':el.tagName)+'|';
         if(cached&&cached.sig===sig&&cached.button&&cached.button.isConnected&&cached.native?.isConnected){
-          if(cached.history!==downloadHistory){cached.history=downloadHistory;decorate(cached.button,cached.post);}
+          if(cached.post&&cached.history!==downloadHistory){cached.history=downloadHistory;decorate(cached.button,cached.post);}
           tintPostAction(cached.button,cached.native);
           syncSlotSpread(article);
           continue;
         }
         const post=postMedia(article);
+        if(!post){syncEmptyButton(article,sig);continue;}
         const buttons=[...article.querySelectorAll(ACTION)].filter(button=>button.closest('article')===article);
-        let button=buttons.find(button=>post&&button.dataset.xmDownload===post.id);
+        let button=buttons.find(button=>button.dataset.xmDownload===post.id);
         for(const previous of buttons)if(previous!==button)previous.remove();
-        if(!post){button?.remove();mediaArticleCache.set(article,{sig,button:null,native:null,history:downloadHistory,post:null});syncSlotSpread(article);continue;}
         const slot=postActionSlot(article);
         if(!slot.actions){button?.remove();mediaArticleCache.set(article,{sig,button:null,native:null,history:downloadHistory,post:null});continue;}
         if(button){decorate(button,post);tintPostAction(button,slot.native);spreadPostActions(slot.actions,slot.native);}

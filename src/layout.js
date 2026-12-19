@@ -710,16 +710,26 @@
       }
     }
   }
-  const GROK_ICON_SEL='[data-icon*="grok"],use[href*="grok"],path[d^="M12.745 20.54"]';
-  const GROK_CTRL_SEL='[data-testid="GrokButton"],[data-testid="grokButton"],[data-testid="grokImgGen"],button[aria-label*="Grok"],button[aria-label="Explain this post"],button[aria-label="解釋這則貼文"]';
+  const GROK_ICON_SEL='[data-icon*="grok" i],use[href*="grok" i],use[xlink\\:href*="grok" i],path[d^="M12.745 20.54"]';
+  const GROK_CTRL_SEL='[data-testid="GrokButton"],[data-testid="grokButton"],[data-testid="grokImgGen"],[data-engagement-action*="grok" i],:is(button,[role="button"])[aria-label*="grok" i],:is(button,[role="button"])[aria-label="Explain this post"],:is(button,[role="button"])[aria-label="解釋這則貼文"]';
   const GROK_LINKS='a[href="/i/grok"],a[href="/i/ai"],a[href^="https://x.com/i/grok"],a[href^="https://x.com/i/ai"],a[href^="https://twitter.com/i/grok"],a[href^="https://twitter.com/i/ai"]';
   const GROK_CELL_QUERY=`${GROK_ICON_SEL},${GROK_CTRL_SEL},${GROK_LINKS}`;
   const GROK_DOC_QUERY=`${GROK_ICON_SEL},${GROK_CTRL_SEL},article ${GROK_LINKS},[data-testid="tweet"] ${GROK_LINKS}`;
+  function grokTarget(control){
+    const group=control.closest('[role="group"]');
+    if(group&&group.closest('article')){
+      let slot=control;
+      while(slot.parentElement&&slot.parentElement!==group&&!slot.parentElement.hasAttribute('data-xm-actions-tail'))slot=slot.parentElement;
+      if(slot.parentElement&&slot.querySelectorAll('button,[role="button"],a').length===1)return slot;
+    }
+    return control;
+  }
   function markGrok(scope,nav,into=null){
     if(!settings.enabled||!settings.hideGrok)return;
     const record=control=>{
-      if(into){markControl(control,'grok',into);}
-      else{const dock=control.closest('[data-slot="xds-dock-window"],[data-slot="xds-dock-item"]');const target=control.closest('[data-slot="xds-dock-panel"]')?control:dock||control;groks.add(target);mark(target,'grok');}
+      const node=grokTarget(control);
+      if(into){markControl(node,'grok',into);}
+      else{const dock=node.closest('[data-slot="xds-dock-window"],[data-slot="xds-dock-item"]');const target=node.closest('[data-slot="xds-dock-panel"]')?node:dock||node;groks.add(target);mark(target,'grok');}
     };
     for(const node of scope.querySelectorAll(scope===document?GROK_DOC_QUERY:GROK_CELL_QUERY)){
       if(node.tagName==='A'){if(['/i/grok','/i/ai'].includes(xPath(node)))record(node);continue;}

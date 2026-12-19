@@ -134,7 +134,7 @@
   window.addEventListener('scroll',syncScrolled,{passive:true,capture:true});
   document.addEventListener('load',event=>guard('event:mediaLoad',()=>{
     if(!settings.enabled||!(settings.mediaDownloadEnabled||settings.imageGrid))return;
-    if(!(event.target instanceof HTMLImageElement&&event.target.src.includes('pbs.twimg.com/media/')))return;
+    if(!(event.target instanceof HTMLImageElement&&/(?:pbs\.twimg\.com\/media\/|video_thumb\/)/.test(event.target.src)))return;
     const cell=event.target.closest(CELL);
     const primary=markedPrimary?.isConnected?markedPrimary:document.querySelector('[data-xm-primary]');
     if(cell&&location.pathname===lastRoute&&primary?.contains(cell))queueCells([cell]);

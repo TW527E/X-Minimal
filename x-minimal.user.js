@@ -9588,18 +9588,20 @@ void main() {
     :root{--lg-cursor-z:2147483100}
     [data-xm-menu-launcher]{cursor:pointer}[data-xm-menu-launcher]:is(:hover,:focus-visible,[data-highlighted]){background-color:color-mix(in srgb,currentColor 10%,transparent)}[data-xm-menu-launcher]:focus-visible{outline:2px solid #1d9bf0;outline-offset:-2px}
     .xm-media-download{position:relative;display:inline-flex;align-items:center;justify-content:center;align-self:center;flex:none;min-width:36px;height:36px;padding:0;margin:0!important;border:0;border-radius:999px;background:transparent;font:inherit;cursor:pointer;vertical-align:middle}
-    ${ENABLED} [data-xm-spread-actions]{justify-content:space-between!important;gap:0!important}
-    ${ENABLED} [data-xm-spread-actions] > *{flex:0 0 auto!important;margin-inline:0!important}
+    ${ENABLED} [data-xm-spread-actions]{justify-content:space-between!important;align-items:center!important;gap:0!important}
+    ${ENABLED} [data-xm-spread-actions] > *,${ENABLED} [data-xm-spread-actions] > [data-xm-actions-tail] > *{flex:0 0 auto!important;margin-inline:0!important;align-self:center!important}
     ${ENABLED} [data-xm-spread-actions] > [data-xm-actions-tail]{display:contents!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="reply"]{order:var(--xm-act-reply,0)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="repost"]{order:var(--xm-act-repost,1)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="like"]{order:var(--xm-act-like,2)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="views"]{order:var(--xm-act-views,3)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="bookmark"]{order:var(--xm-act-bookmark,4)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="share"]{order:var(--xm-act-share,5)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="screenshot"]{order:var(--xm-act-screenshot,6)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="download"]{order:var(--xm-act-download,7)!important}
-    .xm-media-download:not([data-xm-native-action]){color:var(--xm-action-muted,var(--xm-reading-muted,var(--xm-muted,#536471)))}.xm-media-download:not([data-xm-native-action]):hover{background:rgb(29 155 240 / .1);color:#1d9bf0}.xm-media-download:not([data-xm-native-action]):focus-visible{outline:2px solid currentColor;outline-offset:2px}.xm-media-download:disabled{cursor:progress;opacity:.65}.xm-media-download svg{width:18.75px;height:18.75px;flex:none}.xm-media-result{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="reply"]{order:calc(var(--xm-act-reply,0) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="repost"]{order:calc(var(--xm-act-repost,1) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="like"]{order:calc(var(--xm-act-like,2) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="views"]{order:calc(var(--xm-act-views,3) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="bookmark"]{order:calc(var(--xm-act-bookmark,4) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="share"]{order:calc(var(--xm-act-share,5) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="grok"]{order:calc(var(--xm-act-share,5) * 10 + 1)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="screenshot"]{order:calc(var(--xm-act-screenshot,6) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="download"]{order:calc(var(--xm-act-download,7) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] > :not([data-xm-actions-tail],[data-xm-action-kind]),${ENABLED} [data-xm-spread-actions] > [data-xm-actions-tail] > :not([data-xm-action-kind]){order:99!important}
+    .xm-media-download:not([data-xm-native-action]){color:var(--xm-action-muted,var(--xm-reading-muted,var(--xm-muted,#536471)))}.xm-media-download:not([data-xm-native-action]):hover{background:rgb(29 155 240 / .1);color:#1d9bf0}.xm-media-download:not([data-xm-native-action]):focus-visible{outline:2px solid currentColor;outline-offset:2px}.xm-media-download:disabled:not([data-xm-download-empty]){cursor:progress;opacity:.65}.xm-media-download[data-xm-download-empty]{opacity:.35;cursor:default}.xm-media-download[data-xm-download-empty]:hover{background:transparent!important;color:var(--xm-action-muted,var(--xm-reading-muted,var(--xm-muted,#536471)))!important}.xm-media-download[data-xm-download-empty][data-xm-native-action]:hover{color:inherit!important}.xm-media-download svg{width:18.75px;height:18.75px;flex:none}.xm-media-result{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
     .xm-media-download[aria-busy] .xm-media-result,.xm-media-download[data-xm-download-error] .xm-media-result,.xm-media-download[data-xm-download-partial] .xm-media-result{width:auto;height:15px;min-width:15px;clip-path:none;overflow:visible;top:0;right:-4px;padding:0 4px;border-radius:999px;background:#1d9bf0;color:#fff;font:600 10px/15px system-ui,sans-serif;text-align:center;pointer-events:none;font-variant-numeric:tabular-nums}
     .xm-media-download[data-xm-download-error]{color:#f4212e!important}.xm-media-download[data-xm-download-error] .xm-media-result{background:#f4212e}
     .xm-media-download[data-xm-downloaded]:not([data-xm-native-action]){color:#00ba7c}
@@ -9789,7 +9791,7 @@ void main() {
     ${rules('hide-follow-count','[data-xm-follow-count]')}
     ${rules('hide-logo','[data-xm-logo]')}
     ${rules('hide-unread','[data-xm-nav] [aria-live],[data-xm-nav] [data-testid="icon-badge"],[data-xm-nav] [aria-hidden="true"]>[class~="pointer-events-none"][class~="absolute"]')}
-    ${rules('hide-grok','[data-testid="GrokDrawer"],[data-testid="GrokDrawerHeader"],[data-xm-grok]')}
+    ${rules('hide-grok','[data-testid="GrokDrawer"],[data-testid="GrokDrawerHeader"],[data-xm-grok],[data-xm-spread-actions] [data-xm-action-kind="grok"]')}
     ${rules('hide-chat-drawer','[data-testid="DMDrawer"],[data-testid="chat-drawer-root"],[data-testid="xchatEmbedDrawer"],[data-xm-chat-dock]')}
     ${rules('hide-search','[data-xm-sidebar] [data-xm-search],[data-xm-sidebar] [data-xm-search-host]')}
     ${rules('transparent-search','[data-xm-search], [data-xm-search-fill], [data-xm-search] [data-slot="xds-combobox-input-group"]','background-color:transparent!important')}
@@ -10837,16 +10839,26 @@ void main() {
       }
     }
   }
-  const GROK_ICON_SEL='[data-icon*="grok"],use[href*="grok"],path[d^="M12.745 20.54"]';
-  const GROK_CTRL_SEL='[data-testid="GrokButton"],[data-testid="grokButton"],[data-testid="grokImgGen"],button[aria-label*="Grok"],button[aria-label="Explain this post"],button[aria-label="解釋這則貼文"]';
+  const GROK_ICON_SEL='[data-icon*="grok" i],use[href*="grok" i],use[xlink\\:href*="grok" i],path[d^="M12.745 20.54"]';
+  const GROK_CTRL_SEL='[data-testid="GrokButton"],[data-testid="grokButton"],[data-testid="grokImgGen"],[data-engagement-action*="grok" i],:is(button,[role="button"])[aria-label*="grok" i],:is(button,[role="button"])[aria-label="Explain this post"],:is(button,[role="button"])[aria-label="解釋這則貼文"]';
   const GROK_LINKS='a[href="/i/grok"],a[href="/i/ai"],a[href^="https://x.com/i/grok"],a[href^="https://x.com/i/ai"],a[href^="https://twitter.com/i/grok"],a[href^="https://twitter.com/i/ai"]';
   const GROK_CELL_QUERY=`${GROK_ICON_SEL},${GROK_CTRL_SEL},${GROK_LINKS}`;
   const GROK_DOC_QUERY=`${GROK_ICON_SEL},${GROK_CTRL_SEL},article ${GROK_LINKS},[data-testid="tweet"] ${GROK_LINKS}`;
+  function grokTarget(control){
+    const group=control.closest('[role="group"]');
+    if(group&&group.closest('article')){
+      let slot=control;
+      while(slot.parentElement&&slot.parentElement!==group&&!slot.parentElement.hasAttribute('data-xm-actions-tail'))slot=slot.parentElement;
+      if(slot.parentElement&&slot.querySelectorAll('button,[role="button"],a').length===1)return slot;
+    }
+    return control;
+  }
   function markGrok(scope,nav,into=null){
     if(!settings.enabled||!settings.hideGrok)return;
     const record=control=>{
-      if(into){markControl(control,'grok',into);}
-      else{const dock=control.closest('[data-slot="xds-dock-window"],[data-slot="xds-dock-item"]');const target=control.closest('[data-slot="xds-dock-panel"]')?control:dock||control;groks.add(target);mark(target,'grok');}
+      const node=grokTarget(control);
+      if(into){markControl(node,'grok',into);}
+      else{const dock=node.closest('[data-slot="xds-dock-window"],[data-slot="xds-dock-item"]');const target=node.closest('[data-slot="xds-dock-panel"]')?node:dock||node;groks.add(target);mark(target,'grok');}
     };
     for(const node of scope.querySelectorAll(scope===document?GROK_DOC_QUERY:GROK_CELL_QUERY)){
       if(node.tagName==='A'){if(['/i/grok','/i/ai'].includes(xPath(node)))record(node);continue;}
@@ -11675,7 +11687,7 @@ void main() {
   window.addEventListener('scroll',syncScrolled,{passive:true,capture:true});
   document.addEventListener('load',event=>guard('event:mediaLoad',()=>{
     if(!settings.enabled||!(settings.mediaDownloadEnabled||settings.imageGrid))return;
-    if(!(event.target instanceof HTMLImageElement&&event.target.src.includes('pbs.twimg.com/media/')))return;
+    if(!(event.target instanceof HTMLImageElement&&/(?:pbs\.twimg\.com\/media\/|video_thumb\/)/.test(event.target.src)))return;
     const cell=event.target.closest(CELL);
     const primary=markedPrimary?.isConnected?markedPrimary:document.querySelector('[data-xm-primary]');
     if(cell&&location.pathname===lastRoute&&primary?.contains(cell))queueCells([cell]);
@@ -13019,6 +13031,7 @@ void main() {
     if(matchAny('a[href$="/analytics"],[data-engagement-action="views"]'))return 'views';
     if(matchAny('[data-testid="bookmark"],[data-testid="removeBookmark"],[data-engagement-action="bookmark"]'))return 'bookmark';
     if(matchAny('[data-engagement-action="share"],use[href*="share"]'))return 'share';
+    if(matchAny(`${GROK_ICON_SEL},${GROK_CTRL_SEL},${GROK_LINKS}`))return 'grok';
     const aria=(node.getAttribute('aria-label')||node.querySelector('button,[role="button"]')?.getAttribute('aria-label')||'').toLowerCase();
     if(/bookmark|書籤|书签|ブックマーク|북마크/.test(aria))return 'bookmark';
     if(/share|分享|共有|공유/.test(aria))return 'share';
@@ -13218,9 +13231,39 @@ void main() {
       const text=done?'✓':`${count}/${saved.total}`;
       if(output.textContent!==text)output.textContent=text;
     }
+    function makeDisabledButton(native){
+      const button=makePostAction(native,ICON_DOWNLOAD);button.dataset.xmDownload='';
+      button.setAttribute('data-xm-download-empty','');
+      button.disabled=true;button.title='這則貼文沒有媒體';button.setAttribute('aria-label','這則貼文沒有媒體');
+      return button;
+    }
+    function syncEmptyButton(article,sig){
+      const cached=mediaArticleCache.get(article);
+      const identity=postIdentity(article);
+      const slot=identity?postActionSlot(article):{actions:null,native:null};
+      if(!slot.actions){
+        if(cached?.button?.isConnected)cached.button.remove();
+        else for(const b of article.querySelectorAll(ACTION))if(b.closest('article')===article)b.remove();
+        mediaArticleCache.set(article,{sig,button:null,native:null,history:downloadHistory,post:null});
+        return;
+      }
+      if(cached&&cached.sig===sig&&cached.button&&cached.button.isConnected&&cached.button.hasAttribute('data-xm-download-empty')&&cached.native===slot.native&&cached.native?.isConnected){
+        tintPostAction(cached.button,slot.native);
+        syncSlotSpread(article);
+        return;
+      }
+      const buttons=[...article.querySelectorAll(ACTION)].filter(button=>button.closest('article')===article);
+      let button=buttons.find(b=>b.hasAttribute('data-xm-download-empty'));
+      for(const previous of buttons)if(previous!==button)previous.remove();
+      if(button){tintPostAction(button,slot.native);spreadPostActions(slot.actions,slot.native);}
+      else{button=makeDisabledButton(slot.native);placePostAction(article,button,slot);}
+      mediaArticleCache.set(article,{sig,button,native:slot.native,history:downloadHistory,post:null});
+    }
+    const customOrderNow=()=>settings.enabled&&JSON.stringify(settings.postActionOrder)!==JSON.stringify(DEFAULTS.postActionOrder);
+    let syncSlotSpread=()=>{};
     function update(scope=document){
-      const customOrder=settings.enabled&&JSON.stringify(settings.postActionOrder)!==JSON.stringify(DEFAULTS.postActionOrder);
-      const syncSlotSpread=article=>{
+      const customOrder=customOrderNow();
+      syncSlotSpread=article=>{
         const slot=postActionSlot(article);
         if(!slot.actions)return;
         if(customOrder||slot.actions.querySelector(OWN_POST_ACTIONS))spreadPostActions(slot.actions,slot.native);
@@ -13235,25 +13278,22 @@ void main() {
         const mediaEls=article.querySelectorAll(MEDIA_NODES);
         const cached=mediaArticleCache.get(article);
         if(!mediaEls.length){
-          if(cached?.button?.isConnected)cached.button.remove();
-          else if(!cached){for(const b of article.querySelectorAll(ACTION))if(b.closest('article')===article)b.remove();}
-          mediaArticleCache.set(article,{sig:'',button:null,native:null,history:downloadHistory,post:null});
-          syncSlotSpread(article);
+          syncEmptyButton(article,'');
           continue;
         }
         let sig='';
         for(const el of mediaEls)sig+=(el.tagName==='IMG'?el.getAttribute('src')||'':el.tagName)+'|';
         if(cached&&cached.sig===sig&&cached.button&&cached.button.isConnected&&cached.native?.isConnected){
-          if(cached.history!==downloadHistory){cached.history=downloadHistory;decorate(cached.button,cached.post);}
+          if(cached.post&&cached.history!==downloadHistory){cached.history=downloadHistory;decorate(cached.button,cached.post);}
           tintPostAction(cached.button,cached.native);
           syncSlotSpread(article);
           continue;
         }
         const post=postMedia(article);
+        if(!post){syncEmptyButton(article,sig);continue;}
         const buttons=[...article.querySelectorAll(ACTION)].filter(button=>button.closest('article')===article);
-        let button=buttons.find(button=>post&&button.dataset.xmDownload===post.id);
+        let button=buttons.find(button=>button.dataset.xmDownload===post.id);
         for(const previous of buttons)if(previous!==button)previous.remove();
-        if(!post){button?.remove();mediaArticleCache.set(article,{sig,button:null,native:null,history:downloadHistory,post:null});syncSlotSpread(article);continue;}
         const slot=postActionSlot(article);
         if(!slot.actions){button?.remove();mediaArticleCache.set(article,{sig,button:null,native:null,history:downloadHistory,post:null});continue;}
         if(button){decorate(button,post);tintPostAction(button,slot.native);spreadPostActions(slot.actions,slot.native);}
