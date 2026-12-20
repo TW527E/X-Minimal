@@ -1,9 +1,15 @@
-  // A small QR code encoder for post links: byte mode, error correction level M, versions 1 to 6
-  // (up to 106 bytes). Returns the module grid as rows of booleans, true for dark, without the quiet zone.
-  function qrMatrix(text){
+  // A small QR code encoder for post links: byte mode, error correction level M/Q/H, versions 1 to 6
+  // (up to 106/74/58 bytes). Returns the module grid as rows of booleans, true for dark, without the quiet zone.
+  function qrMatrix(text,level='M'){
     const data=[...new TextEncoder().encode(text)];
-    // Per version 1..6 at level M: error correction codewords per block, and number of blocks.
-    const ECC=[10,16,26,18,24,16],BLOCKS=[1,1,1,2,2,4];
+    // Per version 1..6 for levels M (15%), Q (25%), H (30%): error correction codewords per block, block counts, and 2-bit format indicator.
+    const LEVELS={
+      M:{ecc:[10,16,26,18,24,16],blocks:[1,1,1,2,2,4],fmt:0},
+      Q:{ecc:[13,22,18,26,18,24],blocks:[1,1,2,2,4,4],fmt:3},
+      H:{ecc:[17,28,22,16,22,28],blocks:[1,1,2,4,4,4],fmt:2},
+    };
+    const spec=LEVELS[level]||LEVELS.M;
+    const ECC=spec.ecc,BLOCKS=spec.blocks;
     const rawModules=v=>{let n=(16*v+128)*v+64;if(v>=2){const a=Math.floor(v/7)+2;n-=(25*a-10)*a-55;}return n;};
     let version=0;
     for(let v=1;v<=6;v++){
@@ -63,7 +69,7 @@
       }
     }
     const format=mask=>{
-      const value=mask;// level M has format bits 00
+      const value=(spec.fmt<<3)|mask;// format bits: M=00, Q=11, H=10
       let rem=value;for(let i=0;i<10;i++)rem=(rem<<1)^((rem>>>9)*0x537);
       const word=((value<<10)|rem)^0x5412,bit=i=>((word>>>i)&1)===1;
       for(let i=0;i<=5;i++)set(8,i,bit(i));

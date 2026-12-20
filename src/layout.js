@@ -20,7 +20,7 @@
   function invalidateLayoutCaches(){stickyCache=new WeakMap();navPanels=new WeakMap();columnWrapCache=new WeakMap();}
   let wallpaperSampleCache=null;
   let chatRoot=null,chatObserver=null,chatStyle=null,chatProbe=0;
-  let lastRoute='',lastFullRefresh=0;
+  let lastRoute='',lastHomeRoute=false,lastFullRefresh=0;
   let originalTitle='',cleanTitle='';
   let activeNav=null,activeNavPanel=null,navPointerInside=false,navHoverReady=false,navHoverTimer=0,navHeldByMenu=false;
   let navInstantFrame=0,navSnapRail=null;
@@ -215,11 +215,12 @@
     setNavAnimState(prevPanel,false);
     removeNavSlide();
     syncNavEdgeRestTrack(prevPanel);
+    if(typeof magneticCursor!=='undefined')magneticCursor?.update?.();
   }
   function animateNavPanel(panel,expanding){
     const geo=navSlideGeometry();
     const {expandingW,cardW,delta,rtl,outward,slideSign,collapsedX,anchor,navR}=geo;
-    if(delta<1){stopNavAnimation();magneticCursor?.update();return;}
+    if(delta<1){stopNavAnimation();return;}
     const fromOpen=navAnim&&navAnim.panel===panel?liveNavOpen(navAnim):(expanding?0:1);
     const toOpen=expanding?1:0;
     const dualActive=panel.getAttribute('data-xm-nav-dual')==='true';
@@ -357,15 +358,19 @@
       mark(panel,'panel-open',String(expanded));
       if(panel.parentElement?.hasAttribute('data-xm-nav-rail'))mark(panel.parentElement,'rail-open',String(expanded||!!navAnim));
     }
+    const navStateChanged=previous!==String(compact)||prevExpanded!==String(expanded);
     if(!compact||!settings.floatingSidebars){
       if(navAnim||navSlideEl?.isConnected)stopNavAnimation();
+      else if(navStateChanged&&typeof magneticCursor!=='undefined')magneticCursor?.update?.();
     }else if(previous==='true'&&prevExpanded!==undefined&&prevExpanded!==String(expanded)){
       const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
       if(root.dataset.xmNavInstant==='true'||reduced||!panel?.isConnected||typeof panel.animate!=='function'){
         stopNavAnimation();
-        magneticCursor?.update();
       }else animateNavPanel(panel,expanded);
-    }else syncNavEdgeRestTrack(panel);
+    }else{
+      syncNavEdgeRestTrack(panel);
+      if(navStateChanged&&typeof magneticCursor!=='undefined')magneticCursor?.update?.();
+    }
   }
   function navigationPointer(inside){
     if(inside===navPointerInside)return;
@@ -404,7 +409,7 @@
   }
   function ownsPostContent(article,element){
     if(element.closest('article')!==article)return false;
-    const quote=element.closest(QUOTE_FRAME);
+    const quote=element.closest(`${QUOTE_FRAME},div[role="link"]:has([data-testid="User-Name"] time[datetime])`);
     return !quote||!article.contains(quote);
   }
   const ACTION_BAR_MARKER='[data-engagement-action],[data-testid="reply"],[data-testid="retweet"],[data-testid="unretweet"],[data-testid="like"],[data-testid="unlike"]';
@@ -724,7 +729,7 @@
       mark(account,'nav-account');mark(account.parentElement,'account-wrap');
       const accountHost=account.parentElement.parentElement;
       if(accountHost!==panel&&panel.contains(accountHost)&&!accountHost.contains(nav))mark(accountHost,'account-host');
-      const image=account.querySelector('img'),avatar=image?.closest('.x-avatar,[data-testid^="UserAvatar-Container"]')||image?.parentElement;
+      const image=account.querySelector('img'),avatar=image?.closest('.x-avatar,[data-testid^="UserAvatar-Container"]')||(image?.parentElement!==account?image?.parentElement:image);
       mark(avatar,'account-avatar');
       for(let branch=avatar;branch&&branch!==account;branch=branch.parentElement){
         for(const sibling of branch.parentElement.children)if(sibling!==branch&&(sibling.textContent.trim()||sibling.querySelector('svg')))mark(sibling,'account-detail');
@@ -1463,11 +1468,32 @@
     stickyCache.set(element,{key,sticky});
     return sticky;
   }
+  const origFavicons=new WeakMap();
+  const TWITTER_FAVICON_URL=`data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#1d9bf0" d="${(typeof BRAND_LOGO_PATHS!=='undefined'&&BRAND_LOGO_PATHS.twitter)||'M23.643 4.937c-.835.37-1.732.62-2.675.733a4.67 4.67 0 0 0 2.048-2.578 9.3 9.3 0 0 1-2.958 1.13 4.66 4.66 0 0 0-7.938 4.25 13.229 13.229 0 0 1-9.602-4.868c-.4.69-.63 1.49-.63 2.342A4.66 4.66 0 0 0 3.96 9.824a4.647 4.647 0 0 1-2.11-.583v.06a4.66 4.66 0 0 0 3.737 4.568 4.692 4.692 0 0 1-2.104.08 4.661 4.661 0 0 0 4.352 3.234 9.348 9.348 0 0 1-5.786 1.995c-.376 0-.747-.022-1.112-.065a13.175 13.175 0 0 0 7.14 2.093c8.57 0 13.255-7.098 13.255-13.254 0-.2-.005-.402-.014-.602a9.47 9.47 0 0 0 2.323-2.41z'}"/></svg>`)}`;
+  const TWITTER_FAVICON_PIP_URL=`data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#1d9bf0" d="${(typeof BRAND_LOGO_PATHS!=='undefined'&&BRAND_LOGO_PATHS.twitter)||'M23.643 4.937c-.835.37-1.732.62-2.675.733a4.67 4.67 0 0 0 2.048-2.578 9.3 9.3 0 0 1-2.958 1.13 4.66 4.66 0 0 0-7.938 4.25 13.229 13.229 0 0 1-9.602-4.868c-.4.69-.63 1.49-.63 2.342A4.66 4.66 0 0 0 3.96 9.824a4.647 4.647 0 0 1-2.11-.583v.06a4.66 4.66 0 0 0 3.737 4.568 4.692 4.692 0 0 1-2.104.08 4.661 4.661 0 0 0 4.352 3.234 9.348 9.348 0 0 1-5.786 1.995c-.376 0-.747-.022-1.112-.065a13.175 13.175 0 0 0 7.14 2.093c8.57 0 13.255-7.098 13.255-13.254 0-.2-.005-.402-.014-.602a9.47 9.47 0 0 0 2.323-2.41z'}"/><circle cx="19.5" cy="4.5" r="3.6" fill="#1d9bf0" stroke="#fff" stroke-width="1.4"/></svg>`)}`;
+  function syncTwitterFavicon(){
+    const links=document.querySelectorAll('link[rel="shortcut icon"],link[rel="icon"]');
+    const active=!!(settings.enabled&&settings.restoreTwitterLogo);
+    for(const link of links){
+      const cur=link.getAttribute('href')||'';
+      const isOurs=cur===TWITTER_FAVICON_URL||cur===TWITTER_FAVICON_PIP_URL;
+      if(!isOurs&&cur)origFavicons.set(link,cur);
+      if(active){
+        const nativeHref=origFavicons.get(link)||cur;
+        const pip=/pip/i.test(nativeHref)&&!settings.hideUnread;
+        const desired=pip?TWITTER_FAVICON_PIP_URL:TWITTER_FAVICON_URL;
+        if(cur!==desired)link.setAttribute('href',desired);
+      }else if(isOurs&&origFavicons.has(link)){
+        link.setAttribute('href',origFavicons.get(link));
+      }
+    }
+  }
   function syncDocumentTitle(){
     if(settings.enabled&&settings.hideTitleCount){
       if(document.title!==cleanTitle){originalTitle=document.title;cleanTitle=document.title.replace(/^\(\d+\+?\)\s*/,'');}
       if(cleanTitle!==document.title)document.title=cleanTitle;
     }else if(originalTitle){if(document.title===cleanTitle)document.title=originalTitle;originalTitle='';cleanTitle='';}
+    syncTwitterFavicon();
   }
   function isConstrainedColumnWrap(element){
     const key=`${element.getAttribute('class')||''}|${element.style.maxWidth}`;
@@ -1558,11 +1584,16 @@
     for(const sheet of [style,customStyle])if(!sheet.isConnected&&document.head)document.head.append(sheet);
     guard('theme',()=>updateTheme());
     const route=location.pathname;
-    const home=route==='/home'||route==='/';
+    const rawHome=route==='/home'||route==='/';
+    const isSettingsRoute=/^\/settings(\/|$)/.test(route);
+    if(!isSettingsRoute)lastHomeRoute=rawHome;
+    const hasTimelineBehind=!!(document.querySelector('main article:not([role="dialog"] *)')||document.querySelector('[data-testid="primaryColumn"] article:not([role="dialog"] *)'));
+    const settingsModal=isSettingsRoute&&hasTimelineBehind;
+    const home=rawHome||(settingsModal&&lastHomeRoute);
     if(root.dataset.xmHome!==String(home))root.dataset.xmHome=String(home);
     const utility=/^\/(settings|messages|i\/chat)(\/|$)/.test(route);
-    const excluded=utility||/^\/i\/(grok|calls)(\/|$)/.test(route);
-    guard('utilityGlass',()=>updateUtilityGlass(utility));
+    const excluded=(utility&&!settingsModal)||/^\/i\/(grok|calls)(\/|$)/.test(route);
+    guard('utilityGlass',()=>updateUtilityGlass(utility&&!settingsModal));
     const nav=guard('nav:find',()=>findNavAnchor(document,launcherHost),null);
     markedNav=setSingleMark(markedNav,nav,'nav');
     const navVisible=!!(nav&&nav.getClientRects().length>0);
@@ -1805,6 +1836,7 @@
     guard('navItems',()=>{
       if(nav){
         for(const link of nav.querySelectorAll('a,button,[role="button"]')){
+          if(link.matches('[data-xm-logo],[data-xm-post-button],[data-xm-nav-account],[data-testid="SideNav_AccountSwitcher_Button"],button[aria-label="Account menu"]'))continue;
           const outer=link.parentElement.closest('a,button,[role="button"]');if(outer&&nav.contains(outer))continue;
           const href=xPath(link);
           const known=NAV.find(n=>n[2].some(path=>href===path||href.startsWith(path+'/')));
