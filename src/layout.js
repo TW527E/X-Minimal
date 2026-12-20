@@ -1468,11 +1468,32 @@
     stickyCache.set(element,{key,sticky});
     return sticky;
   }
+  const origFavicons=new WeakMap();
+  const TWITTER_FAVICON_URL=`data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#1d9bf0" d="${(typeof BRAND_LOGO_PATHS!=='undefined'&&BRAND_LOGO_PATHS.twitter)||'M23.643 4.937c-.835.37-1.732.62-2.675.733a4.67 4.67 0 0 0 2.048-2.578 9.3 9.3 0 0 1-2.958 1.13 4.66 4.66 0 0 0-7.938 4.25 13.229 13.229 0 0 1-9.602-4.868c-.4.69-.63 1.49-.63 2.342A4.66 4.66 0 0 0 3.96 9.824a4.647 4.647 0 0 1-2.11-.583v.06a4.66 4.66 0 0 0 3.737 4.568 4.692 4.692 0 0 1-2.104.08 4.661 4.661 0 0 0 4.352 3.234 9.348 9.348 0 0 1-5.786 1.995c-.376 0-.747-.022-1.112-.065a13.175 13.175 0 0 0 7.14 2.093c8.57 0 13.255-7.098 13.255-13.254 0-.2-.005-.402-.014-.602a9.47 9.47 0 0 0 2.323-2.41z'}"/></svg>`)}`;
+  const TWITTER_FAVICON_PIP_URL=`data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#1d9bf0" d="${(typeof BRAND_LOGO_PATHS!=='undefined'&&BRAND_LOGO_PATHS.twitter)||'M23.643 4.937c-.835.37-1.732.62-2.675.733a4.67 4.67 0 0 0 2.048-2.578 9.3 9.3 0 0 1-2.958 1.13 4.66 4.66 0 0 0-7.938 4.25 13.229 13.229 0 0 1-9.602-4.868c-.4.69-.63 1.49-.63 2.342A4.66 4.66 0 0 0 3.96 9.824a4.647 4.647 0 0 1-2.11-.583v.06a4.66 4.66 0 0 0 3.737 4.568 4.692 4.692 0 0 1-2.104.08 4.661 4.661 0 0 0 4.352 3.234 9.348 9.348 0 0 1-5.786 1.995c-.376 0-.747-.022-1.112-.065a13.175 13.175 0 0 0 7.14 2.093c8.57 0 13.255-7.098 13.255-13.254 0-.2-.005-.402-.014-.602a9.47 9.47 0 0 0 2.323-2.41z'}"/><circle cx="19.5" cy="4.5" r="3.6" fill="#1d9bf0" stroke="#fff" stroke-width="1.4"/></svg>`)}`;
+  function syncTwitterFavicon(){
+    const links=document.querySelectorAll('link[rel="shortcut icon"],link[rel="icon"]');
+    const active=!!(settings.enabled&&settings.restoreTwitterLogo);
+    for(const link of links){
+      const cur=link.getAttribute('href')||'';
+      const isOurs=cur===TWITTER_FAVICON_URL||cur===TWITTER_FAVICON_PIP_URL;
+      if(!isOurs&&cur)origFavicons.set(link,cur);
+      if(active){
+        const nativeHref=origFavicons.get(link)||cur;
+        const pip=/pip/i.test(nativeHref)&&!settings.hideUnread;
+        const desired=pip?TWITTER_FAVICON_PIP_URL:TWITTER_FAVICON_URL;
+        if(cur!==desired)link.setAttribute('href',desired);
+      }else if(isOurs&&origFavicons.has(link)){
+        link.setAttribute('href',origFavicons.get(link));
+      }
+    }
+  }
   function syncDocumentTitle(){
     if(settings.enabled&&settings.hideTitleCount){
       if(document.title!==cleanTitle){originalTitle=document.title;cleanTitle=document.title.replace(/^\(\d+\+?\)\s*/,'');}
       if(cleanTitle!==document.title)document.title=cleanTitle;
     }else if(originalTitle){if(document.title===cleanTitle)document.title=originalTitle;originalTitle='';cleanTitle='';}
+    syncTwitterFavicon();
   }
   function isConstrainedColumnWrap(element){
     const key=`${element.getAttribute('class')||''}|${element.style.maxWidth}`;

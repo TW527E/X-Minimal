@@ -88,7 +88,7 @@ function loadLayoutEnv(overrides = {}) {
     flushRaf() { for (const item of rafQueue.splice(0)) item.fn(); },
   };
   runInNewContext(
-    `(function(){\n${source('styles')}\n${source('layout')}\nthis.__exp={apply,clearLayoutMarkers,updateNavExpansion,measureCentering,syncNativePreviewFit};\n}).call(this);`,
+    `(function(){\n${source('styles')}\n${source('layout')}\nthis.__exp={apply,clearLayoutMarkers,updateNavExpansion,measureCentering,syncNativePreviewFit,syncTwitterFavicon};\n}).call(this);`,
     scope
   );
   return scope;
@@ -366,4 +366,34 @@ test('finiteRadius preserves explicit 0px radii for navRadius and itemRadius', (
   assert.equal(layoutSrc.includes('Number(settings.itemRadius)||12'), false, 'must not coerce itemRadius=0 to 12');
   assert.ok(scope.style.textContent.includes('xm-nav-viewport'), 'dual-half GPU viewport CSS should be present');
   assert.ok(scope.style.textContent.includes('input::placeholder'), 'sidebar search placeholder contrast rule should be present');
+});
+
+test('syncTwitterFavicon swaps and restores native favicon with unread pip awareness', () => {
+  const link = makeElement('LINK');
+  link.setAttribute('rel', 'shortcut icon');
+  link.setAttribute('href', 'https://abs.twimg.com/favicons/twitter.3.ico');
+  const scope = loadLayoutEnv({
+    querySelectorAll: sel => sel.includes('icon') ? [link] : [],
+  });
+  const { syncTwitterFavicon } = scope.__exp;
+
+  scope.settings.enabled = true;
+  scope.settings.restoreTwitterLogo = true;
+  scope.settings.hideUnread = false;
+  syncTwitterFavicon();
+  assert.ok(link.getAttribute('href').startsWith('data:image/svg+xml,'), 'replaces favicon with Twitter bird SVG');
+  assert.ok(!link.getAttribute('href').includes('circle'), 'no unread pip on regular favicon');
+
+  // Native page switches to pip favicon -> restore picks pip bird when hideUnread is false
+  link.setAttribute('href', 'https://abs.twimg.com/favicons/twitter-pip.3.ico');
+  syncTwitterFavicon();
+  assert.ok(link.getAttribute('href').includes('circle'), 'shows unread pip bird when native href has pip');
+
+  // Turning off restores exact latest native favicon
+  scope.settings.restoreTwitterLogo = false;
+  syncTwitterFavicon();
+  assert.equal(link.getAttribute('href'), 'https://abs.twimg.com/favicons/twitter-pip.3.ico');
+
+  const stylesSrc = source('styles');
+  assert.ok(stylesSrc.includes('[data-xm-restore-twitter-logo="true"]:not([data-xm-hide-logo="true"]) [data-xm-logo]'), 'styles.js replaces nav logo cleanly without overriding hideLogo');
 });

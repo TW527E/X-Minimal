@@ -17,6 +17,10 @@
   }catch{}
   const INTERFACE_GLASS = '[data-xm-composer],[data-xm-page-glass],[data-xm-header],[data-xm-home-tabs],[role="tablist"],[data-slot="xds-menu-content"],[data-slot="xds-popover-content"],[data-slot="xds-hover-card-content"],[data-slot="xds-hovercard-content"],[data-testid="HoverCard"],[data-base-ui-focusable][data-open][data-side],[data-rootownerid][data-open]:not(button):not([role="tab"]),[role="tooltip"],[role="menu"],[role="dialog"]';
   const MAX_IMAGE = 6 * 1024 * 1024;
+  const BRAND_LOGO_PATHS = {
+    x: 'M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z',
+    twitter: 'M23.643 4.937c-.835.37-1.732.62-2.675.733a4.67 4.67 0 0 0 2.048-2.578 9.3 9.3 0 0 1-2.958 1.13 4.66 4.66 0 0 0-7.938 4.25 13.229 13.229 0 0 1-9.602-4.868c-.4.69-.63 1.49-.63 2.342A4.66 4.66 0 0 0 3.96 9.824a4.647 4.647 0 0 1-2.11-.583v.06a4.66 4.66 0 0 0 3.737 4.568 4.692 4.692 0 0 1-2.104.08 4.661 4.661 0 0 0 4.352 3.234 9.348 9.348 0 0 1-5.786 1.995c-.376 0-.747-.022-1.112-.065a13.175 13.175 0 0 0 7.14 2.093c8.57 0 13.255-7.098 13.255-13.254 0-.2-.005-.402-.014-.602a9.47 9.47 0 0 0 2.323-2.41z',
+  };
   const NAV = [
     ['home', '首頁', ['/home']], ['explore', '探索', ['/explore']],
     ['notifications', '通知', ['/notifications']], ['messages', '訊息／Chat', ['/messages', '/i/chat']],
@@ -144,7 +148,7 @@
     hideReposts: false, hideQuotes: false, hideReplies: false, hideTimelineModules: false,
     hidePaidPartnerships: false, hideAIGenerated: false, mutedKeywords: '', muteQuotes: false, mutedQuotes: [],
     linkHeadlines: false, linkPostCounts: false,
-    navLabels: 'always', centerNav: false, hideLogo: false, hideUnread: false,
+    navLabels: 'always', centerNav: false, hideLogo: false, restoreTwitterLogo: false, hideUnread: false,
     navHidden: ['calls', 'grok', 'premium', 'history', 'creator', 'jobs', 'verified'],
     hideGrok: true, hideChatDrawer: false, hideSearch: false, hidePremiumUpsell: false, transparentSearch: false,
     hidePostButton: false, hideTitleCount: false, systemFont: false,
@@ -154,7 +158,7 @@
     downloadFilenameTemplate: '{handle}_{id}_{index}.{ext}', rightClickSaveOrig: false,
     postActionOrder: ['reply', 'repost', 'like', 'views', 'bookmark', 'share', 'grok', 'screenshot', 'download'],
     postActionHidden: [],
-    postScreenshot: true, screenshotAction: 'copy', screenshotThread: false, screenshotFullText: true, screenshotExcerpt: true, screenshotFooter: false,
+    postScreenshot: true, screenshotAction: 'copy', screenshotThread: false, screenshotFullText: true, screenshotExcerpt: true, screenshotFooter: false, screenshotQrLogo: 'auto',
     screenshotTheme: 'auto', screenshotCustomBg1: '#4f46e5', screenshotCustomBg2: '#ec4899', screenshotCustomAngle: 135, screenshotCustomCard: 'auto',
     screenshotLayout: 'stack', screenshotAspect: 'auto', screenshotPad: 0, screenshotGap: 0, screenshotInnerPad: 16, screenshotRadius: 0, screenshotWidth: 0,
     screenshotShadow: false, screenshotBorder: true, screenshotChrome: 'none',
@@ -198,7 +202,7 @@
       result.screenshotWidth = value.screenshotWidth <= 0 ? 0 : Math.min(760, Math.max(380, Math.round(value.screenshotWidth)));
     }
     if ([1, 2, 3].includes(value.screenshotScale)) result.screenshotScale = value.screenshotScale;
-    for (const [key, allowed] of Object.entries({language:['auto','en','ja','ko','zh-Hant','zh-Hans'], navLabels:['always','hover','hidden'], timelineMode:['solid','glass','liquid'], sidebarMode:['solid','glass','liquid'], backgroundFit:['cover','contain','repeat'], backgroundPosition:['center','top','bottom'],readingTextTone:['auto','light','dark'],postTimeMode:['relative','absolute','mixed'],screenshotAction:['copy','download','both'],screenshotTheme:SHOT_THEME_KEYS,screenshotCustomCard:['auto','light','dark'],screenshotLayout:['stack','grid','row'],screenshotAspect:['auto','1:1','4:5','16:9','9:16'],screenshotChrome:['none','dots'],screenshotFormat:['png','webp','jpeg'],screenshotWatermarkPos:['off','bl','bc','br']})) {
+    for (const [key, allowed] of Object.entries({language:['auto','en','ja','ko','zh-Hant','zh-Hans'], navLabels:['always','hover','hidden'], timelineMode:['solid','glass','liquid'], sidebarMode:['solid','glass','liquid'], backgroundFit:['cover','contain','repeat'], backgroundPosition:['center','top','bottom'],readingTextTone:['auto','light','dark'],postTimeMode:['relative','absolute','mixed'],screenshotAction:['copy','download','both'],screenshotTheme:SHOT_THEME_KEYS,screenshotCustomCard:['auto','light','dark'],screenshotLayout:['stack','grid','row'],screenshotAspect:['auto','1:1','4:5','16:9','9:16'],screenshotChrome:['none','dots'],screenshotFormat:['png','webp','jpeg'],screenshotWatermarkPos:['off','bl','bc','br'],screenshotQrLogo:['auto','x','twitter','none']})) {
       if (allowed.includes(value[key])) result[key] = value[key];
     }
     for (const colorKey of ['screenshotCustomBg1', 'screenshotCustomBg2']) {

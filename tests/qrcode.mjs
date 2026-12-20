@@ -45,3 +45,44 @@ test('a QR reader decodes post links', { skip: !zbar && 'zbarimg is not installe
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('supports Level Q and H error correction and decodes cleanly with a centered logo cutout', { skip: !zbar && 'zbarimg is not installed' }, () => {
+  assert.equal(scope.qrMatrix('x'.repeat(74), 'Q').length, 41);
+  assert.equal(scope.qrMatrix('x'.repeat(75), 'Q'), null);
+  assert.equal(scope.qrMatrix('x'.repeat(58), 'H').length, 41);
+  assert.equal(scope.qrMatrix('x'.repeat(59), 'H'), null);
+
+  const dir = mkdtempSync(join(tmpdir(), 'xm-qr-logo-'));
+  try {
+    const urls = [
+      'https://x.com/a/status/1',
+      'https://x.com/zane_os/status/2132015033022607616',
+      'https://x.com/abcdefghijklmno/status/2132015033022607616',
+      'https://x.com/abcdefghijklmno/status/2132015033022607616?s=20',
+    ];
+    for (const url of urls) {
+      const grid = scope.qrMatrix(url, 'H') || scope.qrMatrix(url, 'Q') || scope.qrMatrix(url, 'M');
+      assert.ok(grid, `grid generated for ${url}`);
+      const n = grid.length;
+      let cut = Math.max(5, Math.min(Math.floor(n * 0.26), n - 16));
+      if (cut % 2 === 0) cut--;
+      const start = (n - cut) / 2;
+      const quiet = 4, scale = 4, side = (n + quiet * 2) * scale, rows = [];
+      for (let y = 0; y < side; y++) {
+        const row = [];
+        for (let x = 0; x < side; x++) {
+          const gx = Math.floor(x / scale) - quiet, gy = Math.floor(y / scale) - quiet;
+          const inCut = gx >= start && gx < start + cut && gy >= start && gy < start + cut;
+          // Simulate a solid dark logo sitting inside the centered white cutout.
+          const inLogo = gx >= start + 1 && gx < start + cut - 1 && gy >= start + 1 && gy < start + cut - 1;
+          const dark = gy >= 0 && gx >= 0 && gy < n && gx < n && (inCut ? inLogo : grid[gy][gx]);
+          row.push(dark ? 1 : 0);
+        }
+        rows.push(row.join(' '));
+      }
+      const file = join(dir, 'logo.pbm');
+      writeFileSync(file, `P1\n${side} ${side}\n${rows.join('\n')}\n`);
+      assert.equal(execFileSync('zbarimg', ['-q', '--raw', file], { encoding: 'utf8' }).trim(), url);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

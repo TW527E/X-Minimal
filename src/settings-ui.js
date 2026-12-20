@@ -640,8 +640,10 @@
     .shot-mini-metrics{display:flex;justify-content:space-between;padding-top:1px;opacity:.45}
     .shot-mini-metrics i{display:block;width:12px;height:3px;border-radius:2px;background:currentColor}
     .shot-mini-footer{width:100%;box-sizing:border-box;margin-top:4px;padding:4px 7px;display:flex;align-items:center;justify-content:space-between;gap:6px;border-top:1px solid rgb(128 128 128 / .2);font-size:9px;opacity:.88;border-radius:4px}
-    .shot-mini-qr{width:14px;height:14px;border-radius:2px;background:#fff;padding:1.5px;box-sizing:border-box;display:grid;grid-template-columns:repeat(3,1fr);gap:1px}
+    .shot-mini-qr{position:relative;width:16px;height:16px;border-radius:2px;background:#fff;padding:1.5px;box-sizing:border-box;display:grid;grid-template-columns:repeat(3,1fr);gap:1px}
     .shot-mini-qr i{display:block;background:#000}
+    .shot-mini-qr-logo{position:absolute;inset:3px;border-radius:2px;background:#fff;display:grid;place-items:center}
+    .shot-mini-qr-logo svg{width:8px;height:8px;display:block}
     .shot-mini-wm{width:100%;box-sizing:border-box;padding:3px 6px 0;font-size:9px;font-weight:700;display:flex;opacity:.84;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .shot-mini-note{margin:0;font-size:10.5px;line-height:14px;color:var(--muted)}
     .shot-mini-note:empty{display:none}
@@ -943,7 +945,7 @@
     showBackground: false, floatingSidebars: false, floatingTimeline: false, autoCollapseNav: false, navLabels: 'always',
     timelineMode: 'solid', sidebarMode: 'solid', magneticCursor: false, hideNativeCursor: false,
     width: 600, centerTimeline: false, hideSidebar: false, hideSearch: false, transparentSearch: false,
-    navAlignLeft: false, rightAlignSidebar: false, centerNav: false, hideLogo: false, hidePostButton: false,
+    navAlignLeft: false, rightAlignSidebar: false, centerNav: false, hideLogo: false, restoreTwitterLogo: false, hidePostButton: false,
     hideTopTabs: false, hideComposer: false, zen: false,
     removeBorders: false, removePostBorders: false, systemFont: false,
   };
@@ -1157,6 +1159,7 @@
         chip('centerNav', 'centerNav'),
         chip('autoCollapseNav', 'autoCollapseNav'),
         chip('hideLogo', 'hideLogo', { mode: 'hide' }),
+        chip('restoreTwitterLogo', 'restoreTwitterLogo'),
         chip('hideUnread', 'hideUnread', { mode: 'hide' }),
         chip('hidePostButton', 'hidePostButton', { mode: 'hide' })
       ),
@@ -1466,7 +1469,7 @@
   const SHOT_STYLE_KEYS = [
     'screenshotTheme', 'screenshotCustomBg1', 'screenshotCustomBg2', 'screenshotCustomAngle', 'screenshotCustomCard',
     'screenshotLayout', 'screenshotAspect', 'screenshotPad', 'screenshotGap', 'screenshotInnerPad', 'screenshotRadius',
-    'screenshotWidth', 'screenshotShadow', 'screenshotBorder', 'screenshotChrome',
+    'screenshotWidth', 'screenshotShadow', 'screenshotBorder', 'screenshotChrome', 'screenshotQrLogo',
     'screenshotScale', 'screenshotFormat',
   ];
   shotResetBtn.addEventListener('click', ev => {
@@ -1504,7 +1507,8 @@
   const shotMiniCardsWrap = el('div', { className: 'shot-mini-cards', id: 'shot-mini-cards' }, miniCard1.card, miniCard2.card);
   const shotMiniCanvas = el('div', { className: 'shot-mini-canvas', id: 'shot-mini-canvas' });
   const shotMiniWm = el('div', { className: 'shot-mini-wm', id: 'shot-mini-wm', hidden: true });
-  const shotMiniQrBox = el('span', { className: 'shot-mini-qr', id: 'shot-mini-qr' }, el('i'), el('i'), el('i'), el('i'), el('i'), el('i'), el('i'), el('i'), el('i'));
+  const shotMiniQrLogo = el('span', { className: 'shot-mini-qr-logo', id: 'shot-mini-qr-logo' });
+  const shotMiniQrBox = el('span', { className: 'shot-mini-qr', id: 'shot-mini-qr' }, el('i'), el('i'), el('i'), el('i'), el('i'), el('i'), el('i'), el('i'), el('i'), shotMiniQrLogo);
   const shotMiniFooterLabel = el('span', { id: 'shot-mini-footer-lbl', text: 'QR · x.com' });
   const shotMiniFooter = el('div', { className: 'shot-mini-footer', id: 'shot-mini-footer', hidden: true },
     shotMiniFooterLabel,
@@ -1711,7 +1715,8 @@
         shotWatermarkTokens,
         shotWatermarkInput
       ),
-      seg('screenshotWatermarkPos', 'shotWatermarkPos', [['off', 'wmOff'], ['bl', 'wmLeft'], ['bc', 'wmCenter'], ['br', 'wmRight']], { dataKey: 'screenshotWatermarkPos' })
+      seg('screenshotWatermarkPos', 'shotWatermarkPos', [['off', 'wmOff'], ['bl', 'wmLeft'], ['bc', 'wmCenter'], ['br', 'wmRight']], { dataKey: 'screenshotWatermarkPos' }),
+      seg('screenshotQrLogo', 'shotQrLogo', [['auto', 'qrLogoAuto'], ['x', 'X', true], ['twitter', 'Twitter', true], ['none', 'qrLogoNone']], { dataKey: 'screenshotQrLogo' })
     )
   );
 
@@ -1796,6 +1801,15 @@
     shotMiniFooter.style.background = cardBg;
     shotMiniFooter.style.color = textCol;
     shotMiniQrBox.hidden = anon;
+    const qrLogoKind = st.screenshotQrLogo === 'none' ? 'none'
+      : (st.screenshotQrLogo === 'x' || st.screenshotQrLogo === 'twitter') ? st.screenshotQrLogo
+      : (st.restoreTwitterLogo ? 'twitter' : 'x');
+    shotMiniQrLogo.hidden = qrLogoKind === 'none';
+    if (qrLogoKind !== 'none' && shotMiniQrLogo.dataset.logo !== qrLogoKind) {
+      shotMiniQrLogo.dataset.logo = qrLogoKind;
+      const logoPath = (typeof BRAND_LOGO_PATHS !== 'undefined' && BRAND_LOGO_PATHS[qrLogoKind]) || '';
+      shotMiniQrLogo.innerHTML = logoPath ? `<svg viewBox="0 0 24 24"><path fill="${qrLogoKind === 'twitter' ? '#1d9bf0' : '#0f1419'}" d="${logoPath}"/></svg>` : '';
+    }
     shotMiniFooterLabel.textContent = anon ? 'Anonymous · x.com' : 'QR · x.com';
 
     const rawWm = (st.screenshotWatermark || '').trim();
@@ -2628,6 +2642,9 @@
   expandPill.addEventListener('keydown', ev => { if (ev.key === 'Escape') { ev.stopPropagation(); closeSettings(); } });
   editorForm.addEventListener('submit', ev => ev.preventDefault());
 
+  for (const type of ['keydown', 'keypress', 'keyup']) {
+    host.addEventListener(type, ev => ev.stopPropagation());
+  }
   studio.addEventListener('keydown', ev => {
     if (ev.key === 'Escape') {
       ev.stopPropagation();

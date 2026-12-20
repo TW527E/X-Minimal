@@ -71,6 +71,16 @@ async function exercise() {
   check(parseInt(q('.free-card').style.left) > 0, 'free card did not move');
   q('#tool-undo').click();
   check(q('.free-card').style.left === '0px', 'free move undo failed');
+  // Resize tweet card via bottom-right corner handle, then undo back to 100%.
+  const rHandle = q('.free-card .fc-resize');
+  const origCardW = parseInt(q('.free-card').style.width);
+  rHandle.setPointerCapture = () => {};
+  for (const [type, clientX] of [['pointerdown', 200], ['pointermove', 280], ['pointerup', 280]]) {
+    rHandle.dispatchEvent(new PointerEvent(type, {pointerId:1, isPrimary:true, button:0, clientX, clientY:200}));
+  }
+  check(parseInt(q('.free-card').style.width) > origCardW + 30, 'free card corner resize failed');
+  q('#tool-undo').click();
+  check(parseInt(q('.free-card').style.width) === origCardW, 'free card resize undo failed');
   q('[data-part="media"]').click();
   await ready();
   check(q('.free-card img').naturalHeight < card.naturalHeight - 150, 'hidden media retained its space');
@@ -111,6 +121,13 @@ async function exercise() {
     q('#tool-text').value = 'Test';
     stroke(300, 200, 500, 400);
     check(q('.side').inert && !q('#tool-clear').disabled, kind + ' not applied');
+    if (kind === 'rect') {
+      check(!q('#tool-fill').hidden, 'fill toggle hidden for rect');
+      q('#tool-fill').click();
+      check(pixel(canvas, 400, 300) === '239,51,64,255', 'filled rect did not paint interior: ' + pixel(canvas, 400, 300));
+      q('#tool-fill').click();
+      check(pixel(canvas, 400, 300) === original, 'unfilled rect did not restore interior');
+    }
     q('#tool-clear').click();
     check(!q('.side').inert && pixel(canvas, 400, 300) === original, kind + ' clear failed');
   }
@@ -120,6 +137,30 @@ async function exercise() {
   check(pixel(canvas, 150, 300) === '239,51,64,255', 'pen failed');
   q('[data-tool="redact"]').click();
   stroke(500, 400, 300, 200);
+  // Direct drag of the just-drawn blackout box without switching tools moves pixels cleanly.
+  stroke(400, 300, 520, 300);
+  check(pixel(canvas, 320, 300) === '0,221,51,255', 'dragging blackout did not restore old region: ' + pixel(canvas, 320, 300));
+  check(pixel(canvas, 560, 300) === '0,0,0,255', 'dragging blackout did not move to new region: ' + pixel(canvas, 560, 300));
+  // Drag back so existing export assertions check (400, 300), and test delete + undo + redo.
+  stroke(520, 300, 400, 300);
+  check(pixel(canvas, 400, 300) === '0,0,0,255', 'blackout drag back failed');
+  q('#tool-delete').click();
+  check(pixel(canvas, 400, 300) === original, 'delete selected mark failed');
+  q('#tool-undo').click();
+  check(pixel(canvas, 400, 300) === '0,0,0,255', 'undo delete failed');
+  q('#tool-redo').click();
+  check(pixel(canvas, 400, 300) === original, 'redo delete failed');
+  q('#tool-undo').click();
+  check(pixel(canvas, 400, 300) === '0,0,0,255', 'undo redo failed');
+  // Pressing 'n' inside Studio inputs must NOT bubble to document/window shortcuts.
+  let leakedN = 0;
+  const onDocKey = ev => { if (ev.key === 'n') leakedN++; };
+  document.addEventListener('keydown', onDocKey);
+  const wmInp = q('#inp-watermark');
+  wmInp.focus();
+  wmInp.dispatchEvent(new KeyboardEvent('keydown', {key:'n', bubbles:true, composed:true}));
+  document.removeEventListener('keydown', onDocKey);
+  check(leakedN === 0, 'Studio keydown leaked n to document: ' + leakedN);
   post.querySelector('[data-testid="tweetPhoto"] img').remove();
   q('#act-both').click();
   await wait(() => saved && copied, 'export failed');
@@ -132,6 +173,9 @@ async function exercise() {
     const image = draw(output);
     if (blob === copied) check(pixel(image, 0, 0).endsWith(',0'), 'clipboard lost transparency');
     check(pixel(image, 400, 300) === '0,0,0,255', 'redaction missing in ' + blob.type);
+    // Selection handle border at (300, 200) must NOT leak #1d9bf0 blue into exported image.
+    const cornerPx = image.getContext('2d').getImageData(300, 200, 1, 1).data;
+    check(cornerPx[2] < 20 && (blob !== copied || pixel(image, 300, 200) === '0,0,0,255'), 'selection handle leaked into export: ' + [...cornerPx]);
     check(image.getContext('2d').getImageData(150, 300, 1, 1).data[0] > 180, 'pen missing from export');
   }
 
@@ -283,6 +327,46 @@ async function exercise() {
     { x: null, y: null, width: 420, height: 200, manual: false },
   ], { pad: 40, gap: 20, leftOnly: true });
   check(arrangedLeft[0].x === 40 && arrangedLeft[1].x === 40 && arrangedLeft[1].y === 260, 'leftOnly arrangement failed: ' + JSON.stringify(arrangedLeft));
+
+  // socialContext ("... reposted") and non-truncated User-Name release frozen subpixel widths so text never wraps/overlaps.
+  const repostArt = document.createElement('article');
+  repostArt.style.cssText = 'width:480px;font:15px/20px sans-serif';
+  repostArt.innerHTML = `
+    <div style="display:flex;width:480px;align-items:center">
+      <div style="flex:0 0 40px;width:40px;height:16px"></div>
+      <div style="flex:1 0 0px;display:flex">
+        <div style="display:flex;flex:0 1 auto">
+          <a href="/lutonie" style="display:block;white-space:pre-wrap">
+            <span data-testid="socialContext" style="display:flow-root;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:pre-wrap;font-size:13px;font-weight:700;line-height:16px;-webkit-line-clamp:2"><span>Lutonie a5</span> reposted</span>
+          </a>
+        </div>
+      </div>
+    </div>
+    <div data-slot="xds-user-name" style="display:flex;width:fit-content;gap:4px">
+      <div style="display:flex"><span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Author</span></div>
+      <div style="display:flex"><span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">@author</span></div>
+    </div>
+    <div data-testid="tweetText">Body text</div>
+    <footer></footer>
+  `;
+  document.body.append(repostArt);
+  const repostRenderer = createShotRenderer();
+  const copiedRepost = repostRenderer.copyArticle(repostArt, 480, DEFAULT_PARTS, false);
+  repostRenderer.dispose();
+  repostArt.remove();
+  const clonedLink = copiedRepost.node.querySelector('a[href="/lutonie"]');
+  const clonedSc = clonedLink?.querySelector('span');
+  check(clonedLink && clonedLink.style.width === 'auto', 'socialContext parent link width stayed frozen: ' + clonedLink?.style.width);
+  check(clonedSc && clonedSc.style.width === 'auto' && clonedSc.style.height === 'auto', 'socialContext width/height stayed frozen: ' + clonedSc?.getAttribute('style'));
+  check(clonedSc && clonedSc.style.overflow !== 'visible', 'non-nowrap socialContext should not force overflow:visible: ' + clonedSc?.getAttribute('style'));
+
+  // QR SVG center logo renders X, Twitter, or clean QR without logo.
+  const qrX = buildQrSvg('https://x.com/alice/status/1234567890', 'x');
+  const qrTw = buildQrSvg('https://x.com/alice/status/1234567890', 'twitter');
+  const qrNone = buildQrSvg('https://x.com/alice/status/1234567890', 'none');
+  check(qrX && qrX.querySelector('g path')?.getAttribute('fill') === '#0f1419', 'QR X logo missing');
+  check(qrTw && qrTw.querySelector('g path')?.getAttribute('fill') === '#1d9bf0', 'QR Twitter logo missing');
+  check(qrNone && !qrNone.querySelector('g'), 'QR none mode should not render center badge');
 }
 
 test('free layout media, drawing, anonymization, undo and clipboard/download pixels', t => {
@@ -300,6 +384,7 @@ test('free layout media, drawing, anonymization, undo and clipboard/download pix
     const postActionSlot=article=>({actions:article.querySelector('footer')});
     const makePostAction=()=>{const b=document.createElement('button');b.innerHTML='<span class="xm-media-result"></span>';return b;};
     const placePostAction=(article,b,slot)=>slot.actions.append(b);
+    ${source('qrcode')}
     ${source('shot-tools')}
     ${source('screenshot')}
     (${exercise})().then(()=>document.body.textContent='PASS',err=>document.body.textContent=err.stack||String(err));

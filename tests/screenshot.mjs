@@ -56,7 +56,7 @@ function loadScreenshotEnv(themeRGBValue = [255, 255, 255]) {
     crypto: globalThis.crypto,
   };
   runInNewContext(
-    `(function(){\n${source('core')}\n${source('sync')}\n${source('shot-tools')}\n${source('screenshot')}\nthis.__exp={DEFAULTS,SHOT_THEMES,SHOT_THEME_KEYS,SHOT_PRESETS,normalize,applicableSyncValue,hexLuminance,resolveAspectFrame,formatWatermarkText,screenshotFilename,quickShotOptions,shotPalette,shotPoint,shotScale,encodeShot,setSettings:v=>{settings=v;},getSettings:()=>settings};\n}).call(this);`,
+    `(function(){\n${source('core')}\n${source('sync')}\n${source('shot-tools')}\n${source('screenshot')}\nthis.__exp={DEFAULTS,SHOT_THEMES,SHOT_THEME_KEYS,SHOT_PRESETS,normalize,applicableSyncValue,hexLuminance,resolveAspectFrame,formatWatermarkText,screenshotFilename,quickShotOptions,resolveQrLogo,shotPalette,shotPoint,shotScale,encodeShot,setSettings:v=>{settings=v;},getSettings:()=>settings};\n}).call(this);`,
     scope
   );
   return scope.__exp;
@@ -330,7 +330,30 @@ test('settings-ui and screenshot studio expose parity controls and studio enhanc
   for (const id of ['shot-mini-preview', 'shot-detail-acc', 'shot-theme-grid', 'shot-custom-box', 'shot-width-auto', 'shot-reset-defaults']) {
     assert.ok(ui.includes(id), `settings-ui missing #${id}`);
   }
-  for (const id of ['btn-save-quick', 'btn-load-quick', 'preset-bar', 'custom-theme-box', 'aspect-seg', 'scale-seg', 'format-seg', 'inp-watermark', 'btn-free-mode', 'btn-snap-grid', 'btn-align-left', 'load-more-posts', 'zoom-fit', 'zoom-100', 'dim-pill']) {
+  for (const id of ['btn-save-quick', 'btn-load-quick', 'preset-bar', 'custom-theme-box', 'aspect-seg', 'scale-seg', 'format-seg', 'inp-watermark', 'qrlogo-seg', 'btn-free-mode', 'btn-snap-grid', 'btn-align-left', 'load-more-posts', 'zoom-fit', 'zoom-100', 'dim-pill']) {
     assert.ok(shot.includes(id), `screenshot studio missing #${id}`);
   }
+});
+
+test('screenshotQrLogo and restoreTwitterLogo normalize, sync, and resolve auto mode', () => {
+  const { DEFAULTS, normalize, applicableSyncValue, quickShotOptions, resolveQrLogo, setSettings } = loadScreenshotEnv();
+  assert.equal(DEFAULTS.screenshotQrLogo, 'auto');
+  assert.equal(DEFAULTS.restoreTwitterLogo, false);
+  for (const v of ['auto', 'x', 'twitter', 'none']) {
+    assert.equal(normalize({ screenshotQrLogo: v }).screenshotQrLogo, v);
+    assert.equal(applicableSyncValue('screenshotQrLogo', v), true);
+  }
+  assert.equal(normalize({ screenshotQrLogo: 'bogus' }).screenshotQrLogo, 'auto');
+  assert.equal(applicableSyncValue('screenshotQrLogo', 'bogus'), false);
+  assert.equal(applicableSyncValue('restoreTwitterLogo', true), true);
+
+  setSettings(normalize({ restoreTwitterLogo: false, screenshotQrLogo: 'auto' }));
+  assert.equal(resolveQrLogo('auto'), 'x');
+  assert.equal(resolveQrLogo('twitter'), 'twitter');
+  assert.equal(resolveQrLogo('none'), 'none');
+  assert.equal(quickShotOptions(null).qrLogo, 'auto');
+
+  setSettings(normalize({ restoreTwitterLogo: true, screenshotQrLogo: 'auto' }));
+  assert.equal(resolveQrLogo('auto'), 'twitter');
+  assert.equal(resolveQrLogo('x'), 'x');
 });

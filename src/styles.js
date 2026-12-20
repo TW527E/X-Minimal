@@ -40,7 +40,11 @@
     const liveCSS=typeof shadow!=='undefined'&&shadow?.activeElement?.dataset?.key==='customCSS'?shadow.activeElement.value:settings.customCSS;
     customStyle.textContent=settings.enabled?liveCSS:'';
     if(typeof updatePreStyle==='function')updatePreStyle();
+    if(typeof syncTwitterFavicon==='function')syncTwitterFavicon();
   }
+
+  const TWITTER_BIRD_PATH=(typeof BRAND_LOGO_PATHS!=='undefined'&&BRAND_LOGO_PATHS.twitter)||'M23.643 4.937c-.835.37-1.732.62-2.675.733a4.67 4.67 0 0 0 2.048-2.578 9.3 9.3 0 0 1-2.958 1.13 4.66 4.66 0 0 0-7.938 4.25 13.229 13.229 0 0 1-9.602-4.868c-.4.69-.63 1.49-.63 2.342A4.66 4.66 0 0 0 3.96 9.824a4.647 4.647 0 0 1-2.11-.583v.06a4.66 4.66 0 0 0 3.737 4.568 4.692 4.692 0 0 1-2.104.08 4.661 4.661 0 0 0 4.352 3.234 9.348 9.348 0 0 1-5.786 1.995c-.376 0-.747-.022-1.112-.065a13.175 13.175 0 0 0 7.14 2.093c8.57 0 13.255-7.098 13.255-13.254 0-.2-.005-.402-.014-.602a9.47 9.47 0 0 0 2.323-2.41z';
+  const TWITTER_BIRD_MASK=`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="black" d="${TWITTER_BIRD_PATH}"/></svg>`)}")`;
 
   const ENABLED='html[data-xm-enabled="true"]';
   const NATIVE_FIT='html[data-xm-enabled="false"][data-xm-editor-open="true"][data-xm-native-fit="true"]';
@@ -324,6 +328,10 @@
     ${rules('hide-like-count','[data-engagement-action="like"] .x-animated-count-visual,[data-testid="like"] [data-testid="app-text-transition-container"],[data-testid="unlike"] [data-testid="app-text-transition-container"]')}
     ${rules('hide-follow-count','[data-xm-follow-count]')}
     ${rules('hide-logo','[data-xm-logo]')}
+    ${ENABLED}[data-xm-restore-twitter-logo="true"]:not([data-xm-hide-logo="true"]) [data-xm-logo]{display:inline-flex!important;align-items:center!important;justify-content:center!important}
+    ${ENABLED}[data-xm-restore-twitter-logo="true"]:not([data-xm-hide-logo="true"]) [data-xm-logo]>*{display:none!important}
+    ${ENABLED}[data-xm-restore-twitter-logo="true"]:not([data-xm-hide-logo="true"]) [data-xm-logo]::before{content:"";display:block;width:28px;height:28px;flex:none;background:#1d9bf0;mask:${TWITTER_BIRD_MASK} center/contain no-repeat;-webkit-mask:${TWITTER_BIRD_MASK} center/contain no-repeat}
+    ${RAIL}[data-xm-restore-twitter-logo="true"]:not([data-xm-hide-logo="true"]) [data-xm-nav-panel] [data-xm-logo]::before{width:24px;height:24px}
     ${rules('hide-unread','[data-xm-nav] [aria-live],[data-xm-nav] [data-testid="icon-badge"],[data-xm-nav] [aria-hidden="true"]>[class~="pointer-events-none"][class~="absolute"]')}
     ${rules('hide-grok','[data-testid="GrokDrawer"]:not(:has(textarea,[role="textbox"])),[data-testid="grokImgGen"],[data-slot="xds-dock-window"]:not([data-open]):has([data-slot="xds-dock-launcher"]:is([aria-label*="Grok" i],:has([data-icon*="grok" i],use[href*="grok" i]))),[data-xm-grok-dock]:not([data-open]),[data-xm-grok]')}
     ${ENABLED}[data-xm-hide-grok="true"][data-xm-hide-act-grok] :is([data-testid="GrokDrawer"],[data-testid="GrokDrawerHeader"],[data-xm-grok-dock],[data-slot="xds-dock-window"]:has([data-slot="xds-dock-launcher"]:is([aria-label*="Grok" i],:has([data-icon*="grok" i],use[href*="grok" i])))){display:none!important}
