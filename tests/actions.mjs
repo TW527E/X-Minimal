@@ -564,4 +564,17 @@ test('styles.js splitSelectors preserves commas inside :is()/:has() and produces
   assert.ok(res.preStyle.textContent.includes('a[href="/i/grok"]'), 'preStyle hides navHidden items before JS marks them');
   assert.ok(res.preStyle.textContent.includes('main + aside'), 'preStyle covers XDS sidebar hiding');
   assert.ok(!res.style.textContent.includes(':is([aria-label*="Grok" i],html['), 'splitSelectors does not corrupt commas inside :is()/:has()');
+  assert.ok(res.style.textContent.includes('[data-xm-hide-act-bookmark] [data-xm-spread-actions] [data-xm-action-kind="bookmark"]{display:none!important}'), 'styles.js hides any post action kind listed in postActionHidden');
+  assert.ok(res.style.textContent.includes('[data-xm-grok-dock]:not([data-open])'), 'hideGrok hides collapsed Grok dock while allowing post-triggered open state');
+  assert.ok(res.style.textContent.includes('[data-testid="GrokDrawer"]:not(:has(textarea,[role="textbox"]))'), 'hideGrok hides collapsed legacy Grok drawer while allowing post-triggered open state');
+});
+
+test('postActionHidden normalizes, syncs cleanly, and decouples post Grok button from hideGrok', () => {
+  const sync = loadCoreAndSync();
+  const normalized = sync.normalize({ postActionHidden: ['share', 'bookmark', 'share', 'bogus'] });
+  assert.deepEqual([...normalized.postActionHidden], ['bookmark', 'share']);
+  assert.equal(sync.applicableSyncValue('postActionHidden', ['share', 'bookmark']), true);
+  assert.equal(sync.applicableSyncValue('postActionHidden', ['bookmark', 'bookmark']), false);
+  assert.equal(sync.applicableSyncValue('postActionHidden', ['unknown']), false);
+  assert.equal(sync.applicableSyncValue('postActionHidden', []), true);
 });

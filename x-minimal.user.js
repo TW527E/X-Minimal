@@ -5758,7 +5758,7 @@ void main() {
       secSidebar: 'Right Sidebar & Search', hideSidebar: 'Hide Right Trends & Suggestions',
       hideSidebarDesc: 'Gives your timeline more breathing room.',
       rightAlignSidebar: 'Pin to Right Edge', hidePremiumUpsell: 'Hide Premium Upsell',
-      hideGrok: 'Hide Grok', hideChatDrawer: 'Hide Chat Drawer', hideTitleCount: 'Hide Tab Unread Count',
+      hideGrok: 'Hide Grok Drawer', hideChatDrawer: 'Hide Chat Drawer', hideTitleCount: 'Hide Tab Unread Count',
       searchBar: 'Right Search Bar', searchDefault: 'Default', searchTransparent: 'Transparent', searchHidden: 'Hidden',
       secSidebarMat: 'Floating Rails & Popups', floatingSidebars: 'Floating Sidebar Cards',
       floatingSidebarsDesc: 'Turns left & right rails into floating rounded cards.',
@@ -5807,7 +5807,8 @@ void main() {
       tplPreview: 'Preview: {name}',
       historyTitle: 'Download History', historyMore: 'Show More', historyClear: 'Clear History',
       secActionOrder: 'Post Action Bar Order', actionOrderReset: 'Reset Order',
-      actionOrderNote: 'Drag or use arrows to reorder buttons evenly across every post action bar.',
+      actionOrderNote: 'Drag or use arrows to reorder buttons evenly across every post action bar, or click the eye icon to hide/show buttons.',
+      actionHide: 'Hide {name}', actionShow: 'Show {name}',
       actReply: 'Reply', actRepost: 'Repost', actLike: 'Like', actViews: 'Views',
       actBookmark: 'Bookmark', actShare: 'Share', actGrok: 'Grok', actScreenshot: 'Screenshot', actDownload: 'Download',
       dlNoMedia: 'No media in this post',
@@ -5987,7 +5988,7 @@ void main() {
       secSidebar: '右サイドバー・検索', hideSidebar: '右のトレンド・おすすめを非表示',
       hideSidebarDesc: 'タイムラインの表示領域を広く使えます。',
       rightAlignSidebar: '右端に揃える', hidePremiumUpsell: 'Premium案内を非表示',
-      hideGrok: 'Grok非表示', hideChatDrawer: 'チャット浮窓非表示', hideTitleCount: 'タブ未読数非表示',
+      hideGrok: 'Grok浮窓非表示', hideChatDrawer: 'チャット浮窓非表示', hideTitleCount: 'タブ未読数非表示',
       searchBar: '右欄の検索バー', searchDefault: '標準表示', searchTransparent: '透過', searchHidden: '非表示',
       secSidebarMat: 'フローティングとポップアップ', floatingSidebars: 'サイドバーをカード化',
       floatingSidebarsDesc: '左右の欄を角丸フローティングカードにします。',
@@ -6036,7 +6037,8 @@ void main() {
       tplPreview: 'プレビュー：{name}',
       historyTitle: 'ダウンロード履歴', historyMore: 'さらに表示', historyClear: '履歴を空にする',
       secActionOrder: 'アクションバー並び替え', actionOrderReset: '標準順に戻す',
-      actionOrderNote: 'ドラッグまたは矢印でボタン順を自由に変更でき、等間隔に整列します。',
+      actionOrderNote: 'ドラッグまたは矢印でボタン順を変更でき、目のアイコンで各ボタンの表示／非表示を切り替えられます。',
+      actionHide: '{name}を非表示', actionShow: '{name}を表示',
       actReply: '返信', actRepost: 'リポスト', actLike: 'いいね', actViews: '表示',
       actBookmark: 'ブックマーク', actShare: '共有', actGrok: 'Grok', actScreenshot: 'スクショ', actDownload: '保存',
       dlNoMedia: 'このポストにメディアはありません',
@@ -6214,7 +6216,7 @@ void main() {
       secSidebar: '우측 사이드바 및 검색', hideSidebar: '우측 트렌드 및 추천 숨김',
       hideSidebarDesc: '타임라인 공간을 넓게 사용합니다.',
       rightAlignSidebar: '오른쪽 끝에 맞춤', hidePremiumUpsell: 'Premium 안내 숨김',
-      hideGrok: 'Grok 숨김', hideChatDrawer: '채팅 창 숨김', hideTitleCount: '탭 미읽음 수 숨김',
+      hideGrok: 'Grok 창 숨김', hideChatDrawer: '채팅 창 숨김', hideTitleCount: '탭 미읽음 수 숨김',
       searchBar: '우측 검색창', searchDefault: '기본', searchTransparent: '투명', searchHidden: '숨김',
       secSidebarMat: '플로팅 바 및 팝업 재질', floatingSidebars: '플로팅 사이드바 카드',
       floatingSidebarsDesc: '좌우 바를 둥근 플로팅 카드로 표시합니다.',
@@ -6263,7 +6265,8 @@ void main() {
       tplPreview: '미리보기: {name}',
       historyTitle: '다운로드 기록', historyMore: '더 보기', historyClear: '기록 비우기',
       secActionOrder: '작업 버튼 순서 재정렬', actionOrderReset: '기본 순서',
-      actionOrderNote: '드래그하거나 화살표로 버튼 순서를 변경하고 균등 간격으로 정렬합니다.',
+      actionOrderNote: '드래그하거나 화살표로 버튼 순서를 변경하고, 눈 아이콘으로 각 버튼을 숨기거나 표시할 수 있습니다.',
+      actionHide: '{name} 숨기기', actionShow: '{name} 표시',
       actReply: '답글', actRepost: '재게시', actLike: '좋아요', actViews: '조회',
       actBookmark: '북마크', actShare: '공유', actGrok: 'Grok', actScreenshot: '스크린샷', actDownload: '다운로드',
       dlNoMedia: '이 게시물에 미디어가 없습니다',
@@ -6441,7 +6444,7 @@ void main() {
       secSidebar: '右側欄與搜尋列', hideSidebar: '隱藏右側趨勢與推薦欄',
       hideSidebarDesc: '隱藏後可讓時間線擁有更寬敞的空間。',
       rightAlignSidebar: '貼齊視窗右緣', hidePremiumUpsell: '隱藏 Premium 推銷',
-      hideGrok: '隱藏 Grok', hideChatDrawer: '隱藏聊天浮窗', hideTitleCount: '隱藏分頁未讀數',
+      hideGrok: '隱藏 Grok 浮窗', hideChatDrawer: '隱藏聊天浮窗', hideTitleCount: '隱藏分頁未讀數',
       searchBar: '右欄搜尋列', searchDefault: '原生顯示', searchTransparent: '透明背景', searchHidden: '完全隱藏',
       secSidebarMat: '懸浮側欄與浮窗材質', floatingSidebars: '懸浮側欄卡片',
       floatingSidebarsDesc: '將左右兩欄變成浮在背景上的圓角卡片。',
@@ -6490,7 +6493,8 @@ void main() {
       tplPreview: '預覽：{name}',
       historyTitle: '下載紀錄', historyMore: '顯示更多', historyClear: '清空下載紀錄',
       secActionOrder: '貼文操作列按鈕排序', actionOrderReset: '恢復預設順序',
-      actionOrderNote: '可拖曳或點上下箭頭調整所有貼文操作按鈕的排列順序，並自動均分間距。',
+      actionOrderNote: '可拖曳或點上下箭頭調整所有貼文操作按鈕順序並均分間距，或點眼睛圖示直接隱藏／顯示按鈕。',
+      actionHide: '隱藏{name}', actionShow: '顯示{name}',
       actReply: '回覆', actRepost: '轉發', actLike: '喜歡', actViews: '瀏覽',
       actBookmark: '書籤', actShare: '分享', actGrok: 'Grok', actScreenshot: '截圖', actDownload: '下載',
       dlNoMedia: '這則貼文沒有媒體',
@@ -6668,7 +6672,7 @@ void main() {
       secSidebar: '右侧栏与搜索栏', hideSidebar: '隐藏右侧趋势与推荐栏',
       hideSidebarDesc: '隐藏后可让时间线拥有更宽敞的空间。',
       rightAlignSidebar: '贴齐窗口右缘', hidePremiumUpsell: '隐藏 Premium 推广',
-      hideGrok: '隐藏 Grok', hideChatDrawer: '隐藏聊天浮窗', hideTitleCount: '隐藏标签页未读数',
+      hideGrok: '隐藏 Grok 浮窗', hideChatDrawer: '隐藏聊天浮窗', hideTitleCount: '隐藏标签页未读数',
       searchBar: '右栏搜索框', searchDefault: '原生显示', searchTransparent: '透明背景', searchHidden: '完全隐藏',
       secSidebarMat: '悬浮侧栏与浮窗材质', floatingSidebars: '悬浮侧栏卡片',
       floatingSidebarsDesc: '将左右两栏变为浮在背景上的圆角卡片。',
@@ -6717,7 +6721,8 @@ void main() {
       tplPreview: '预览：{name}',
       historyTitle: '下载记录', historyMore: '显示更多', historyClear: '清空下载记录',
       secActionOrder: '帖子操作栏按钮排序', actionOrderReset: '恢复默认顺序',
-      actionOrderNote: '可拖动或点上下箭头调整操作按钮顺序，并自动均匀分配间距。',
+      actionOrderNote: '可拖动或点上下箭头调整操作按钮顺序并均匀分配间距，或点眼睛图标直接隐藏／显示按钮。',
+      actionHide: '隐藏{name}', actionShow: '显示{name}',
       actReply: '回复', actRepost: '转发', actLike: '喜欢', actViews: '浏览',
       actBookmark: '书签', actShare: '分享', actGrok: 'Grok', actScreenshot: '截图', actDownload: '下载',
       dlNoMedia: '这条帖子没有媒体',
@@ -6908,6 +6913,7 @@ void main() {
     rememberVideoVolume: true, balanceVideoAudio: true, mediaDownloadEnabled: true,
     downloadFilenameTemplate: '{handle}_{id}_{index}.{ext}', rightClickSaveOrig: false,
     postActionOrder: ['reply', 'repost', 'like', 'views', 'bookmark', 'share', 'grok', 'screenshot', 'download'],
+    postActionHidden: [],
     postScreenshot: true, screenshotAction: 'copy', screenshotThread: false, screenshotFullText: true, screenshotExcerpt: true, screenshotFooter: false,
     fixupCopy: true, hideNativeCopyLink: false,
     postTimeMode: 'relative', imageGrid: false, skipTco: false,
@@ -6930,7 +6936,7 @@ void main() {
   }
 
   function normalize(value) {
-    const result = { ...DEFAULTS, navHidden: [...DEFAULTS.navHidden], postActionOrder: [...DEFAULTS.postActionOrder], mutedQuotes: [] };
+    const result = { ...DEFAULTS, navHidden: [...DEFAULTS.navHidden], postActionOrder: [...DEFAULTS.postActionOrder], postActionHidden: [...DEFAULTS.postActionHidden], mutedQuotes: [] };
     if (!value || typeof value !== 'object' || Array.isArray(value)) return result;
     for (const [key, fallback] of Object.entries(DEFAULTS)) {
       if (typeof fallback === 'boolean' && typeof value[key] === 'boolean') result[key] = value[key];
@@ -6954,6 +6960,9 @@ void main() {
         } else order.push(item);
       }
       result.postActionOrder = order;
+    }
+    if (Array.isArray(value.postActionHidden)) {
+      result.postActionHidden = DEFAULTS.postActionOrder.filter(item => value.postActionHidden.includes(item));
     }
     if (typeof value.downloadFilenameTemplate === 'string') {
       const template = value.downloadFilenameTemplate.trim().slice(0, 200);
@@ -7281,6 +7290,7 @@ void main() {
     dockRight: 'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm11 0v14',
     collapse: 'M14 6l-6 6 6 6M6 5v14',
     eye: 'M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12Zm9.5-2.75a2.75 2.75 0 1 0 0 5.5 2.75 2.75 0 0 0 0-5.5Z',
+    eyeOff: 'M3 3l18 18M10.6 10.6a2.75 2.75 0 0 0 3.8 3.8M9.9 5.3A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3.3 4.2M6.2 6.8C4 8.5 2.5 12 2.5 12s3.5 6.5 9.5 6.5a9.4 9.4 0 0 0 3.7-.7',
     power: 'M12 3v9m5.6-6.6a8 8 0 1 1-11.2 0',
     chevron: 'M9 6l6 6-6 6',
     sliders: 'M4 7h16M4 17h16M9 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm6 10a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
@@ -7645,17 +7655,20 @@ void main() {
     .act-item:active{cursor:grabbing}
     .act-item[data-dragging=true]{opacity:.45}
     .act-item[data-over=true]{border-color:var(--accent);background:var(--accent-soft)}
+    .act-item[data-hidden=true]{border-style:dashed;background:color-mix(in srgb,var(--surface) 60%,transparent)}
+    .act-item[data-hidden=true] .act-name{color:var(--muted);text-decoration:line-through}
     .act-grip{display:grid;place-items:center;color:var(--muted);width:16px;height:16px;flex:none}
     .act-grip svg{width:14px;height:14px}
     .act-name{flex:1;min-width:0;font-size:12.5px;font-weight:600}
     .act-idx{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:16px;text-align:center}
-    .act-move{
+    .act-move,.act-vis{
       width:24px;height:24px;display:grid;place-items:center;padding:0;
       border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--muted);
     }
-    .act-move:hover:not(:disabled){border-color:var(--accent);color:var(--fg);background:var(--hover)}
+    .act-move:hover:not(:disabled),.act-vis:hover{border-color:var(--accent);color:var(--fg);background:var(--hover)}
+    .act-vis[aria-pressed=true]{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));color:var(--accent);background:var(--accent-soft)}
     .act-move:disabled{opacity:.35;cursor:default}
-    .act-move svg{width:13px;height:13px}
+    .act-move svg,.act-vis svg{width:13px;height:13px}
 
     /* Switch rows */
     .sw-row{display:flex;align-items:center;gap:10px;min-height:40px;padding:8px 12px;cursor:pointer}
@@ -8382,12 +8395,39 @@ void main() {
     reply: 'actReply', repost: 'actRepost', like: 'actLike', views: 'actViews',
     bookmark: 'actBookmark', share: 'actShare', grok: 'actGrok', screenshot: 'actScreenshot', download: 'actDownload',
   };
-  const actionOrderList = el('ol', { id: 'action-order-list', dataset: { searchKey: 'secActionOrder', searchExtra: 'postActionOrder reorder buttons' } });
+  const actionOrderList = el('ol', { id: 'action-order-list', dataset: { searchKey: 'secActionOrder', searchExtra: 'postActionOrder postActionHidden reorder hide buttons' } });
   const actionOrderResetBtn = el('button', { type: 'button', className: 'mini-btn', id: 'action-order-reset', dataset: { lgCursor: 'highlight', lgCursorRadius: '6', i18n: 'actionOrderReset' } });
   actionOrderResetBtn.addEventListener('click', ev => {
     if (!ev.isTrusted) return;
-    commit({ ...settings, postActionOrder: [...DEFAULTS.postActionOrder] });
+    commit({ ...settings, postActionOrder: [...DEFAULTS.postActionOrder], postActionHidden: [] });
   });
+  function isActionHidden(state, kind) {
+    const hidden = Array.isArray(state.postActionHidden) && state.postActionHidden.includes(kind);
+    if (kind === 'views') return !!state.hideViewCount || hidden;
+    if (kind === 'screenshot') return !state.postScreenshot || hidden;
+    if (kind === 'download') return !state.mediaDownloadEnabled || hidden;
+    return hidden;
+  }
+  function toggleActionHidden(kind) {
+    const nextHidden = !isActionHidden(settings, kind);
+    const hiddenSet = new Set(Array.isArray(settings.postActionHidden) ? settings.postActionHidden : []);
+    const next = { ...settings };
+    if (kind === 'views') {
+      next.hideViewCount = nextHidden;
+      hiddenSet.delete('views');
+    } else if (kind === 'screenshot') {
+      next.postScreenshot = !nextHidden;
+      hiddenSet.delete('screenshot');
+    } else if (kind === 'download') {
+      next.mediaDownloadEnabled = !nextHidden;
+      hiddenSet.delete('download');
+    } else {
+      if (nextHidden) hiddenSet.add(kind);
+      else hiddenSet.delete(kind);
+    }
+    next.postActionHidden = DEFAULTS.postActionOrder.filter(k => hiddenSet.has(k));
+    commit(next);
+  }
   let draggedActionKind = '';
   function moveActionOrder(kind, dir) {
     const order = [...(settings.postActionOrder || DEFAULTS.postActionOrder)];
@@ -8396,28 +8436,39 @@ void main() {
     [order[i], order[j]] = [order[j], order[i]];
     commit({ ...settings, postActionOrder: order });
   }
-  function renderActionOrderUI(order) {
+  function renderActionOrderUI(order, state = settings) {
     const list = Array.isArray(order) && order.length ? order : DEFAULTS.postActionOrder;
     const frag = document.createDocumentFragment();
     list.forEach((kind, idx) => {
+      const label = t(ACTION_LABEL_KEY[kind] || kind);
+      const hidden = isActionHidden(state, kind);
+      const visLabel = t(hidden ? 'actionShow' : 'actionHide', { name: label });
+      const visBtn = el('button', {
+        type: 'button', className: 'act-vis',
+        attrs: { 'aria-pressed': String(hidden), 'aria-label': visLabel, title: visLabel },
+        dataset: { lgCursor: 'highlight', lgCursorRadius: '6', actionToggle: kind },
+        html: icon(hidden ? SVG.eyeOff : SVG.eye),
+      });
       const upBtn = el('button', {
         type: 'button', className: 'act-move', disabled: idx === 0,
-        attrs: { 'aria-label': `${t('moveUp')} ${t(ACTION_LABEL_KEY[kind] || kind)}` },
+        attrs: { 'aria-label': `${t('moveUp')} ${label}` },
         dataset: { lgCursor: 'highlight', lgCursorRadius: '6' },
         html: icon(SVG.up),
       });
       const downBtn = el('button', {
         type: 'button', className: 'act-move', disabled: idx === list.length - 1,
-        attrs: { 'aria-label': `${t('moveDown')} ${t(ACTION_LABEL_KEY[kind] || kind)}` },
+        attrs: { 'aria-label': `${t('moveDown')} ${label}` },
         dataset: { lgCursor: 'highlight', lgCursorRadius: '6' },
         html: icon(SVG.down),
       });
+      visBtn.addEventListener('click', ev => { if (ev.isTrusted) toggleActionHidden(kind); });
       upBtn.addEventListener('click', ev => { if (ev.isTrusted) moveActionOrder(kind, -1); });
       downBtn.addEventListener('click', ev => { if (ev.isTrusted) moveActionOrder(kind, 1); });
-      const li = el('li', { className: 'act-item', draggable: true, dataset: { actionKind: kind } },
+      const li = el('li', { className: 'act-item', draggable: true, dataset: { actionKind: kind, hidden: String(hidden) } },
         el('span', { className: 'act-grip', dataset: { lgCursor: 'off' }, html: icon(SVG.grip) }),
         el('span', { className: 'act-idx', text: String(idx + 1) }),
-        el('span', { className: 'act-name', text: t(ACTION_LABEL_KEY[kind] || kind) }),
+        el('span', { className: 'act-name', text: label }),
+        visBtn,
         upBtn,
         downBtn
       );
@@ -9117,7 +9168,7 @@ void main() {
       b.dataset.active = String(Number(b.dataset.widthPreset) === effective.width);
     }
 
-    renderActionOrderUI(effective.postActionOrder);
+    renderActionOrderUI(effective.postActionOrder, effective);
     syncFilterUI();
     $('#experimental-empty').hidden = !!$('#experimental-options').children.length;
     $('#star-prompt').checked = !!starPrompt?.visible();
@@ -9561,6 +9612,8 @@ void main() {
     root.style.setProperty('--xm-sidebar-opacity',settings.sidebarOpacity/100);
     for(const key of ['navRadius','sidebarRadius','timelineRadius','floatingRadius','itemRadius'])root.style.setProperty(`--xm-${key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())}`,`${settings[key]}px`);
     if(Array.isArray(settings.postActionOrder))settings.postActionOrder.forEach((kind,idx)=>root.style.setProperty(`--xm-act-${kind}`,String(idx)));
+    const hiddenActs=new Set(Array.isArray(settings.postActionHidden)?settings.postActionHidden:[]);
+    for(const kind of (typeof DEFAULTS!=='undefined'?DEFAULTS.postActionOrder:['reply','repost','like','views','bookmark','share','grok','screenshot','download']))root.toggleAttribute?.(`data-xm-hide-act-${kind}`,hiddenActs.has(kind));
     wallpaper.style.backgroundImage=shownBackground()?`url(${JSON.stringify(shownBackground())})`:'none';
     wallpaper.style.filter=`brightness(${1-settings.backgroundDim/100})`;
     wallpaper.style.backgroundSize=settings.backgroundFit==='repeat'?'auto':settings.backgroundFit;
@@ -9654,6 +9707,8 @@ void main() {
     ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="screenshot"]{order:var(--xm-act-screenshot,7)!important}
     ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="download"]{order:var(--xm-act-download,8)!important}
     ${ENABLED} [data-xm-spread-actions] > :not([data-xm-actions-tail],[data-xm-action-kind]),${ENABLED} [data-xm-spread-actions] > [data-xm-actions-tail] > :not([data-xm-action-kind]){order:99!important}
+    ${['reply','repost','like','views','bookmark','share','grok','screenshot','download'].map(kind=>`${ENABLED}[data-xm-hide-act-${kind}] [data-xm-spread-actions] [data-xm-action-kind="${kind}"]{display:none!important}`).join('\n    ')}
+    ${ENABLED}[data-xm-hide-act-grok] :is([data-xm-grok-action],article :is(button,[role="button"]):is([data-testid="GrokButton"],[data-testid="grokButton"],[data-engagement-action*="grok" i],[aria-label="Explain this post"],[aria-label="解釋這則貼文"],[aria-label="解释这条帖子"],[aria-label="このポストを説明"],[aria-label="이 게시물 설명"],:has([data-icon*="grok" i],use[href*="grok" i],path[d^="M12.745 20.54"]))){display:none!important}
     .xm-media-download:not([data-xm-native-action]){color:var(--xm-action-muted,var(--xm-reading-muted,var(--xm-muted,#536471)))}.xm-media-download:not([data-xm-native-action],[data-xm-download-empty]):hover{background:rgb(29 155 240 / .1);color:#1d9bf0}.xm-media-download:not([data-xm-native-action]):focus-visible{outline:2px solid currentColor;outline-offset:2px}.xm-media-download:disabled:not([data-xm-download-empty]){cursor:progress;opacity:.65}.xm-media-download[data-xm-download-empty]{opacity:.35;cursor:default}.xm-media-download[data-xm-download-empty] .x-engagement-pill::before{display:none!important}.xm-media-download svg{width:18.75px;height:18.75px;flex:none}.xm-media-result{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
     .xm-media-download[aria-busy] .xm-media-result,.xm-media-download[data-xm-download-error] .xm-media-result,.xm-media-download[data-xm-download-partial] .xm-media-result{width:auto;height:15px;min-width:15px;clip-path:none;overflow:visible;top:0;right:-4px;padding:0 4px;border-radius:999px;background:#1d9bf0;color:#fff;font:600 10px/15px system-ui,sans-serif;text-align:center;pointer-events:none;font-variant-numeric:tabular-nums}
     .xm-media-download[data-xm-download-error]{color:#f4212e!important}.xm-media-download[data-xm-download-error] .xm-media-result{background:#f4212e}
@@ -9862,7 +9917,8 @@ void main() {
     ${rules('hide-follow-count','[data-xm-follow-count]')}
     ${rules('hide-logo','[data-xm-logo]')}
     ${rules('hide-unread','[data-xm-nav] [aria-live],[data-xm-nav] [data-testid="icon-badge"],[data-xm-nav] [aria-hidden="true"]>[class~="pointer-events-none"][class~="absolute"]')}
-    ${rules('hide-grok','[data-testid="GrokDrawer"],[data-testid="GrokDrawerHeader"],[data-testid="GrokButton"],[data-testid="grokButton"],[data-testid="grokImgGen"],[data-engagement-action*="grok" i],[data-slot="xds-dock-window"]:has([data-slot="xds-dock-launcher"]:is([aria-label*="Grok" i],:has([data-icon*="grok" i],use[href*="grok" i]))),article :is(button,[role="button"]):is([aria-label="Explain this post"],[aria-label="解釋這則貼文"],[aria-label="解释这条帖子"],[aria-label="このポストを説明"],[aria-label="이 게시물 설명"],:has([data-icon*="grok" i],use[href*="grok" i],path[d^="M12.745 20.54"])),[data-xm-grok],[data-xm-spread-actions] [data-xm-action-kind="grok"]')}
+    ${rules('hide-grok','[data-testid="GrokDrawer"]:not(:has(textarea,[role="textbox"])),[data-testid="grokImgGen"],[data-slot="xds-dock-window"]:not([data-open]):has([data-slot="xds-dock-launcher"]:is([aria-label*="Grok" i],:has([data-icon*="grok" i],use[href*="grok" i]))),[data-xm-grok-dock]:not([data-open]),[data-xm-grok]')}
+    ${ENABLED}[data-xm-hide-grok="true"][data-xm-hide-act-grok] :is([data-testid="GrokDrawer"],[data-testid="GrokDrawerHeader"],[data-xm-grok-dock],[data-slot="xds-dock-window"]:has([data-slot="xds-dock-launcher"]:is([aria-label*="Grok" i],:has([data-icon*="grok" i],use[href*="grok" i])))){display:none!important}
     ${rules('hide-chat-drawer','[data-testid="DMDrawer"],[data-testid="chat-drawer-root"],[data-testid="xchatEmbedDrawer"],[data-slot="xds-dock-window"]:has([data-slot="xds-dock-launcher"]:is([aria-label="Chat"],[aria-label="聊天"],[aria-label="訊息"],[aria-label="消息"],[aria-label="チャット"],[aria-label="채팅"],:has([data-icon^="icon-chat"],use[href^="#icon-chat"]))),[data-xm-chat-dock]')}
     ${rules('hide-search','[data-xm-sidebar] [data-xm-search],[data-xm-sidebar] [data-xm-search-host]')}
     ${rules('transparent-search','[data-xm-search], [data-xm-search-fill], [data-xm-search] [data-slot="xds-combobox-input-group"]','background-color:transparent!important')}
@@ -10252,7 +10308,7 @@ void main() {
     return next||null;
   }
   let paths=new Set(),surfaces=new Set(),dividers=new Set(),postRows=new Set(),adRows=new Set(),headers=new Set(),homeTabs=new Set(),composers=new Set(),composerToolbars=new Set(),feeds=new Set(),columnWraps=new Set(),promptRoots=new Set(),promptBoxes=new Set();
-  let suggestions=new Set(),groks=new Set(),chatDocks=new Set(),premiumUpsells=new Set(),navStacks=new Set();
+  let suggestions=new Set(),groks=new Set(),grokDocks=new Set(),grokActions=new Set(),chatDocks=new Set(),premiumUpsells=new Set(),navStacks=new Set();
   let searchHosts=new Set(),searchPaths=new Set(),searchLists=new Set(),searchSpacers=new Set(),searchBoxes=new Set(),searchAncestors=new Set(),searchFillSet=new Set(),searchMarkSet=new Set();
   let pageGlasses=new Set(),utilityPaths=new Set();
   let markedPrimary=null,markedNav=null,markedSidebar=null,markedTabbar=null,markedNavPanel=null,markedSidebarSurface=null,markedGrid=null,markedShell=null,markedOldMain=null,markedOldShell=null,markedOldHeader=null,markedOldColumns=null,hasEdgeAlign=false;
@@ -11305,12 +11361,33 @@ void main() {
     }
     return control;
   }
-  function markGrok(scope,nav,into=null){
-    if(!settings.enabled||!settings.hideGrok)return;
+  function isPostActionGrok(control){
+    const article=control?.closest?.('article');
+    const bar=article&&findPostActionBar(article);
+    return !!(bar&&bar.contains(control));
+  }
+  function markGrok(scope,nav,into=null,actionInto=null,dockInto=null){
+    const hidePostGrok=Array.isArray(settings.postActionHidden)&&settings.postActionHidden.includes('grok');
+    if(!settings.enabled||(!settings.hideGrok&&!hidePostGrok))return;
     const record=control=>{
+      if(control.closest?.('[data-slot="xds-dock-panel"]'))return;
+      if(isPostActionGrok(control)){
+        if(!hidePostGrok)return;
+        const node=grokTarget(control);
+        if(actionInto){actionInto.add(node);}
+        else{grokActions.add(node);mark(node,'grok-action');}
+        return;
+      }
+      if(!settings.hideGrok)return;
       const node=grokTarget(control);
+      const dock=node.closest?.('[data-slot="xds-dock-window"],[data-slot="xds-dock-item"]');
+      if(dock){
+        if(dockInto)dockInto.add(dock);
+        else{grokDocks.add(dock);mark(dock,'grok-dock');}
+        return;
+      }
       if(into){markControl(node,'grok',into);}
-      else{const dock=node.closest('[data-slot="xds-dock-window"],[data-slot="xds-dock-item"]');const target=node.closest('[data-slot="xds-dock-panel"]')?node:dock||node;groks.add(target);mark(target,'grok');}
+      else{groks.add(node);mark(node,'grok');}
     };
     for(const node of scope.querySelectorAll(scope===document?GROK_DOC_QUERY:GROK_CELL_QUERY)){
       if(node.tagName==='A'){if(isGrokLink(node)&&!nav?.contains(node))record(node);continue;}
@@ -11357,10 +11434,12 @@ void main() {
       guard('cells:prompts',()=>markPrompts(cell));
       guard('cells:suggestions',()=>markSuggestions(cell,{home,peoplePage,primary,sidebar}));
       guard('cells:grok',()=>{
-        const next=new Set();
-        markGrok(cell,nav,next);
+        const next=new Set(),nextActions=new Set();
+        markGrok(cell,nav,next,nextActions);
         for(const el of cell.querySelectorAll('[data-xm-grok]'))if(!next.has(el)){unmark(el,'grok');groks.delete(el);}
         for(const el of next){groks.add(el);mark(el,'grok');}
+        for(const el of cell.querySelectorAll('[data-xm-grok-action]'))if(!nextActions.has(el)){unmark(el,'grok-action');grokActions.delete(el);}
+        for(const el of nextActions){grokActions.add(el);mark(el,'grok-action');}
       });
       guard('cells:reading',()=>scanReading(cell));
       guard('cells:videos',()=>scanVideos(cell));
@@ -12080,20 +12159,22 @@ void main() {
       for(const logo of scope.querySelectorAll(`a:has(${LOGO_ICON}),a[href="/home"][aria-label="X"],header[role="banner"] a[href="/home"]:not([data-testid="AppTabBar_Home_Link"])`))
         if(!nav?.contains(logo)||logo.matches(`a[href="/home"]:not([data-testid="AppTabBar_Home_Link"]):is([aria-label="X"],:has(${LOGO_ICON}))`))mark(logo,'logo');
     });
-    const nextGroks=new Set(),nextChatDocks=new Set();
+    const nextGroks=new Set(),nextGrokDocks=new Set(),nextGrokActions=new Set(),nextChatDocks=new Set();
     guard('grok',()=>{
-      markGrok(document,nav,nextGroks);
+      markGrok(document,nav,nextGroks,nextGrokActions,nextGrokDocks);
       if(settings.enabled&&(settings.hideGrok||settings.hideChatDrawer)){
         for(const dock of document.querySelectorAll('[data-slot="xds-dock-window"],[data-slot="xds-dock-item"]')){
           const launcher=dock.querySelector('[data-slot="xds-dock-launcher"]');if(!launcher)continue;
           const label=launcher.getAttribute('aria-label')||'';
-          if(settings.hideGrok&&(launcher.querySelector(GROK_ICON_SEL)||/grok/i.test(label)))nextGroks.add(dock);
+          if(settings.hideGrok&&(launcher.querySelector(GROK_ICON_SEL)||/grok/i.test(label)))nextGrokDocks.add(dock);
           else if(settings.hideChatDrawer&&(launcher.querySelector('[data-icon^="icon-chat"],use[href^="#icon-chat"]')||/chat|messages|聊天|訊息|消息|チャット|メッセージ/i.test(label)))nextChatDocks.add(dock);
         }
         if(settings.hideChatDrawer)for(const control of document.querySelectorAll('button[aria-label="Chat"],button[aria-label="聊天"],button[aria-label="訊息"]'))if(!control.closest('nav,main'))markControl(control,'chat-dock',nextChatDocks);
       }
     });
     groks=syncMarks(groks,nextGroks,'grok');
+    grokDocks=syncMarks(grokDocks,nextGrokDocks,'grok-dock');
+    grokActions=syncMarks(grokActions,nextGrokActions,'grok-action');
     chatDocks=syncMarks(chatDocks,nextChatDocks,'chat-dock');
     guard('titleCount',()=>syncDocumentTitle());
     if(guard('edgeAlign',()=>alignSidebarEdges(primary,nav),false))guard('navTheme',()=>updateNavTheme(nav));
@@ -13065,6 +13146,15 @@ void main() {
       const legacy=DEFAULTS.postActionOrder.filter(k=>k!=='grok');
       return seen.size===DEFAULTS.postActionOrder.length||(seen.size===legacy.length&&legacy.every(k=>seen.has(k)));
     }
+    if(key==='postActionHidden'){
+      if(!Array.isArray(value))return false;
+      const seen=new Set();
+      for(const item of value){
+        if(!DEFAULTS.postActionOrder.includes(item)||seen.has(item))return false;
+        seen.add(item);
+      }
+      return true;
+    }
     return JSON.stringify(normalize({[key]:value})[key])===JSON.stringify(value);
   }
   function normalizeSyncDocument(value){
@@ -13149,7 +13239,7 @@ void main() {
         // CSS runs on x.com, so another device's stylesheet waits for confirmation here.
         pendingCSS={value:field.value,at:field.at,device:field.device};continue;
       }
-      next[key]=key==='postActionOrder'?normalize({postActionOrder:field.value}).postActionOrder:field.value;applied.push(key);
+      next[key]=key==='postActionOrder'||key==='postActionHidden'?normalize({[key]:field.value})[key]:field.value;applied.push(key);
     }
     if(pendingCSS&&(document.fields.customCSS?.value!==pendingCSS.value||base.customCSS===pendingCSS.value))pendingCSS=null;
     if(JSON.stringify(next)!==JSON.stringify(base)){
@@ -13834,7 +13924,7 @@ void main() {
         if(button.getAttribute('aria-label')!==label)button.setAttribute('aria-label',label);
       }
     }
-    const customOrderNow=()=>settings.enabled&&JSON.stringify(settings.postActionOrder)!==JSON.stringify(DEFAULTS.postActionOrder);
+    const customOrderNow=()=>settings.enabled&&(JSON.stringify(settings.postActionOrder)!==JSON.stringify(DEFAULTS.postActionOrder)||(Array.isArray(settings.postActionHidden)&&settings.postActionHidden.length>0));
     function syncSlotSpread(article,customOrder){
       const slot=postActionSlot(article);
       if(!slot.actions)return;

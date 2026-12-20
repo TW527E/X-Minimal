@@ -458,7 +458,7 @@
         if(button.getAttribute('aria-label')!==label)button.setAttribute('aria-label',label);
       }
     }
-    const customOrderNow=()=>settings.enabled&&JSON.stringify(settings.postActionOrder)!==JSON.stringify(DEFAULTS.postActionOrder);
+    const customOrderNow=()=>settings.enabled&&(JSON.stringify(settings.postActionOrder)!==JSON.stringify(DEFAULTS.postActionOrder)||(Array.isArray(settings.postActionHidden)&&settings.postActionHidden.length>0));
     function syncSlotSpread(article,customOrder){
       const slot=postActionSlot(article);
       if(!slot.actions)return;

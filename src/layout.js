@@ -11,7 +11,7 @@
     return next||null;
   }
   let paths=new Set(),surfaces=new Set(),dividers=new Set(),postRows=new Set(),adRows=new Set(),headers=new Set(),homeTabs=new Set(),composers=new Set(),composerToolbars=new Set(),feeds=new Set(),columnWraps=new Set(),promptRoots=new Set(),promptBoxes=new Set();
-  let suggestions=new Set(),groks=new Set(),chatDocks=new Set(),premiumUpsells=new Set(),navStacks=new Set();
+  let suggestions=new Set(),groks=new Set(),grokDocks=new Set(),grokActions=new Set(),chatDocks=new Set(),premiumUpsells=new Set(),navStacks=new Set();
   let searchHosts=new Set(),searchPaths=new Set(),searchLists=new Set(),searchSpacers=new Set(),searchBoxes=new Set(),searchAncestors=new Set(),searchFillSet=new Set(),searchMarkSet=new Set();
   let pageGlasses=new Set(),utilityPaths=new Set();
   let markedPrimary=null,markedNav=null,markedSidebar=null,markedTabbar=null,markedNavPanel=null,markedSidebarSurface=null,markedGrid=null,markedShell=null,markedOldMain=null,markedOldShell=null,markedOldHeader=null,markedOldColumns=null,hasEdgeAlign=false;
@@ -1064,12 +1064,33 @@
     }
     return control;
   }
-  function markGrok(scope,nav,into=null){
-    if(!settings.enabled||!settings.hideGrok)return;
+  function isPostActionGrok(control){
+    const article=control?.closest?.('article');
+    const bar=article&&findPostActionBar(article);
+    return !!(bar&&bar.contains(control));
+  }
+  function markGrok(scope,nav,into=null,actionInto=null,dockInto=null){
+    const hidePostGrok=Array.isArray(settings.postActionHidden)&&settings.postActionHidden.includes('grok');
+    if(!settings.enabled||(!settings.hideGrok&&!hidePostGrok))return;
     const record=control=>{
+      if(control.closest?.('[data-slot="xds-dock-panel"]'))return;
+      if(isPostActionGrok(control)){
+        if(!hidePostGrok)return;
+        const node=grokTarget(control);
+        if(actionInto){actionInto.add(node);}
+        else{grokActions.add(node);mark(node,'grok-action');}
+        return;
+      }
+      if(!settings.hideGrok)return;
       const node=grokTarget(control);
+      const dock=node.closest?.('[data-slot="xds-dock-window"],[data-slot="xds-dock-item"]');
+      if(dock){
+        if(dockInto)dockInto.add(dock);
+        else{grokDocks.add(dock);mark(dock,'grok-dock');}
+        return;
+      }
       if(into){markControl(node,'grok',into);}
-      else{const dock=node.closest('[data-slot="xds-dock-window"],[data-slot="xds-dock-item"]');const target=node.closest('[data-slot="xds-dock-panel"]')?node:dock||node;groks.add(target);mark(target,'grok');}
+      else{groks.add(node);mark(node,'grok');}
     };
     for(const node of scope.querySelectorAll(scope===document?GROK_DOC_QUERY:GROK_CELL_QUERY)){
       if(node.tagName==='A'){if(isGrokLink(node)&&!nav?.contains(node))record(node);continue;}
@@ -1116,10 +1137,12 @@
       guard('cells:prompts',()=>markPrompts(cell));
       guard('cells:suggestions',()=>markSuggestions(cell,{home,peoplePage,primary,sidebar}));
       guard('cells:grok',()=>{
-        const next=new Set();
-        markGrok(cell,nav,next);
+        const next=new Set(),nextActions=new Set();
+        markGrok(cell,nav,next,nextActions);
         for(const el of cell.querySelectorAll('[data-xm-grok]'))if(!next.has(el)){unmark(el,'grok');groks.delete(el);}
         for(const el of next){groks.add(el);mark(el,'grok');}
+        for(const el of cell.querySelectorAll('[data-xm-grok-action]'))if(!nextActions.has(el)){unmark(el,'grok-action');grokActions.delete(el);}
+        for(const el of nextActions){grokActions.add(el);mark(el,'grok-action');}
       });
       guard('cells:reading',()=>scanReading(cell));
       guard('cells:videos',()=>scanVideos(cell));
@@ -1839,20 +1862,22 @@
       for(const logo of scope.querySelectorAll(`a:has(${LOGO_ICON}),a[href="/home"][aria-label="X"],header[role="banner"] a[href="/home"]:not([data-testid="AppTabBar_Home_Link"])`))
         if(!nav?.contains(logo)||logo.matches(`a[href="/home"]:not([data-testid="AppTabBar_Home_Link"]):is([aria-label="X"],:has(${LOGO_ICON}))`))mark(logo,'logo');
     });
-    const nextGroks=new Set(),nextChatDocks=new Set();
+    const nextGroks=new Set(),nextGrokDocks=new Set(),nextGrokActions=new Set(),nextChatDocks=new Set();
     guard('grok',()=>{
-      markGrok(document,nav,nextGroks);
+      markGrok(document,nav,nextGroks,nextGrokActions,nextGrokDocks);
       if(settings.enabled&&(settings.hideGrok||settings.hideChatDrawer)){
         for(const dock of document.querySelectorAll('[data-slot="xds-dock-window"],[data-slot="xds-dock-item"]')){
           const launcher=dock.querySelector('[data-slot="xds-dock-launcher"]');if(!launcher)continue;
           const label=launcher.getAttribute('aria-label')||'';
-          if(settings.hideGrok&&(launcher.querySelector(GROK_ICON_SEL)||/grok/i.test(label)))nextGroks.add(dock);
+          if(settings.hideGrok&&(launcher.querySelector(GROK_ICON_SEL)||/grok/i.test(label)))nextGrokDocks.add(dock);
           else if(settings.hideChatDrawer&&(launcher.querySelector('[data-icon^="icon-chat"],use[href^="#icon-chat"]')||/chat|messages|聊天|訊息|消息|チャット|メッセージ/i.test(label)))nextChatDocks.add(dock);
         }
         if(settings.hideChatDrawer)for(const control of document.querySelectorAll('button[aria-label="Chat"],button[aria-label="聊天"],button[aria-label="訊息"]'))if(!control.closest('nav,main'))markControl(control,'chat-dock',nextChatDocks);
       }
     });
     groks=syncMarks(groks,nextGroks,'grok');
+    grokDocks=syncMarks(grokDocks,nextGrokDocks,'grok-dock');
+    grokActions=syncMarks(grokActions,nextGrokActions,'grok-action');
     chatDocks=syncMarks(chatDocks,nextChatDocks,'chat-dock');
     guard('titleCount',()=>syncDocumentTitle());
     if(guard('edgeAlign',()=>alignSidebarEdges(primary,nav),false))guard('navTheme',()=>updateNavTheme(nav));

@@ -14,6 +14,15 @@
       const legacy=DEFAULTS.postActionOrder.filter(k=>k!=='grok');
       return seen.size===DEFAULTS.postActionOrder.length||(seen.size===legacy.length&&legacy.every(k=>seen.has(k)));
     }
+    if(key==='postActionHidden'){
+      if(!Array.isArray(value))return false;
+      const seen=new Set();
+      for(const item of value){
+        if(!DEFAULTS.postActionOrder.includes(item)||seen.has(item))return false;
+        seen.add(item);
+      }
+      return true;
+    }
     return JSON.stringify(normalize({[key]:value})[key])===JSON.stringify(value);
   }
   function normalizeSyncDocument(value){
@@ -98,7 +107,7 @@
         // CSS runs on x.com, so another device's stylesheet waits for confirmation here.
         pendingCSS={value:field.value,at:field.at,device:field.device};continue;
       }
-      next[key]=key==='postActionOrder'?normalize({postActionOrder:field.value}).postActionOrder:field.value;applied.push(key);
+      next[key]=key==='postActionOrder'||key==='postActionHidden'?normalize({[key]:field.value})[key]:field.value;applied.push(key);
     }
     if(pendingCSS&&(document.fields.customCSS?.value!==pendingCSS.value||base.customCSS===pendingCSS.value))pendingCSS=null;
     if(JSON.stringify(next)!==JSON.stringify(base)){
