@@ -69,8 +69,6 @@
 
     function settleNav() {
       if (!handle?.enabled || navFrame) return;
-      // Let the pending pointer pick release a departed target before refresh resets the cached hit.
-      window.dispatchEvent(new Event('lg:shift'));
       navFrame = requestAnimationFrame(() => { navFrame = 0; handle?.refresh(); });
     }
 
@@ -136,6 +134,9 @@
 
     function resolve(el) {
       if (!(el instanceof Element)) return null;
+      // Release stale magnetic snap while nav items are sliding; re-snap cleanly once settled.
+      if (root.dataset.xmNavAnimating === 'true' && el.closest('[data-xm-nav-panel]')) return null;
+
       // Never steal focus from editable inputs/textareas or native sliders/selects.
       if (el.closest(TEXT_EDITABLE) || el.closest(NATIVE_ONLY)) return null;
 
@@ -246,9 +247,9 @@
       shown = on;
       handle.setEnabled(on);
       if (!handle.enabled && navFrame) stopTracking();
-      // Pinning, mode changes and instant expansion may not emit a transition.
-      const { xmNavExpanded, xmNavCompact, xmNavAlignLeft, xmFloatingSidebars } = root.dataset;
-      const state = [xmNavExpanded, xmNavCompact, xmNavAlignLeft, xmFloatingSidebars, root.style.getPropertyValue('--xm-nav-expand-x'), root.style.getPropertyValue('--xm-nav-expand-w')].join('|');
+      // Pinning, mode changes, animation start and settle re-pick the hovered target without per-frame lg:shift churn.
+      const { xmNavExpanded, xmNavCompact, xmNavAlignLeft, xmFloatingSidebars, xmNavAnimating } = root.dataset;
+      const state = [xmNavExpanded, xmNavCompact, xmNavAlignLeft, xmFloatingSidebars, xmNavAnimating, root.style.getPropertyValue('--xm-nav-expand-w')].join('|');
       if (state !== navState && !changed) settleNav();
       navState = state;
       const r1 = syncRoot(chat, chatRoot); chat = r1.root; changed ||= r1.changed;

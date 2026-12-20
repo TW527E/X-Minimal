@@ -1784,6 +1784,10 @@
         delete root.dataset.xmEditorAnimate;
         if (booted) { refresh(); starPrompt?.update(); }
       }, 270);
+    } else if (animTimer || root.dataset.xmEditorAnimate) {
+      clearTimeout(animTimer);
+      animTimer = 0;
+      delete root.dataset.xmEditorAnimate;
     }
     if (booted) { refresh(); starPrompt?.update(); }
   }
@@ -1792,7 +1796,8 @@
     if ((side !== 'left' && side !== 'right') || ui.side === side) return;
     ui.side = side;
     saveEditorPrefs();
-    syncEditorViewport(true);
+    // #studio switches edges immediately; snap body padding and floating search in the same frame.
+    syncEditorViewport(false);
     status(side === 'left' ? t('dockLeftMsg') : t('dockRightMsg'));
   }
   $('#dock-left').addEventListener('click', () => setDockSide('left'));

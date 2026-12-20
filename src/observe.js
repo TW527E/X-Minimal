@@ -39,7 +39,7 @@
     return !!parent?.closest('article')&&!(settings.enabled&&(keywordRules.length&&parent.closest(`${POST_TEXT},${POST_NAME}`)||parent.closest('[data-xm-plain-count]')));
   };
   // Nodes this script and the glass library add, and nodes that never change the layout (X's script chunks, tracking frames).
-  const OWN='.lg-surface,.lg-defs,.lg-cursor,[data-xm-download],[data-xm-reveal],[data-xm-count-link],#xm-wallpaper,#xm-style,#xm-pre-style,#xm-custom-style,#xm-settings,#xm-launcher,#xm-picker-box,#xm-shot-studio';
+  const OWN='.lg-surface,.lg-defs,.lg-cursor,.xm-nav-slide,.xm-nav-shadow,.xm-nav-viewport,.xm-nav-mask,.xm-nav-body,.xm-nav-glass-anchor,.xm-nav-glass-edge,[data-xm-download],[data-xm-reveal],[data-xm-count-link],#xm-wallpaper,#xm-style,#xm-pre-style,#xm-custom-style,#xm-settings,#xm-launcher,#xm-picker-box,#xm-shot-studio';
   const inert=node=>node.nodeType!==1?node.nodeType===8:node.matches(OWN)||/^(SCRIPT|IFRAME|NOSCRIPT)$/.test(node.tagName)||node.matches('link[rel~="preload"],link[rel~="modulepreload"],link[rel~="prefetch"]');
   const withoutLibraryClasses=value=>(value||'').split(/\s+/).filter(name=>name&&!name.startsWith('lg-')).sort().join(' ');
   const withoutOwnVariables=value=>(value||'').split(';').map(part=>part.trim()).filter(part=>part&&!/^--(xm|lg)-/.test(part)).join(';');
