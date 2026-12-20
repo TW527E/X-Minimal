@@ -1649,7 +1649,7 @@
     spellcheck: false, autocomplete: 'off',
   });
   shotWatermarkInput.addEventListener('input', () => {
-    const val = Array.from(typeof shotWatermarkInput.value.toWellFormed === 'function' ? shotWatermarkInput.value.toWellFormed() : shotWatermarkInput.value).slice(0, 80).join('');
+    const val = clipWatermark(shotWatermarkInput.value);
     if (shotWatermarkInput.value !== val) shotWatermarkInput.value = val;
     syncScreenshotPreviewUI({ ...settings, screenshotWatermark: val });
   });
@@ -1660,8 +1660,7 @@
         if (!ev.isTrusted) return;
         const start = shotWatermarkInput.selectionStart ?? shotWatermarkInput.value.length;
         const end = shotWatermarkInput.selectionEnd ?? start;
-        const rawNext = shotWatermarkInput.value.slice(0, start) + tok + shotWatermarkInput.value.slice(end);
-        const next = Array.from(typeof rawNext.toWellFormed === 'function' ? rawNext.toWellFormed() : rawNext).slice(0, 80).join('');
+        const next = clipWatermark(shotWatermarkInput.value.slice(0, start) + tok + shotWatermarkInput.value.slice(end));
         shotWatermarkInput.value = next;
         syncScreenshotPreviewUI({ ...settings, screenshotWatermark: next });
         commit({ ...settings, screenshotWatermark: next });

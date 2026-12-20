@@ -180,6 +180,11 @@
     } catch { return ''; }
   }
 
+  function clipWatermark(value, max = 80) {
+    if (typeof value !== 'string') return '';
+    const well = typeof value.toWellFormed === 'function' ? value.toWellFormed() : value.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '\uFFFD');
+    return Array.from(well).slice(0, max).join('');
+  }
   function normalize(value) {
     const result = { ...DEFAULTS, navHidden: [...DEFAULTS.navHidden], postActionOrder: [...DEFAULTS.postActionOrder], postActionHidden: [...DEFAULTS.postActionHidden], mutedQuotes: [] };
     if (!value || typeof value !== 'object' || Array.isArray(value)) return result;
@@ -199,7 +204,7 @@
     for (const colorKey of ['screenshotCustomBg1', 'screenshotCustomBg2']) {
       if (typeof value[colorKey] === 'string' && /^#[0-9a-f]{6}$/i.test(value[colorKey])) result[colorKey] = value[colorKey].toLowerCase();
     }
-    if (typeof value.screenshotWatermark === 'string') result.screenshotWatermark = Array.from(typeof value.screenshotWatermark.toWellFormed === 'function' ? value.screenshotWatermark.toWellFormed() : value.screenshotWatermark).slice(0, 80).join('');
+    if (typeof value.screenshotWatermark === 'string') result.screenshotWatermark = clipWatermark(value.screenshotWatermark);
     if (Array.isArray(value.postActionOrder)) {
       const seen = new Set(), order = [];
       for (const item of value.postActionOrder) {

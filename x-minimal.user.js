@@ -7127,6 +7127,11 @@ void main() {
     } catch { return ''; }
   }
 
+  function clipWatermark(value, max = 80) {
+    if (typeof value !== 'string') return '';
+    const well = typeof value.toWellFormed === 'function' ? value.toWellFormed() : value.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '\uFFFD');
+    return Array.from(well).slice(0, max).join('');
+  }
   function normalize(value) {
     const result = { ...DEFAULTS, navHidden: [...DEFAULTS.navHidden], postActionOrder: [...DEFAULTS.postActionOrder], postActionHidden: [...DEFAULTS.postActionHidden], mutedQuotes: [] };
     if (!value || typeof value !== 'object' || Array.isArray(value)) return result;
@@ -7146,7 +7151,7 @@ void main() {
     for (const colorKey of ['screenshotCustomBg1', 'screenshotCustomBg2']) {
       if (typeof value[colorKey] === 'string' && /^#[0-9a-f]{6}$/i.test(value[colorKey])) result[colorKey] = value[colorKey].toLowerCase();
     }
-    if (typeof value.screenshotWatermark === 'string') result.screenshotWatermark = Array.from(typeof value.screenshotWatermark.toWellFormed === 'function' ? value.screenshotWatermark.toWellFormed() : value.screenshotWatermark).slice(0, 80).join('');
+    if (typeof value.screenshotWatermark === 'string') result.screenshotWatermark = clipWatermark(value.screenshotWatermark);
     if (Array.isArray(value.postActionOrder)) {
       const seen = new Set(), order = [];
       for (const item of value.postActionOrder) {
@@ -9035,7 +9040,7 @@ void main() {
     spellcheck: false, autocomplete: 'off',
   });
   shotWatermarkInput.addEventListener('input', () => {
-    const val = Array.from(typeof shotWatermarkInput.value.toWellFormed === 'function' ? shotWatermarkInput.value.toWellFormed() : shotWatermarkInput.value).slice(0, 80).join('');
+    const val = clipWatermark(shotWatermarkInput.value);
     if (shotWatermarkInput.value !== val) shotWatermarkInput.value = val;
     syncScreenshotPreviewUI({ ...settings, screenshotWatermark: val });
   });
@@ -9046,8 +9051,7 @@ void main() {
         if (!ev.isTrusted) return;
         const start = shotWatermarkInput.selectionStart ?? shotWatermarkInput.value.length;
         const end = shotWatermarkInput.selectionEnd ?? start;
-        const rawNext = shotWatermarkInput.value.slice(0, start) + tok + shotWatermarkInput.value.slice(end);
-        const next = Array.from(typeof rawNext.toWellFormed === 'function' ? rawNext.toWellFormed() : rawNext).slice(0, 80).join('');
+        const next = clipWatermark(shotWatermarkInput.value.slice(0, start) + tok + shotWatermarkInput.value.slice(end));
         shotWatermarkInput.value = next;
         syncScreenshotPreviewUI({ ...settings, screenshotWatermark: next });
         commit({ ...settings, screenshotWatermark: next });
@@ -15092,7 +15096,58 @@ void main() {
   // aspect ratio framing, author anonymization, watermarks, and rendered via SVG foreignObject
   // onto a high-DPI PNG/WebP/JPEG canvas without any external service.
   const SHOT_SKIP=`${OWN_POST_ACTIONS},[data-testid="caret"],:is(button,[role="button"]):has(use[href^="#icon-more-dots-"]),:is(button,[role="button"]):has(use[href="#icon-logo-grok"]),:is(button,[role="button"]):has(svg[data-icon="icon-logo-grok"]),[aria-label*="Grok"],script,style,noscript,template,link,iframe`;
-  const SHOT_IGNORED=/^(--|transition|animation|will-change|cursor|pointer-events|user-select|-webkit-user-select|caret-color|backdrop-filter|-webkit-backdrop-filter|content-visibility|contain-intrinsic|view-transition|touch-action|-webkit-tap-highlight-color|overscroll-behavior|scroll-|inset-|block-size|inline-size|(min|max)-(block|inline)-size|(margin|padding|border|overflow|scroll-padding|scroll-margin)-(block|inline))/;
+  const SHOT_IGNORED=/^(--|transition|animation|will-change|cursor|pointer-events|user-select|-webkit-user-|caret-|backdrop-filter|-webkit-backdrop-filter|content-visibility|contain($|-)|container-|counter-|view-transition|view-timeline|timeline-|trigger-scope|touch-action|-webkit-tap-highlight-color|-webkit-app-region|-webkit-rtl-ordering|-webkit-locale|-webkit-ruby-position|-webkit-text-decorations-in-effect|-webkit-border-(horizontal|vertical)-spacing|overscroll-behavior|overflow-anchor|scroll-|scrollbar-|inset-|block-size|inline-size|(min|max)-(block|inline)-size|(margin|padding|border|overflow|scroll-padding|scroll-margin)-(block|inline)|border-(start|end)-(start|end)-radius|accent-color|anchor-|app-region|window-drag|break-|page$|orphans|widows|speak|field-sizing|frame-sizing|interactivity|interest-delay|interpolate-size|overlay|reading-|resize|print-color-adjust|forced-color-adjust|color-scheme|dynamic-range-limit|margin-trim|offset-|position-(anchor|area|try|visibility)|ruby-|math-|corner-|row-rule-|column-rule-(inset|break|visibility)|rule-overlap|shape-(image|margin|outside))/;
+  const SHOT_SVG_ONLY=/^(?:(?:cx|cy|d|r|rx|ry|x|y)$|fill(?:$|-)|stroke(?:$|-)|flood-|lighting-color|stop-|marker-|clip-rule|color-(?:interpolation|rendering)|dominant-baseline|alignment-baseline|baseline-shift|paint-order|shape-rendering|text-anchor|vector-effect|buffered-rendering)/;
+  const SHOT_SVG_CHILD_KEEP=/^(fill($|-)|stroke($|-)|clip-path|clip-rule|mask|opacity|color|display|visibility|transform($|-)|translate|rotate|scale|filter|mix-blend-mode|paint-order|shape-rendering|vector-effect|text-anchor|dominant-baseline|alignment-baseline|font-|letter-spacing|word-spacing|text-decoration|direction)/;
+  const SHOT_INHERITED_SET=new Set(['color','direction','fill','fill-opacity','fill-rule','font-family','font-feature-settings','font-kerning','font-optical-sizing','font-size','font-stretch','font-style','font-variant-caps','font-variant-ligatures','font-variant-numeric','font-variation-settings','font-weight','hyphens','letter-spacing','line-height','list-style-image','list-style-position','list-style-type','overflow-wrap','quotes','stroke','stroke-dasharray','stroke-dashoffset','stroke-linecap','stroke-linejoin','stroke-miterlimit','stroke-opacity','stroke-width','tab-size','text-align','text-align-last','text-indent','text-rendering','text-shadow','text-transform','visibility','white-space-collapse','text-wrap-mode','word-break','word-spacing','-webkit-font-smoothing','-webkit-text-fill-color','-webkit-text-stroke-width']);
+  const SHOT_UA_OVERRIDE_TAG=/^(a|button|input|textarea|select|pre|code|h[1-6]|table|th|td)$/;
+  const SHOT_NO_PSEUDO_TAG=/^(img|br|hr|input|textarea|canvas|video)$/;
+  const SHOT_DEFAULTS=new Map();
+  let SHOT_META=null;
+  function initShotMeta(style){
+    const props=[],idx=Object.create(null);
+    for(let i=0;i<style.length;i++){
+      const name=style[i];
+      if(SHOT_IGNORED.test(name))continue;
+      idx[name]=props.length;
+      props.push(name);
+    }
+    const html=[],svgChild=[];
+    const inherited=new Uint8Array(props.length);
+    for(let i=0;i<props.length;i++){
+      const name=props[i];
+      if(SHOT_INHERITED_SET.has(name))inherited[i]=1;
+      if(!SHOT_SVG_ONLY.test(name))html.push(i);
+      if(SHOT_SVG_CHILD_KEEP.test(name))svgChild.push(i);
+    }
+    const g=k=>(k in idx?idx[k]:-1);
+    // Gate pairs: [propIdx, gateIdx, skipWhenVal] — skip zero-effect companions when their gate is inactive.
+    const gatePairs=[
+      ['border-top-color','border-top-style','none'],['border-right-color','border-right-style','none'],
+      ['border-bottom-color','border-bottom-style','none'],['border-left-color','border-left-style','none'],
+      ['outline-color','outline-style','none'],['outline-offset','outline-style','none'],
+      ['column-rule-color','column-rule-style','none'],
+      ['text-decoration-color','text-decoration-line','none'],['text-decoration-style','text-decoration-line','none'],['text-decoration-thickness','text-decoration-line','none'],
+      ['text-emphasis-color','text-emphasis-style','none'],['text-emphasis-position','text-emphasis-style','none'],
+      ['-webkit-text-stroke-color','-webkit-text-stroke-width','0px'],
+      ['perspective-origin','perspective','none'],
+    ];
+    const gateByProp=new Int16Array(props.length).fill(-1);
+    const gateSkipVal=new Array(props.length);
+    for(const [p,gate,val] of gatePairs){
+      const pi=g(p),gi=g(gate);
+      if(pi>=0&&gi>=0){gateByProp[pi]=gi;gateSkipVal[pi]=val;}
+    }
+    const widths=SHOT_WIDTHS.map(([w,l])=>[g(w),g(l)]).filter(([w,l])=>w>=0&&l>=0);
+    SHOT_META={
+      props,idx,html,svgChild,all:props.map((_,i)=>i),inherited,gateByProp,gateSkipVal,widths,
+      iColor:g('color'),iBg:g('background-color'),iTextFill:g('-webkit-text-fill-color'),
+      iTrans:g('transform'),iTransl:g('translate'),iRot:g('rotate'),iScale:g('scale'),iTransOrig:g('transform-origin'),
+      iOvX:g('overflow-x'),iOvY:g('overflow-y'),iOvClip:g('overflow-clip-margin'),
+      iFontFamily:g('font-family'),
+    };
+    return SHOT_META;
+  }
   const SHOT_WIDTHS=[...['top','right','bottom','left'].map(side=>[`border-${side}-width`,`border-${side}-style`]),['outline-width','outline-style'],['column-rule-width','column-rule-style']];
   const SHOT_COLUMN=598;
   const SHOT_MIN_COLUMN=420;
@@ -15155,7 +15210,7 @@ void main() {
       walk(rootNode);
       // Primary text may match the sandbox iframe's default rgb(0,0,0) and be omitted by inlineStyle().
       rootNode.style.color=palette.text;
-      rootNode.style.webkitTextFillColor=palette.text;
+      if(rootNode.style.webkitTextFillColor)rootNode.style.webkitTextFillColor=palette.text;
     }
   }
 
@@ -15266,9 +15321,9 @@ void main() {
   }
 
   function createShotRenderer({assets:embedded=new Map(),highlight,signal}={}){
-    const defaults=new Map(),references=new Set(),families=new Set(),pending=[],inFlight=new Map();
+    const references=new Set(),families=new Set(),pending=[],inFlight=new Map();
     const aliases=new Map(),reflow=new Set();
-    let currentAlias=null;
+    let currentAlias=null,lastFontFamily='',gateVals=null,gateSeen=null,gateTick=0;
     function aliasFor(key){
       if(!aliases.has(key)){
         const index=aliases.size,code=index<26?String.fromCharCode(65+index):String(index+1);
@@ -15281,7 +15336,7 @@ void main() {
     let sandbox=null,skipNode=null,anonymizing=false;
     function defaultStyle(element,pseudo){
       const namespace=pseudo?document.documentElement.namespaceURI:element.namespaceURI,name=pseudo?'span':element.localName,key=`${namespace} ${name}`;
-      if(defaults.has(key))return defaults.get(key);
+      if(SHOT_DEFAULTS.has(key))return SHOT_DEFAULTS.get(key);
       if(!sandbox){
         sandbox=document.createElement('iframe');sandbox.setAttribute('aria-hidden','true');sandbox.tabIndex=-1;
         sandbox.style.cssText='position:fixed;left:-10000px;top:0;width:600px;height:400px;border:0;visibility:hidden';
@@ -15291,22 +15346,70 @@ void main() {
       let host=doc.body;
       if(namespace===SVG_NS&&name!=='svg'){host=doc.createElementNS(SVG_NS,'svg');doc.body.append(host);}
       host.append(probe);
-      const style=sandbox.contentWindow.getComputedStyle(probe),values=Object.create(null);
-      for(let i=0;i<style.length;i++)values[style[i]]=style.getPropertyValue(style[i]);
-      (host===doc.body?probe:host).remove();defaults.set(key,values);return values;
+      const style=sandbox.contentWindow.getComputedStyle(probe);
+      const meta=SHOT_META||initShotMeta(style);
+      const values=new Array(meta.props.length);
+      for(let i=0;i<meta.props.length;i++)values[i]=style.getPropertyValue(meta.props[i]);
+      (host===doc.body?probe:host).remove();SHOT_DEFAULTS.set(key,values);return values;
     }
-    function inlineStyle(style,base,parent){
+    function inlineStyle(style,base,parentVals,element,pseudo){
+      const meta=SHOT_META||initShotMeta(style);
+      const {props,inherited,gateByProp,gateSkipVal,widths,iColor,iBg,iTextFill,iTrans,iTransl,iRot,iScale,iTransOrig,iOvX,iOvY,iOvClip,iFontFamily}=meta;
+      const isSvg=!pseudo&&element.namespaceURI===SVG_NS;
+      const isSvgChild=isSvg&&element.localName!=='svg';
+      const indices=isSvg?(isSvgChild?meta.svgChild:meta.all):meta.html;
+      const inheritSafe=!pseudo&&!isSvgChild&&!SHOT_UA_OVERRIDE_TAG.test(element.localName);
+      const needVals=!pseudo&&!!element.firstElementChild;
+      const vals=needVals?new Array(props.length):null;
+      if(!gateVals){gateVals=new Array(props.length);gateSeen=new Uint32Array(props.length);}
+      const tick=++gateTick;
+      const gateVal=gi=>{
+        if(gateSeen[gi]!==tick){gateVals[gi]=style.getPropertyValue(props[gi]);gateSeen[gi]=tick;}
+        return gateVals[gi];
+      };
+      // Read the tiny set of gate values once so zero-effect companions can be skipped BEFORE calling getPropertyValue() on them.
+      const colorVal=iColor>=0?style.getPropertyValue(props[iColor]):'';
+      const bgVal=!isSvgChild&&iBg>=0?style.getPropertyValue(props[iBg]):'';
+      const hasBg=!!bgVal&&bgVal!=='rgba(0, 0, 0, 0)'&&bgVal!=='transparent';
+      const transVal=iTrans>=0?style.getPropertyValue(props[iTrans]):'none';
+      const noTransform=iTransOrig>=0&&transVal==='none'
+        &&(iTransl<0||style.getPropertyValue(props[iTransl])==='none')
+        &&(iRot<0||style.getPropertyValue(props[iRot])==='none')
+        &&(iScale<0||style.getPropertyValue(props[iScale])==='none');
+      const noClipMargin=!isSvgChild&&iOvClip>=0&&style.getPropertyValue(props[iOvX])!=='clip'&&style.getPropertyValue(props[iOvY])!=='clip';
       const out=[];
-      for(let i=0;i<style.length;i++){
-        const name=style[i];
-        if(SHOT_IGNORED.test(name))continue;
-        const value=style.getPropertyValue(name);
-        if(value===base[name]&&(!parent||value===parent.getPropertyValue(name)))continue;
-        out.push(`${name}:${value}`);
+      for(let k=0;k<indices.length;k++){
+        const i=indices[k];
+        const gi=gateByProp[i];
+        if(gi>=0&&gateVal(gi)===gateSkipVal[i])continue;
+        if(i===iTransOrig&&noTransform)continue;
+        if(i===iOvClip&&noClipMargin)continue;
+        const value=i===iColor?colorVal:i===iBg?bgVal:i===iTrans?transVal:style.getPropertyValue(props[i]);
+        if(vals&&inherited[i])vals[i]=value;
+        if(i===iTextFill&&iColor>=0&&value===colorVal&&(!parentVals||parentVals[iTextFill]===parentVals[iColor]))continue;
+        if(inherited[i]){
+          const pv=parentVals?parentVals[i]:undefined;
+          if(pv!==undefined){
+            if(inheritSafe?(value===pv&&!(i===iColor&&hasBg)):(value===pv&&value===base[i]))continue;
+          }else if(value===base[i])continue;
+        }else if(value===base[i]&&!(i===iBg&&hasBg))continue;
+        out.push(`${props[i]}:${value}`);
       }
-      for(const [width,line] of SHOT_WIDTHS)if(style.getPropertyValue(line)!=='none')out.push(`${width}:${style.getPropertyValue(width)}`);
-      for(const family of style.fontFamily.split(','))families.add(family.trim().replace(/^["']|["']$/g,'').toLowerCase());
-      return out.join(';');
+      if(!isSvgChild){
+        for(const [wi,li] of widths){
+          const lv=gateVal(li);
+          if(lv&&lv!=='none'){
+            const wv=style.getPropertyValue(props[wi]);
+            if(wv===base[wi])out.push(`${props[wi]}:${wv}`);
+          }
+        }
+      }
+      const ff=vals&&iFontFamily>=0&&vals[iFontFamily]?vals[iFontFamily]:style.fontFamily;
+      if(ff&&ff!==lastFontFamily){
+        lastFontFamily=ff;
+        noteFamily(ff);
+      }
+      return {text:out.join(';'),vals};
     }
     function embed(url){
       if(!url||url.startsWith('data:'))return Promise.resolve(url||'');
@@ -15344,11 +15447,12 @@ void main() {
       copy.setAttribute('src',BLANK_IMAGE);
       pending.push(embed(url).then(data=>{if(data)copy.setAttribute('src',data);}));
     }
-    function pseudo(element,which,parent){
+    function pseudo(element,which,parentVals){
+      if(element.namespaceURI===SVG_NS||SHOT_NO_PSEUDO_TAG.test(element.localName))return null;
       const style=getComputedStyle(element,which),content=style.content;
       if(!content||content==='none'||content==='normal'||style.display==='none')return null;
       const span=document.createElement('span');
-      span.setAttribute('style',inlineStyle(style,defaultStyle(element,true),parent));
+      span.setAttribute('style',inlineStyle(style,defaultStyle(element,true),parentVals,element,true).text);
       const text=content.match(/^"((?:[^"\\]|\\.)*)"$/)?.[1];
       if(text)span.textContent=text.replace(/\\(.)/g,'$1');
       if(anonymizing&&(/profile_images/.test(span.style.backgroundImage)||element.closest(POST_NAME)))return null;
@@ -15418,7 +15522,7 @@ void main() {
             if(name==='a'&&attribute.name==='href')continue;
             try{copy.setAttributeNS(attribute.namespaceURI,attribute.name,attribute.value);}catch{}
           }
-          let inline=inlineStyle(style,defaultStyle(node),parent);
+          let inline=inlineStyle(style,defaultStyle(node),parent,node,false).text;
           if(nextAnon&&!nextAnon.inTime)inline+=';width:auto;max-width:none;min-width:0;height:auto';
           copy.setAttribute('style',inline);
           if(nextAnon&&!nextAnon.inTime){
@@ -15435,7 +15539,7 @@ void main() {
       if(name==='video'||name==='canvas'){
         if(anonymizing&&isAvatarImage(node)){
           copy=document.createElement('img');
-          copy.setAttribute('style',`${inlineStyle(style,defaultStyle(node),parent)};object-fit:cover;opacity:1`);
+          copy.setAttribute('style',`${inlineStyle(style,defaultStyle(node),parent,node,false).text};object-fit:cover;opacity:1`);
           copy.src=(nextAnon?.alias||nextScopeAlias||currentAlias).avatar;
           copy.alt='';
           return copy;
@@ -15444,7 +15548,7 @@ void main() {
         let source=name==='video'?node.poster:'';
         if(name==='canvas')try{source=node.toDataURL();}catch{}
         if(!source)source=node.closest('[data-testid="videoPlayer"]')?.querySelector('img')?.currentSrc||'';
-        copy.setAttribute('style',`${inlineStyle(style,defaultStyle(node),parent)};object-fit:${style.objectFit==='fill'?'cover':style.objectFit}`);
+        copy.setAttribute('style',`${inlineStyle(style,defaultStyle(node),parent,node,false).text};object-fit:${style.objectFit==='fill'?'cover':style.objectFit}`);
         setImage(copy,source);return copy;
       }
       copy=document.createElementNS(node.namespaceURI,name);
@@ -15457,7 +15561,8 @@ void main() {
         const target=(node.getAttribute('href')||node.getAttribute('xlink:href')||'').trim();
         if(target.startsWith('#'))references.add(target.slice(1));
       }
-      let inline=inlineStyle(style,defaultStyle(node),parent);
+      const styled=inlineStyle(style,defaultStyle(node),parent,node,false);
+      let inline=styled.text;
       if(anonymizing&&nextAnon&&!nextAnon.inTime){
         if(node.matches(POST_NAME))inline+=';height:auto';
         else if(name==='a'||name==='span'||name==='div')inline+=';width:auto;max-width:none;min-width:0;height:auto';
@@ -15487,14 +15592,14 @@ void main() {
         pending.push(embed(href).then(data=>{copy.setAttribute('href',data||BLANK_IMAGE);copy.removeAttribute('xlink:href');}));
       }
       if(name==='input'||name==='textarea')copy.setAttribute('value',node.value);
-      const before=pseudo(node,'::before',style);if(before)copy.append(before);
+      const before=pseudo(node,'::before',styled.vals);if(before)copy.append(before);
       const shift=node.scrollLeft||node.scrollTop?`${-node.scrollLeft}px ${-node.scrollTop}px`:'';
       for(const child of node.childNodes){
-        const part=clone(child,style,nextAnon,nextScopeAlias);if(!part)continue;
+        const part=clone(child,styled.vals,nextAnon,nextScopeAlias);if(!part)continue;
         if(shift&&part.nodeType===Node.ELEMENT_NODE)part.style.translate=shift;
         copy.append(part);
       }
-      const after=pseudo(node,'::after',style);if(after)copy.append(after);
+      const after=pseudo(node,'::after',styled.vals);if(after)copy.append(after);
       return copy;
     }
     async function fontFaces(){
@@ -16941,31 +17046,18 @@ void main() {
             resetFreePreview();syncStudioUI();schedulePreview();
           });
         }
-        for(const b of sRoot.querySelectorAll('#layout-seg button')){
-          b.addEventListener('click',()=>{
-            state.layout=b.dataset.layout;
-            state.freePreview=false;
-            syncStudioUI();schedulePreview();
-          });
-        }
-        for(const b of sRoot.querySelectorAll('#excerpt-seg button')){
-          b.addEventListener('click',()=>{state.excerptMark=b.dataset.excerpt==='mark';syncStudioUI();schedulePreview();});
-        }
-        for(const b of sRoot.querySelectorAll('#aspect-seg button')){
-          b.addEventListener('click',()=>{state.aspect=b.dataset.aspect;syncStudioUI();schedulePreview();});
-        }
-        for(const b of sRoot.querySelectorAll('#custom-card-seg button')){
-          b.addEventListener('click',()=>{state.customCard=b.dataset.ccard;syncStudioUI();schedulePreview();});
-        }
-        for(const b of sRoot.querySelectorAll('#scale-seg button')){
-          b.addEventListener('click',()=>{state.scale=Number(b.dataset.scale);syncStudioUI();schedulePreview();});
-        }
-        for(const b of sRoot.querySelectorAll('#format-seg button')){
-          b.addEventListener('click',()=>{state.format=b.dataset.format;syncStudioUI();});
-        }
-        for(const b of sRoot.querySelectorAll('#wmpos-seg button')){
-          b.addEventListener('click',()=>{state.watermarkPos=b.dataset.wmpos;syncStudioUI();schedulePreview();});
-        }
+        const bindSeg=(id,onPick,redraw=true)=>{
+          for(const b of sRoot.querySelectorAll(`#${id} button`)){
+            b.addEventListener('click',()=>{onPick(b);syncStudioUI();if(redraw)schedulePreview();});
+          }
+        };
+        bindSeg('layout-seg',b=>{state.layout=b.dataset.layout;state.freePreview=false;});
+        bindSeg('excerpt-seg',b=>{state.excerptMark=b.dataset.excerpt==='mark';});
+        bindSeg('aspect-seg',b=>{state.aspect=b.dataset.aspect;});
+        bindSeg('custom-card-seg',b=>{state.customCard=b.dataset.ccard;});
+        bindSeg('scale-seg',b=>{state.scale=Number(b.dataset.scale);});
+        bindSeg('format-seg',b=>{state.format=b.dataset.format;},false);
+        bindSeg('wmpos-seg',b=>{state.watermarkPos=b.dataset.wmpos;});
         for(const b of sRoot.querySelectorAll('[data-stage-bg]')){
           b.addEventListener('click',()=>{
             state.stageBg=b.dataset.stageBg;
@@ -16979,7 +17071,7 @@ void main() {
         q('#sl-angle').addEventListener('input',ev=>{state.customAngle=Number(ev.target.value);q('#out-angle').textContent=`${state.customAngle}°`;refreshCustomSwatch();schedulePreview();});
         q('#inp-watermark').addEventListener('input',ev=>{
           const raw=ev.target.value;
-          state.watermark=Array.from(typeof raw.toWellFormed==='function'?raw.toWellFormed():raw).slice(0,80).join('');
+          state.watermark=typeof clipWatermark==='function'?clipWatermark(raw):Array.from(typeof raw.toWellFormed==='function'?raw.toWellFormed():raw).slice(0,80).join('');
           if(ev.target.value!==state.watermark)ev.target.value=state.watermark;
           schedulePreview();
         });
