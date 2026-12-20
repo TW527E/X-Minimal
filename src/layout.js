@@ -407,6 +407,24 @@
     const quote=element.closest(QUOTE_FRAME);
     return !quote||!article.contains(quote);
   }
+  const ACTION_BAR_MARKER='[data-engagement-action],[data-testid="reply"],[data-testid="retweet"],[data-testid="unretweet"],[data-testid="like"],[data-testid="unlike"]';
+  const ACTION_BAR_FALLBACK='[data-testid="bookmark"],[data-testid="removeBookmark"],[data-testid="share"],a[href$="/analytics"]';
+  function findPostActionBar(article){
+    if(!article)return null;
+    const hasOwn=(root,sel)=>[...root.querySelectorAll(sel)].some(el=>ownsPostContent(article,el));
+    const groups=[...article.querySelectorAll('[role="group"]')].filter(group=>ownsPostContent(article,group)&&!group.querySelector('[role="slider"]'));
+    const marked=groups.find(group=>hasOwn(group,ACTION_BAR_MARKER));
+    if(marked)return marked;
+    // XDS omits role="group" on zero-engagement action bars (0 replies/reposts/likes).
+    const anchor=[...article.querySelectorAll(ACTION_BAR_MARKER)].find(el=>ownsPostContent(article,el));
+    if(anchor){
+      for(let bar=anchor.parentElement;bar&&bar!==article;bar=bar.parentElement){
+        if(!ownsPostContent(article,bar)||bar.querySelector('[role="slider"]')||bar.querySelector(POST_TEXT))continue;
+        if(bar.children.length>=2&&[...bar.querySelectorAll('button,[role="button"],a')].filter(el=>ownsPostContent(article,el)).length>=2)return bar;
+      }
+    }
+    return groups.find(group=>hasOwn(group,ACTION_BAR_FALLBACK))||null;
+  }
   const SHARE_MENU='[role="menu"],[data-slot="xds-menu-content"]';
   const LOGO_ICON='svg[data-icon="icon-logo-x"],use[href$="icon-logo-x"]';
   const COPY_LINK=/^(copy (?:post )?link|copy link to (?:post|tweet)|複製(?:貼文)?連[結接]|复制(?:帖子)?链接|リンクをコピー|ポストのリンクをコピー)$/i;
@@ -1013,16 +1031,35 @@
       }
     }
   }
-  const GROK_ICON_SEL='[data-icon*="grok" i],use[href*="grok" i],use[xlink\\:href*="grok" i],path[d^="M12.745 20.54"]';
-  const GROK_CTRL_SEL='[data-testid="GrokButton"],[data-testid="grokButton"],[data-testid="grokImgGen"],[data-engagement-action*="grok" i],:is(button,[role="button"])[aria-label*="grok" i],:is(button,[role="button"])[aria-label="Explain this post"],:is(button,[role="button"])[aria-label="解釋這則貼文"]';
-  const GROK_LINKS='a[href="/i/grok"],a[href="/i/ai"],a[href^="https://x.com/i/grok"],a[href^="https://x.com/i/ai"],a[href^="https://twitter.com/i/grok"],a[href^="https://twitter.com/i/ai"]';
-  const GROK_CELL_QUERY=`${GROK_ICON_SEL},${GROK_CTRL_SEL},${GROK_LINKS}`;
-  const GROK_DOC_QUERY=`${GROK_ICON_SEL},${GROK_CTRL_SEL},article ${GROK_LINKS},[data-testid="tweet"] ${GROK_LINKS}`;
+  const GROK_ICON_SEL='[data-icon*="grok" i],use[href*="grok" i],use[*|href*="grok" i],path[d^="M12.745 20.54"]';
+  const GROK_CTRL_SEL='[data-testid="GrokButton"],[data-testid="grokButton"],[data-testid="grokImgGen"],[data-engagement-action*="grok" i],:is(button,[role="button"])[aria-label="Explain this post"],:is(button,[role="button"])[aria-label="解釋這則貼文"],:is(button,[role="button"])[aria-label="解释这条帖子"],:is(button,[role="button"])[aria-label="このポストを説明"],:is(button,[role="button"])[aria-label="이 게시물 설명"]';
+  const GROK_ARIA_QUERY=':is(button,[role="button"])[aria-label*="grok" i]';
+  const GROK_NON_ACTION_ARIA=/(?:^|\s)@[\w-]*grok|^(?:(?:follow|following|unfollow|subscribe|subscribed|unsubscribe|notify|notifications|mute|unmute|block|unblock|more actions|profile)\b|跟隨|追蹤|取消跟隨|取消追蹤|訂閱|通知|靜音|封鎖|关注|取消关注|订阅|静音|屏蔽|フォロー|팔로우)/i;
+  const GROK_LINKS='a[href^="/i/grok"],a[href^="/i/ai"],a[href^="https://x.com/i/grok"],a[href^="https://x.com/i/ai"],a[href^="https://twitter.com/i/grok"],a[href^="https://twitter.com/i/ai"]';
+  const GROK_CELL_QUERY=`${GROK_ICON_SEL},${GROK_CTRL_SEL},${GROK_ARIA_QUERY},${GROK_LINKS}`;
+  const GROK_DOC_QUERY=`${GROK_ICON_SEL},${GROK_CTRL_SEL},${GROK_ARIA_QUERY},:is(article,[data-testid="tweet"]) :is(${GROK_LINKS})`;
+  function isGrokLink(node){return node?.tagName==='A'&&['/i/grok','/i/ai'].includes(xPath(node));}
+  function isGrokAriaControl(node){
+    if(!node?.matches?.(GROK_ARIA_QUERY))return false;
+    const tid=node.getAttribute('data-testid')||'';
+    if(/-(?:follow|unfollow)$/i.test(tid))return false;
+    const label=(node.getAttribute('aria-label')||'').trim();
+    return /\bgrok\b/i.test(label)&&!GROK_NON_ACTION_ARIA.test(label);
+  }
+  function isGrokElement(node){
+    if(!node)return false;
+    if(node.matches?.(GROK_ICON_SEL)||node.querySelector?.(GROK_ICON_SEL))return true;
+    if(node.matches?.(GROK_CTRL_SEL)||node.querySelector?.(GROK_CTRL_SEL))return true;
+    if(isGrokAriaControl(node)||[...(node.querySelectorAll?.(GROK_ARIA_QUERY)||[])].some(isGrokAriaControl))return true;
+    if(isGrokLink(node)||[...(node.querySelectorAll?.(GROK_LINKS)||[])].some(isGrokLink))return true;
+    return false;
+  }
   function grokTarget(control){
-    const group=control.closest('[role="group"]');
-    if(group&&group.closest('article')){
+    const article=control.closest('article');
+    const bar=article&&findPostActionBar(article);
+    if(bar&&bar.contains(control)){
       let slot=control;
-      while(slot.parentElement&&slot.parentElement!==group&&!slot.parentElement.hasAttribute('data-xm-actions-tail'))slot=slot.parentElement;
+      while(slot.parentElement&&slot.parentElement!==bar&&!slot.parentElement.hasAttribute('data-xm-actions-tail'))slot=slot.parentElement;
       if(slot.parentElement&&slot.querySelectorAll('button,[role="button"],a').length===1)return slot;
     }
     return control;
@@ -1035,8 +1072,9 @@
       else{const dock=node.closest('[data-slot="xds-dock-window"],[data-slot="xds-dock-item"]');const target=node.closest('[data-slot="xds-dock-panel"]')?node:dock||node;groks.add(target);mark(target,'grok');}
     };
     for(const node of scope.querySelectorAll(scope===document?GROK_DOC_QUERY:GROK_CELL_QUERY)){
-      if(node.tagName==='A'){if(['/i/grok','/i/ai'].includes(xPath(node)))record(node);continue;}
+      if(node.tagName==='A'){if(isGrokLink(node)&&!nav?.contains(node))record(node);continue;}
       if(node.matches(GROK_CTRL_SEL)){if(!nav?.contains(node))record(node);continue;}
+      if(node.matches(GROK_ARIA_QUERY)){if(isGrokAriaControl(node)&&!nav?.contains(node))record(node);continue;}
       const control=node.closest('button,a,[role="button"]');if(control&&!nav?.contains(control))record(control);
     }
   }
@@ -1076,7 +1114,12 @@
     for(const cell of cells){
       guard('cells:prompts',()=>markPrompts(cell));
       guard('cells:suggestions',()=>markSuggestions(cell,{home,peoplePage,primary,sidebar}));
-      guard('cells:grok',()=>markGrok(cell,nav));
+      guard('cells:grok',()=>{
+        const next=new Set();
+        markGrok(cell,nav,next);
+        for(const el of cell.querySelectorAll('[data-xm-grok]'))if(!next.has(el)){unmark(el,'grok');groks.delete(el);}
+        for(const el of next){groks.add(el);mark(el,'grok');}
+      });
       guard('cells:reading',()=>scanReading(cell));
       guard('cells:videos',()=>scanVideos(cell));
       guard('cells:postTimes',()=>scanPostTimes(cell));
@@ -1761,7 +1804,7 @@
         for(const dock of document.querySelectorAll('[data-slot="xds-dock-window"],[data-slot="xds-dock-item"]')){
           const launcher=dock.querySelector('[data-slot="xds-dock-launcher"]');if(!launcher)continue;
           const label=launcher.getAttribute('aria-label')||'';
-          if(settings.hideGrok&&(launcher.querySelector('[data-icon*="grok"],use[href*="grok"]')||/grok/i.test(label)))nextGroks.add(dock);
+          if(settings.hideGrok&&(launcher.querySelector(GROK_ICON_SEL)||/grok/i.test(label)))nextGroks.add(dock);
           else if(settings.hideChatDrawer&&(launcher.querySelector('[data-icon^="icon-chat"],use[href^="#icon-chat"]')||/chat|messages|聊天|訊息|消息|チャット|メッセージ/i.test(label)))nextChatDocks.add(dock);
         }
         if(settings.hideChatDrawer)for(const control of document.querySelectorAll('button[aria-label="Chat"],button[aria-label="聊天"],button[aria-label="訊息"]'))if(!control.closest('nav,main'))markControl(control,'chat-dock',nextChatDocks);

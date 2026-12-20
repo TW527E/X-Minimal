@@ -1876,6 +1876,7 @@
     localizeRoot(shadow);
     rebuildSearchIndex();
     starPrompt?.relocalize?.();
+    mediaDownloader?.relocalize?.();
     postScreenshot?.relocalize?.();
     if (typeof syncTimelineLiquidUI === 'function') syncTimelineLiquidUI();
     if (typeof syncSidebarLiquidUI === 'function') syncSidebarLiquidUI();

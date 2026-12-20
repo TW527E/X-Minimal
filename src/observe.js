@@ -134,10 +134,12 @@
   window.addEventListener('scroll',syncScrolled,{passive:true,capture:true});
   document.addEventListener('load',event=>guard('event:mediaLoad',()=>{
     if(!settings.enabled||!(settings.mediaDownloadEnabled||settings.imageGrid))return;
-    if(!(event.target instanceof HTMLImageElement&&/(?:pbs\.twimg\.com\/media\/|video_thumb\/)/.test(event.target.src)))return;
-    const cell=event.target.closest(CELL);
+    if(!(event.target instanceof HTMLImageElement&&/^https:\/\/pbs\.twimg\.com\/(?:media\/|(?:ext_tw|amplify|tweet)_video_thumb\/)/.test(event.target.currentSrc||event.target.src)))return;
     const primary=markedPrimary?.isConnected?markedPrimary:document.querySelector('[data-xm-primary]');
-    if(cell&&location.pathname===lastRoute&&primary?.contains(cell))queueCells([cell]);
+    if(!primary||location.pathname!==lastRoute||!primary.contains(event.target))return;
+    const cell=event.target.closest(CELL);
+    if(cell)queueCells([cell]);
+    else if(event.target.closest('article'))schedule();
   }),true);
   if(typeof GM_addValueChangeListener==='function'){
     GM_addValueChangeListener(KEY,(_key,_old,value,remote)=>{if(remote){imageRequest++;const incoming=normalize(value),reset=incoming.liquidTier!==settings.liquidTier,resetSidebar=incoming.sidebarTier!==settings.sidebarTier;if(typeof applyRemoteSettings==='function')applyRemoteSettings(incoming);else settings=incoming;if(reset)liquid?.resetPerformance();if(resetSidebar){for(const effect of sidebarLiquids)effect.controller.resetPerformance();for(const record of interfaceGlass.values())record.controller.resetPerformance();}apply();refresh();updateVideoAudio();syncUI();}});

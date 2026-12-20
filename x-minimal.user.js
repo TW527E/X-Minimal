@@ -5810,6 +5810,7 @@ void main() {
       actionOrderNote: 'Drag or use arrows to reorder buttons evenly across every post action bar.',
       actReply: 'Reply', actRepost: 'Repost', actLike: 'Like', actViews: 'Views',
       actBookmark: 'Bookmark', actShare: 'Share', actGrok: 'Grok', actScreenshot: 'Screenshot', actDownload: 'Download',
+      dlNoMedia: 'No media in this post',
       secScreenshot: 'Post Screenshot', postScreenshot: 'Show Screenshot Button',
       postScreenshotDesc: 'Captures crisp PNGs. Alt+click opens the Advanced Screenshot Studio.',
       screenshotAction: 'Default Click Action', actCopy: 'Copy', actDl: 'Download PNG', actBoth: 'Copy & Download',
@@ -6038,6 +6039,7 @@ void main() {
       actionOrderNote: 'ドラッグまたは矢印でボタン順を自由に変更でき、等間隔に整列します。',
       actReply: '返信', actRepost: 'リポスト', actLike: 'いいね', actViews: '表示',
       actBookmark: 'ブックマーク', actShare: '共有', actGrok: 'Grok', actScreenshot: 'スクショ', actDownload: '保存',
+      dlNoMedia: 'このポストにメディアはありません',
       secScreenshot: 'ポストのスクショ', postScreenshot: 'スクショボタンを表示',
       postScreenshotDesc: 'PNG保存。Alt+クリックで高度なスクショスタジオを開きます。',
       screenshotAction: 'クリック時の動作', actCopy: 'コピー', actDl: 'PNG保存', actBoth: 'コピー＆保存',
@@ -6264,6 +6266,7 @@ void main() {
       actionOrderNote: '드래그하거나 화살표로 버튼 순서를 변경하고 균등 간격으로 정렬합니다.',
       actReply: '답글', actRepost: '재게시', actLike: '좋아요', actViews: '조회',
       actBookmark: '북마크', actShare: '공유', actGrok: 'Grok', actScreenshot: '스크린샷', actDownload: '다운로드',
+      dlNoMedia: '이 게시물에 미디어가 없습니다',
       secScreenshot: '게시물 스크린샷', postScreenshot: '스크린샷 버튼 표시',
       postScreenshotDesc: 'PNG 캡처. Alt+클릭으로 고급 스크린샷 스튜디오를 엽니다.',
       screenshotAction: '기본 클릭 동작', actCopy: '복사', actDl: 'PNG 저장', actBoth: '복사 및 저장',
@@ -6490,6 +6493,7 @@ void main() {
       actionOrderNote: '可拖曳或點上下箭頭調整所有貼文操作按鈕的排列順序，並自動均分間距。',
       actReply: '回覆', actRepost: '轉發', actLike: '喜歡', actViews: '瀏覽',
       actBookmark: '書籤', actShare: '分享', actGrok: 'Grok', actScreenshot: '截圖', actDownload: '下載',
+      dlNoMedia: '這則貼文沒有媒體',
       secScreenshot: '貼文截圖', postScreenshot: '顯示截圖按鈕',
       postScreenshotDesc: '轉存高畫質 PNG；按住 Alt 點擊開啟進階截圖工作室。',
       screenshotAction: '預設點擊動作', actCopy: '複製', actDl: '下載 PNG', actBoth: '複製並下載',
@@ -6716,6 +6720,7 @@ void main() {
       actionOrderNote: '可拖动或点上下箭头调整操作按钮顺序，并自动均匀分配间距。',
       actReply: '回复', actRepost: '转发', actLike: '喜欢', actViews: '浏览',
       actBookmark: '书签', actShare: '分享', actGrok: 'Grok', actScreenshot: '截图', actDownload: '下载',
+      dlNoMedia: '这条帖子没有媒体',
       secScreenshot: '帖子截图', postScreenshot: '显示截图按钮',
       postScreenshotDesc: '导出高清 PNG；按住 Alt 点击打开高级截图工作室。',
       screenshotAction: '默认点击动作', actCopy: '复制', actDl: '下载 PNG', actBoth: '复制并下载',
@@ -9048,6 +9053,7 @@ void main() {
     localizeRoot(shadow);
     rebuildSearchIndex();
     starPrompt?.relocalize?.();
+    mediaDownloader?.relocalize?.();
     postScreenshot?.relocalize?.();
     if (typeof syncTimelineLiquidUI === 'function') syncTimelineLiquidUI();
     if (typeof syncSidebarLiquidUI === 'function') syncSidebarLiquidUI();
@@ -9607,17 +9613,17 @@ void main() {
     ${ENABLED} [data-xm-spread-actions]{justify-content:space-between!important;align-items:center!important;gap:0!important}
     ${ENABLED} [data-xm-spread-actions] > *,${ENABLED} [data-xm-spread-actions] > [data-xm-actions-tail] > *{flex:0 0 auto!important;margin-inline:0!important;align-self:center!important}
     ${ENABLED} [data-xm-spread-actions] > [data-xm-actions-tail]{display:contents!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="reply"]{order:calc(var(--xm-act-reply,0) * 10)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="repost"]{order:calc(var(--xm-act-repost,1) * 10)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="like"]{order:calc(var(--xm-act-like,2) * 10)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="views"]{order:calc(var(--xm-act-views,3) * 10)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="bookmark"]{order:calc(var(--xm-act-bookmark,4) * 10)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="share"]{order:calc(var(--xm-act-share,5) * 10)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="grok"]{order:calc(var(--xm-act-grok,6) * 10)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="screenshot"]{order:calc(var(--xm-act-screenshot,7) * 10)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="download"]{order:calc(var(--xm-act-download,8) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="reply"]{order:var(--xm-act-reply,0)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="repost"]{order:var(--xm-act-repost,1)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="like"]{order:var(--xm-act-like,2)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="views"]{order:var(--xm-act-views,3)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="bookmark"]{order:var(--xm-act-bookmark,4)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="share"]{order:var(--xm-act-share,5)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="grok"]{order:var(--xm-act-grok,6)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="screenshot"]{order:var(--xm-act-screenshot,7)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="download"]{order:var(--xm-act-download,8)!important}
     ${ENABLED} [data-xm-spread-actions] > :not([data-xm-actions-tail],[data-xm-action-kind]),${ENABLED} [data-xm-spread-actions] > [data-xm-actions-tail] > :not([data-xm-action-kind]){order:99!important}
-    .xm-media-download:not([data-xm-native-action]){color:var(--xm-action-muted,var(--xm-reading-muted,var(--xm-muted,#536471)))}.xm-media-download:not([data-xm-native-action]):hover{background:rgb(29 155 240 / .1);color:#1d9bf0}.xm-media-download:not([data-xm-native-action]):focus-visible{outline:2px solid currentColor;outline-offset:2px}.xm-media-download:disabled:not([data-xm-download-empty]){cursor:progress;opacity:.65}.xm-media-download[data-xm-download-empty]{opacity:.35;cursor:default}.xm-media-download[data-xm-download-empty]:hover{background:transparent!important;color:var(--xm-action-muted,var(--xm-reading-muted,var(--xm-muted,#536471)))!important}.xm-media-download[data-xm-download-empty][data-xm-native-action]:hover{color:inherit!important}.xm-media-download svg{width:18.75px;height:18.75px;flex:none}.xm-media-result{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+    .xm-media-download:not([data-xm-native-action]){color:var(--xm-action-muted,var(--xm-reading-muted,var(--xm-muted,#536471)))}.xm-media-download:not([data-xm-native-action],[data-xm-download-empty]):hover{background:rgb(29 155 240 / .1);color:#1d9bf0}.xm-media-download:not([data-xm-native-action]):focus-visible{outline:2px solid currentColor;outline-offset:2px}.xm-media-download:disabled:not([data-xm-download-empty]){cursor:progress;opacity:.65}.xm-media-download[data-xm-download-empty]{opacity:.35;cursor:default}.xm-media-download[data-xm-download-empty] .x-engagement-pill::before{display:none!important}.xm-media-download svg{width:18.75px;height:18.75px;flex:none}.xm-media-result{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
     .xm-media-download[aria-busy] .xm-media-result,.xm-media-download[data-xm-download-error] .xm-media-result,.xm-media-download[data-xm-download-partial] .xm-media-result{width:auto;height:15px;min-width:15px;clip-path:none;overflow:visible;top:0;right:-4px;padding:0 4px;border-radius:999px;background:#1d9bf0;color:#fff;font:600 10px/15px system-ui,sans-serif;text-align:center;pointer-events:none;font-variant-numeric:tabular-nums}
     .xm-media-download[data-xm-download-error]{color:#f4212e!important}.xm-media-download[data-xm-download-error] .xm-media-result{background:#f4212e}
     .xm-media-download[data-xm-downloaded]:not([data-xm-native-action]){color:#00ba7c}
@@ -10610,6 +10616,24 @@ void main() {
     const quote=element.closest(QUOTE_FRAME);
     return !quote||!article.contains(quote);
   }
+  const ACTION_BAR_MARKER='[data-engagement-action],[data-testid="reply"],[data-testid="retweet"],[data-testid="unretweet"],[data-testid="like"],[data-testid="unlike"]';
+  const ACTION_BAR_FALLBACK='[data-testid="bookmark"],[data-testid="removeBookmark"],[data-testid="share"],a[href$="/analytics"]';
+  function findPostActionBar(article){
+    if(!article)return null;
+    const hasOwn=(root,sel)=>[...root.querySelectorAll(sel)].some(el=>ownsPostContent(article,el));
+    const groups=[...article.querySelectorAll('[role="group"]')].filter(group=>ownsPostContent(article,group)&&!group.querySelector('[role="slider"]'));
+    const marked=groups.find(group=>hasOwn(group,ACTION_BAR_MARKER));
+    if(marked)return marked;
+    // XDS omits role="group" on zero-engagement action bars (0 replies/reposts/likes).
+    const anchor=[...article.querySelectorAll(ACTION_BAR_MARKER)].find(el=>ownsPostContent(article,el));
+    if(anchor){
+      for(let bar=anchor.parentElement;bar&&bar!==article;bar=bar.parentElement){
+        if(!ownsPostContent(article,bar)||bar.querySelector('[role="slider"]')||bar.querySelector(POST_TEXT))continue;
+        if(bar.children.length>=2&&[...bar.querySelectorAll('button,[role="button"],a')].filter(el=>ownsPostContent(article,el)).length>=2)return bar;
+      }
+    }
+    return groups.find(group=>hasOwn(group,ACTION_BAR_FALLBACK))||null;
+  }
   const SHARE_MENU='[role="menu"],[data-slot="xds-menu-content"]';
   const LOGO_ICON='svg[data-icon="icon-logo-x"],use[href$="icon-logo-x"]';
   const COPY_LINK=/^(copy (?:post )?link|copy link to (?:post|tweet)|複製(?:貼文)?連[結接]|复制(?:帖子)?链接|リンクをコピー|ポストのリンクをコピー)$/i;
@@ -11216,16 +11240,35 @@ void main() {
       }
     }
   }
-  const GROK_ICON_SEL='[data-icon*="grok" i],use[href*="grok" i],use[xlink\\:href*="grok" i],path[d^="M12.745 20.54"]';
-  const GROK_CTRL_SEL='[data-testid="GrokButton"],[data-testid="grokButton"],[data-testid="grokImgGen"],[data-engagement-action*="grok" i],:is(button,[role="button"])[aria-label*="grok" i],:is(button,[role="button"])[aria-label="Explain this post"],:is(button,[role="button"])[aria-label="解釋這則貼文"]';
-  const GROK_LINKS='a[href="/i/grok"],a[href="/i/ai"],a[href^="https://x.com/i/grok"],a[href^="https://x.com/i/ai"],a[href^="https://twitter.com/i/grok"],a[href^="https://twitter.com/i/ai"]';
-  const GROK_CELL_QUERY=`${GROK_ICON_SEL},${GROK_CTRL_SEL},${GROK_LINKS}`;
-  const GROK_DOC_QUERY=`${GROK_ICON_SEL},${GROK_CTRL_SEL},article ${GROK_LINKS},[data-testid="tweet"] ${GROK_LINKS}`;
+  const GROK_ICON_SEL='[data-icon*="grok" i],use[href*="grok" i],use[*|href*="grok" i],path[d^="M12.745 20.54"]';
+  const GROK_CTRL_SEL='[data-testid="GrokButton"],[data-testid="grokButton"],[data-testid="grokImgGen"],[data-engagement-action*="grok" i],:is(button,[role="button"])[aria-label="Explain this post"],:is(button,[role="button"])[aria-label="解釋這則貼文"],:is(button,[role="button"])[aria-label="解释这条帖子"],:is(button,[role="button"])[aria-label="このポストを説明"],:is(button,[role="button"])[aria-label="이 게시물 설명"]';
+  const GROK_ARIA_QUERY=':is(button,[role="button"])[aria-label*="grok" i]';
+  const GROK_NON_ACTION_ARIA=/(?:^|\s)@[\w-]*grok|^(?:(?:follow|following|unfollow|subscribe|subscribed|unsubscribe|notify|notifications|mute|unmute|block|unblock|more actions|profile)\b|跟隨|追蹤|取消跟隨|取消追蹤|訂閱|通知|靜音|封鎖|关注|取消关注|订阅|静音|屏蔽|フォロー|팔로우)/i;
+  const GROK_LINKS='a[href^="/i/grok"],a[href^="/i/ai"],a[href^="https://x.com/i/grok"],a[href^="https://x.com/i/ai"],a[href^="https://twitter.com/i/grok"],a[href^="https://twitter.com/i/ai"]';
+  const GROK_CELL_QUERY=`${GROK_ICON_SEL},${GROK_CTRL_SEL},${GROK_ARIA_QUERY},${GROK_LINKS}`;
+  const GROK_DOC_QUERY=`${GROK_ICON_SEL},${GROK_CTRL_SEL},${GROK_ARIA_QUERY},:is(article,[data-testid="tweet"]) :is(${GROK_LINKS})`;
+  function isGrokLink(node){return node?.tagName==='A'&&['/i/grok','/i/ai'].includes(xPath(node));}
+  function isGrokAriaControl(node){
+    if(!node?.matches?.(GROK_ARIA_QUERY))return false;
+    const tid=node.getAttribute('data-testid')||'';
+    if(/-(?:follow|unfollow)$/i.test(tid))return false;
+    const label=(node.getAttribute('aria-label')||'').trim();
+    return /\bgrok\b/i.test(label)&&!GROK_NON_ACTION_ARIA.test(label);
+  }
+  function isGrokElement(node){
+    if(!node)return false;
+    if(node.matches?.(GROK_ICON_SEL)||node.querySelector?.(GROK_ICON_SEL))return true;
+    if(node.matches?.(GROK_CTRL_SEL)||node.querySelector?.(GROK_CTRL_SEL))return true;
+    if(isGrokAriaControl(node)||[...(node.querySelectorAll?.(GROK_ARIA_QUERY)||[])].some(isGrokAriaControl))return true;
+    if(isGrokLink(node)||[...(node.querySelectorAll?.(GROK_LINKS)||[])].some(isGrokLink))return true;
+    return false;
+  }
   function grokTarget(control){
-    const group=control.closest('[role="group"]');
-    if(group&&group.closest('article')){
+    const article=control.closest('article');
+    const bar=article&&findPostActionBar(article);
+    if(bar&&bar.contains(control)){
       let slot=control;
-      while(slot.parentElement&&slot.parentElement!==group&&!slot.parentElement.hasAttribute('data-xm-actions-tail'))slot=slot.parentElement;
+      while(slot.parentElement&&slot.parentElement!==bar&&!slot.parentElement.hasAttribute('data-xm-actions-tail'))slot=slot.parentElement;
       if(slot.parentElement&&slot.querySelectorAll('button,[role="button"],a').length===1)return slot;
     }
     return control;
@@ -11238,8 +11281,9 @@ void main() {
       else{const dock=node.closest('[data-slot="xds-dock-window"],[data-slot="xds-dock-item"]');const target=node.closest('[data-slot="xds-dock-panel"]')?node:dock||node;groks.add(target);mark(target,'grok');}
     };
     for(const node of scope.querySelectorAll(scope===document?GROK_DOC_QUERY:GROK_CELL_QUERY)){
-      if(node.tagName==='A'){if(['/i/grok','/i/ai'].includes(xPath(node)))record(node);continue;}
+      if(node.tagName==='A'){if(isGrokLink(node)&&!nav?.contains(node))record(node);continue;}
       if(node.matches(GROK_CTRL_SEL)){if(!nav?.contains(node))record(node);continue;}
+      if(node.matches(GROK_ARIA_QUERY)){if(isGrokAriaControl(node)&&!nav?.contains(node))record(node);continue;}
       const control=node.closest('button,a,[role="button"]');if(control&&!nav?.contains(control))record(control);
     }
   }
@@ -11279,7 +11323,12 @@ void main() {
     for(const cell of cells){
       guard('cells:prompts',()=>markPrompts(cell));
       guard('cells:suggestions',()=>markSuggestions(cell,{home,peoplePage,primary,sidebar}));
-      guard('cells:grok',()=>markGrok(cell,nav));
+      guard('cells:grok',()=>{
+        const next=new Set();
+        markGrok(cell,nav,next);
+        for(const el of cell.querySelectorAll('[data-xm-grok]'))if(!next.has(el)){unmark(el,'grok');groks.delete(el);}
+        for(const el of next){groks.add(el);mark(el,'grok');}
+      });
       guard('cells:reading',()=>scanReading(cell));
       guard('cells:videos',()=>scanVideos(cell));
       guard('cells:postTimes',()=>scanPostTimes(cell));
@@ -11964,7 +12013,7 @@ void main() {
         for(const dock of document.querySelectorAll('[data-slot="xds-dock-window"],[data-slot="xds-dock-item"]')){
           const launcher=dock.querySelector('[data-slot="xds-dock-launcher"]');if(!launcher)continue;
           const label=launcher.getAttribute('aria-label')||'';
-          if(settings.hideGrok&&(launcher.querySelector('[data-icon*="grok"],use[href*="grok"]')||/grok/i.test(label)))nextGroks.add(dock);
+          if(settings.hideGrok&&(launcher.querySelector(GROK_ICON_SEL)||/grok/i.test(label)))nextGroks.add(dock);
           else if(settings.hideChatDrawer&&(launcher.querySelector('[data-icon^="icon-chat"],use[href^="#icon-chat"]')||/chat|messages|聊天|訊息|消息|チャット|メッセージ/i.test(label)))nextChatDocks.add(dock);
         }
         if(settings.hideChatDrawer)for(const control of document.querySelectorAll('button[aria-label="Chat"],button[aria-label="聊天"],button[aria-label="訊息"]'))if(!control.closest('nav,main'))markControl(control,'chat-dock',nextChatDocks);
@@ -12135,10 +12184,12 @@ void main() {
   window.addEventListener('scroll',syncScrolled,{passive:true,capture:true});
   document.addEventListener('load',event=>guard('event:mediaLoad',()=>{
     if(!settings.enabled||!(settings.mediaDownloadEnabled||settings.imageGrid))return;
-    if(!(event.target instanceof HTMLImageElement&&/(?:pbs\.twimg\.com\/media\/|video_thumb\/)/.test(event.target.src)))return;
-    const cell=event.target.closest(CELL);
+    if(!(event.target instanceof HTMLImageElement&&/^https:\/\/pbs\.twimg\.com\/(?:media\/|(?:ext_tw|amplify|tweet)_video_thumb\/)/.test(event.target.currentSrc||event.target.src)))return;
     const primary=markedPrimary?.isConnected?markedPrimary:document.querySelector('[data-xm-primary]');
-    if(cell&&location.pathname===lastRoute&&primary?.contains(cell))queueCells([cell]);
+    if(!primary||location.pathname!==lastRoute||!primary.contains(event.target))return;
+    const cell=event.target.closest(CELL);
+    if(cell)queueCells([cell]);
+    else if(event.target.closest('article'))schedule();
   }),true);
   if(typeof GM_addValueChangeListener==='function'){
     GM_addValueChangeListener(KEY,(_key,_old,value,remote)=>{if(remote){imageRequest++;const incoming=normalize(value),reset=incoming.liquidTier!==settings.liquidTier,resetSidebar=incoming.sidebarTier!==settings.sidebarTier;if(typeof applyRemoteSettings==='function')applyRemoteSettings(incoming);else settings=incoming;if(reset)liquid?.resetPerformance();if(resetSidebar){for(const effect of sidebarLiquids)effect.controller.resetPerformance();for(const record of interfaceGlass.values())record.controller.resetPerformance();}apply();refresh();updateVideoAudio();syncUI();}});
@@ -12928,6 +12979,16 @@ void main() {
   function applicableSyncValue(key,value){
     if(key==='videoVolume')return value===null||validVolume(value);
     if(key==='mutedKeywords'||!Object.hasOwn(DEFAULTS,key))return false;
+    if(key==='postActionOrder'){
+      if(!Array.isArray(value))return false;
+      const seen=new Set();
+      for(const item of value){
+        if(!DEFAULTS.postActionOrder.includes(item)||seen.has(item))return false;
+        seen.add(item);
+      }
+      const legacy=DEFAULTS.postActionOrder.filter(k=>k!=='grok');
+      return seen.size===DEFAULTS.postActionOrder.length||(seen.size===legacy.length&&legacy.every(k=>seen.has(k)));
+    }
     return JSON.stringify(normalize({[key]:value})[key])===JSON.stringify(value);
   }
   function normalizeSyncDocument(value){
@@ -13012,7 +13073,7 @@ void main() {
         // CSS runs on x.com, so another device's stylesheet waits for confirmation here.
         pendingCSS={value:field.value,at:field.at,device:field.device};continue;
       }
-      next[key]=field.value;applied.push(key);
+      next[key]=key==='postActionOrder'?normalize({postActionOrder:field.value}).postActionOrder:field.value;applied.push(key);
     }
     if(pendingCSS&&(document.fields.customCSS?.value!==pendingCSS.value||base.customCSS===pendingCSS.value))pendingCSS=null;
     if(JSON.stringify(next)!==JSON.stringify(base)){
@@ -13427,8 +13488,7 @@ void main() {
     return null;
   }
   function postActionSlot(article){
-    const groups=[...article.querySelectorAll('[role="group"]')].filter(group=>ownsPostContent(article,group)&&!group.querySelector('[role="slider"]'));
-    const actions=groups.find(group=>group.querySelector('[data-engagement-action],[data-testid="reply"],[data-testid="like"]'))||groups.at(-1)||null;
+    const actions=findPostActionBar(article);
     const native=actions&&[...actions.querySelectorAll(`button:not(${OWN_POST_ACTIONS}),[role="button"]:not(${OWN_POST_ACTIONS})`)].filter(element=>ownsPostContent(article,element)).at(-1)||null;
     // Fail open when no recognizable action bar exists so buttons are never appended directly to an article.
     return actions&&native?{actions,native}:{actions:null,native:null};
@@ -13479,11 +13539,11 @@ void main() {
     if(matchAny('[data-testid="like"],[data-testid="unlike"],[data-engagement-action="like"]'))return 'like';
     if(matchAny('a[href$="/analytics"],[data-engagement-action="views"]'))return 'views';
     if(matchAny('[data-testid="bookmark"],[data-testid="removeBookmark"],[data-engagement-action="bookmark"]'))return 'bookmark';
-    if(matchAny('[data-engagement-action="share"],use[href*="share"]'))return 'share';
-    if(matchAny(`${GROK_ICON_SEL},${GROK_CTRL_SEL},${GROK_LINKS}`))return 'grok';
+    if(matchAny('[data-testid="share"],[data-engagement-action="share"],use[href*="share"],use[*|href*="share"]'))return 'share';
     const aria=(node.getAttribute('aria-label')||node.querySelector('button,[role="button"]')?.getAttribute('aria-label')||'').toLowerCase();
     if(/bookmark|書籤|书签|ブックマーク|북마크/.test(aria))return 'bookmark';
     if(/share|分享|共有|공유/.test(aria))return 'share';
+    if(node.querySelectorAll('button,[role="button"],a').length<=1&&isGrokElement(node))return 'grok';
     return '';
   }
   function placePostAction(article,button,{actions,native}){
@@ -13501,23 +13561,21 @@ void main() {
       unmark(el,'actions-tail');unmark(el,'action-kind');
     }
   }
-  // Spread every action icon evenly across the bar (unwrapping X's right-side bookmark/share cluster)
+  // Spread every action icon evenly across the bar (unwrapping X's multi-button clusters)
   // and tag each flex participant with data-xm-action-kind so CSS `order` reorders them cleanly without touching React's tree.
   function spreadPostActions(actions,native){
     mark(actions,'spread-actions');
-    let tail=native;
-    while(tail&&tail.parentElement!==actions)tail=tail.parentElement;
-    const isTail=!!(tail&&!tail.matches(OWN_POST_ACTIONS)&&tail.querySelectorAll('button,[role="button"],a').length>1);
-    for(const child of actions.children){
-      if(child===tail&&isTail)mark(child,'actions-tail');
-      else unmark(child,'actions-tail');
-    }
     const items=[];
     for(const child of actions.children){
-      if(child.hasAttribute('data-xm-actions-tail')){
+      const isCluster=!child.matches(OWN_POST_ACTIONS)&&child.children.length>1&&child.querySelectorAll('button,[role="button"],a').length>1;
+      if(isCluster){
+        mark(child,'actions-tail');
         unmark(child,'action-kind');
         for(const sub of child.children)items.push(sub);
-      }else items.push(child);
+      }else{
+        unmark(child,'actions-tail');
+        items.push(child);
+      }
     }
     for(const item of items){
       const kind=classifyPostAction(item);
@@ -13545,7 +13603,7 @@ void main() {
   function createMediaDownloader(getEnabled) {
     const resolver=createMediaResolver();
     const ACTION='[data-xm-download]';
-    const MEDIA_NODES='img[src*="pbs.twimg.com/media/"],img[src*="video_thumb/"],video,[data-testid="videoPlayer"]';
+    const MEDIA_NODES='img[src*="pbs.twimg.com/media/"],img[srcset*="pbs.twimg.com/media/"],img[src*="video_thumb/"],img[srcset*="video_thumb/"],video,[data-testid="videoPlayer"]';
     function postMedia(article){
       const mediaEls=article.querySelectorAll(MEDIA_NODES);
       if(!mediaEls.length)return null;
@@ -13680,77 +13738,133 @@ void main() {
       const text=done?'✓':`${count}/${saved.total}`;
       if(output.textContent!==text)output.textContent=text;
     }
+    const noMediaText=()=>typeof t==='function'?t('dlNoMedia'):'這則貼文沒有媒體';
     function makeDisabledButton(native){
       const button=makePostAction(native,ICON_DOWNLOAD);button.dataset.xmDownload='';
       button.setAttribute('data-xm-download-empty','');
-      button.disabled=true;button.title='這則貼文沒有媒體';button.setAttribute('aria-label','這則貼文沒有媒體');
+      if(button.hasAttribute('data-xm-native-action')){
+        button.className=(button.className||'').split(/\s+/).filter(c=>c&&c!=='group'&&!/^(?:group-)?hover:/.test(c)).join(' ');
+        const pill=button.querySelector('.x-engagement-pill');
+        if(pill)pill.className=(pill.className||'').split(/\s+/).filter(c=>c&&!/^(?:group-hover:|hover:|before:)/.test(c)).join(' ');
+      }
+      const label=noMediaText();
+      button.disabled=true;button.title=label;button.setAttribute('aria-label',label);
       return button;
     }
-    function syncEmptyButton(article,sig){
+    function relocalize(){
+      const label=noMediaText();
+      for(const button of document.querySelectorAll(`${ACTION}[data-xm-download-empty]`)){
+        if(button.title!==label)button.title=label;
+        if(button.getAttribute('aria-label')!==label)button.setAttribute('aria-label',label);
+      }
+    }
+    const customOrderNow=()=>settings.enabled&&JSON.stringify(settings.postActionOrder)!==JSON.stringify(DEFAULTS.postActionOrder);
+    function syncSlotSpread(article,customOrder){
+      const slot=postActionSlot(article);
+      if(!slot.actions)return;
+      if(customOrder||slot.actions.querySelector(OWN_POST_ACTIONS))spreadPostActions(slot.actions,slot.native);
+      else unspreadPostActions(slot.actions);
+    }
+    function sameActionStyle(button,native){
+      return button.hasAttribute('data-xm-native-action')===!!native?.querySelector('.x-engagement-pill');
+    }
+    function cleanupOldActionBar(oldParent,nextActions,customOrder){
+      if(!oldParent||oldParent===nextActions||!oldParent.hasAttribute('data-xm-spread-actions'))return;
+      if(!customOrder&&!oldParent.querySelector(OWN_POST_ACTIONS))unspreadPostActions(oldParent);
+    }
+    function syncEmptyButton(article,sig,identity,customOrder){
       const cached=mediaArticleCache.get(article);
-      const identity=postIdentity(article);
       const slot=identity?postActionSlot(article):{actions:null,native:null};
       if(!slot.actions){
+        const oldParent=cached?.button?.parentElement;
         if(cached?.button?.isConnected)cached.button.remove();
         else for(const b of article.querySelectorAll(ACTION))if(b.closest('article')===article)b.remove();
+        cleanupOldActionBar(oldParent,null,customOrder);
         mediaArticleCache.set(article,{sig,button:null,native:null,history:downloadHistory,post:null});
+        syncSlotSpread(article,customOrder);
         return;
       }
-      if(cached&&cached.sig===sig&&cached.button&&cached.button.isConnected&&cached.button.hasAttribute('data-xm-download-empty')&&cached.native===slot.native&&cached.native?.isConnected){
+      if(cached&&cached.sig===sig&&!cached.post&&cached.button&&cached.button.isConnected&&cached.button.hasAttribute('data-xm-download-empty')&&cached.button.parentElement===slot.actions&&cached.native===slot.native&&cached.native?.isConnected&&sameActionStyle(cached.button,slot.native)){
         tintPostAction(cached.button,slot.native);
-        syncSlotSpread(article);
+        syncSlotSpread(article,customOrder);
         return;
       }
       const buttons=[...article.querySelectorAll(ACTION)].filter(button=>button.closest('article')===article);
-      let button=buttons.find(b=>b.hasAttribute('data-xm-download-empty'));
-      for(const previous of buttons)if(previous!==button)previous.remove();
-      if(button){tintPostAction(button,slot.native);spreadPostActions(slot.actions,slot.native);}
-      else{button=makeDisabledButton(slot.native);placePostAction(article,button,slot);}
+      let button=buttons.find(b=>b.hasAttribute('data-xm-download-empty')&&sameActionStyle(b,slot.native));
+      for(const previous of buttons)if(previous!==button){const old=previous.parentElement;previous.remove();cleanupOldActionBar(old,slot.actions,customOrder);}
+      if(button){
+        const label=noMediaText();
+        if(button.title!==label)button.title=label;
+        if(button.getAttribute('aria-label')!==label)button.setAttribute('aria-label',label);
+        if(button.parentElement!==slot.actions){
+          const old=button.parentElement;
+          placePostAction(article,button,slot);
+          cleanupOldActionBar(old,slot.actions,customOrder);
+        }else{
+          tintPostAction(button,slot.native);
+          spreadPostActions(slot.actions,slot.native);
+        }
+      }else{
+        button=makeDisabledButton(slot.native);
+        placePostAction(article,button,slot);
+      }
       mediaArticleCache.set(article,{sig,button,native:slot.native,history:downloadHistory,post:null});
     }
-    const customOrderNow=()=>settings.enabled&&JSON.stringify(settings.postActionOrder)!==JSON.stringify(DEFAULTS.postActionOrder);
-    let syncSlotSpread=()=>{};
     function update(scope=document){
       const customOrder=customOrderNow();
-      syncSlotSpread=article=>{
-        const slot=postActionSlot(article);
-        if(!slot.actions)return;
-        if(customOrder||slot.actions.querySelector(OWN_POST_ACTIONS))spreadPostActions(slot.actions,slot.native);
-        else unspreadPostActions(slot.actions);
-      };
       if(!getEnabled()){
         for(const button of scope.querySelectorAll(ACTION))button.remove();
-        for(const article of scope.querySelectorAll('article'))syncSlotSpread(article);
+        for(const article of scope.querySelectorAll('article'))syncSlotSpread(article,customOrder);
         return;
       }
       for(const article of scope.querySelectorAll('article')){
         const mediaEls=article.querySelectorAll(MEDIA_NODES);
+        const identity=postIdentity(article);
         const cached=mediaArticleCache.get(article);
         if(!mediaEls.length){
-          syncEmptyButton(article,'');
+          syncEmptyButton(article,`${identity?.id||''}|`,identity,customOrder);
           continue;
         }
-        let sig='';
-        for(const el of mediaEls)sig+=(el.tagName==='IMG'?el.getAttribute('src')||'':el.tagName)+'|';
+        let sig=`${identity?.id||''}|`;
+        for(const el of mediaEls){
+          const owned=ownsPostContent(article,el)?'1':'0';
+          const ref=el.tagName==='IMG'?(el.currentSrc||el.getAttribute('src')||''):el.tagName;
+          sig+=`${owned}:${ref}|`;
+        }
         if(cached&&cached.sig===sig&&cached.button&&cached.button.isConnected&&cached.native?.isConnected){
-          if(cached.post&&cached.history!==downloadHistory){cached.history=downloadHistory;decorate(cached.button,cached.post);}
-          tintPostAction(cached.button,cached.native);
-          syncSlotSpread(article);
-          continue;
+          const slot=postActionSlot(article);
+          if(slot.actions&&cached.button.parentElement===slot.actions&&cached.native===slot.native&&sameActionStyle(cached.button,slot.native)){
+            if(cached.post&&cached.history!==downloadHistory){cached.history=downloadHistory;decorate(cached.button,cached.post);}
+            tintPostAction(cached.button,cached.native);
+            syncSlotSpread(article,customOrder);
+            continue;
+          }
         }
         const post=postMedia(article);
-        if(!post){syncEmptyButton(article,sig);continue;}
-        const buttons=[...article.querySelectorAll(ACTION)].filter(button=>button.closest('article')===article);
-        let button=buttons.find(button=>button.dataset.xmDownload===post.id);
-        for(const previous of buttons)if(previous!==button)previous.remove();
+        if(!post){syncEmptyButton(article,sig,identity,customOrder);continue;}
         const slot=postActionSlot(article);
-        if(!slot.actions){button?.remove();mediaArticleCache.set(article,{sig,button:null,native:null,history:downloadHistory,post:null});continue;}
-        if(button){decorate(button,post);tintPostAction(button,slot.native);spreadPostActions(slot.actions,slot.native);}
-        else{button=makeButton(article,post,slot.native);placePostAction(article,button,slot);}
+        const buttons=[...article.querySelectorAll(ACTION)].filter(button=>button.closest('article')===article);
+        let button=buttons.find(button=>button.dataset.xmDownload===post.id&&sameActionStyle(button,slot.native));
+        for(const previous of buttons)if(previous!==button){const old=previous.parentElement;previous.remove();cleanupOldActionBar(old,slot.actions,customOrder);}
+        if(!slot.actions){button?.remove();mediaArticleCache.set(article,{sig,button:null,native:null,history:downloadHistory,post:null});syncSlotSpread(article,customOrder);continue;}
+        if(button){
+          decorate(button,post);
+          if(button.parentElement!==slot.actions){
+            const old=button.parentElement;
+            placePostAction(article,button,slot);
+            cleanupOldActionBar(old,slot.actions,customOrder);
+          }else{
+            tintPostAction(button,slot.native);
+            spreadPostActions(slot.actions,slot.native);
+          }
+        }else{
+          button=makeButton(article,post,slot.native);
+          placePostAction(article,button,slot);
+        }
         mediaArticleCache.set(article,{sig,button,native:slot.native,history:downloadHistory,post});
       }
     }
-    return {update};
+    return {update,relocalize};
   }
   // A small QR code encoder for post links: byte mode, error correction level M, versions 1 to 6
   // (up to 106 bytes). Returns the module grid as rows of booleans, true for dark, without the quiet zone.
@@ -15267,7 +15381,12 @@ void main() {
         if(!post)continue;
         const slot=postActionSlot(article);
         if(!slot.actions)continue;
-        if(button){if(!button.disabled&&!button.hasAttribute('data-xm-shot-result'))reset(button);tintPostAction(button,slot.native);continue;}
+        if(button){
+          if(button.parentElement!==slot.actions)placePostAction(article,button,slot);
+          if(!button.disabled&&!button.hasAttribute('data-xm-shot-result'))reset(button);
+          tintPostAction(button,slot.native);
+          continue;
+        }
         placePostAction(article,makeButton(article,post,slot.native),slot);
       }
     }
