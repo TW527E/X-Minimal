@@ -15,6 +15,7 @@
   }
   let scheduled=false,pendingVisibleRefresh=false;
   const CELL='[data-testid="cellInnerDiv"]';
+  const TIMELINE_CELL='[data-testid="cellInnerDiv"],li[data-index]:not(article *)';
   // The timeline cells a batch touches, or null when anything outside them changed and the layout needs a full refresh.
   function timelineCells(records){
     if(!Array.isArray(records)||!records.length)return null;
@@ -22,12 +23,12 @@
     const cells=new Set();
     for(const record of records){
       const target=record.target instanceof Element?record.target:record.target.parentElement;
-      const cell=target?.closest(CELL);
+      const cell=target?.closest(TIMELINE_CELL);
       if(cell){if(!primary.contains(cell))return null;cells.add(cell);continue;}
       if(record.type!=='childList'||!primary.contains(target))return null;
       if(!record.addedNodes.length&&!record.removedNodes.length)return null;
-      for(const node of record.addedNodes){if(!(node instanceof Element&&node.matches(CELL)))return null;cells.add(node);}
-      for(const node of record.removedNodes){if(!(node instanceof Element&&node.matches(CELL)))return null;}
+      for(const node of record.addedNodes){if(!(node instanceof Element&&node.matches(TIMELINE_CELL)))return null;cells.add(node);}
+      for(const node of record.removedNodes){if(!(node instanceof Element&&node.matches(TIMELINE_CELL)))return null;}
     }
     return cells;
   }
@@ -57,14 +58,14 @@
     for(const node of removed)if(!inert(node))return false;
     return true;
   }
-  const PAGE_ADDED='main,nav[aria-label="Primary"],nav:has(a[href="/home"]),[data-app-frame-nav],[data-testid="primaryColumn"],[data-testid="xchatEmbedRoute"],[data-page-header],[role="tablist"],[data-testid="tweetTextarea_0"],textarea[aria-multiline="true"],[data-testid="toolBar"],form[role="search"],input[role="combobox"],[data-testid="sidebarColumn"]';
+  const PAGE_ADDED='main,nav[aria-label="Primary"],nav:has(a[href="/home"]),[data-app-frame-nav],[data-testid="primaryColumn"],[data-testid="xchatEmbedRoute"],[data-page-header],[role="tablist"],[data-testid="tweetTextarea_0"],textarea[aria-multiline="true"],[data-testid="toolBar"],form[role="search"],input[role="combobox"],[data-testid="sidebarColumn"],[data-slot="xds-dock"]';
   function hasPageAdded(records){
     for(const record of records){
       if(record.type!=='childList'||!record.addedNodes.length)continue;
       const target=record.target instanceof Element?record.target:record.target.parentElement;
-      if(target?.closest(CELL))continue;
+      if(target?.closest(TIMELINE_CELL))continue;
       for(const node of record.addedNodes){
-        if(node instanceof Element&&!node.matches(CELL)&&(node.matches(PAGE_ADDED)||node.querySelector(PAGE_ADDED)))return true;
+        if(node instanceof Element&&!node.matches(TIMELINE_CELL)&&(node.matches(PAGE_ADDED)||node.querySelector(PAGE_ADDED)))return true;
       }
     }
     return false;
@@ -105,11 +106,12 @@
             for(const node of record.addedNodes){
               if(!(node instanceof Element))continue;
               if(node.matches('[data-testid="inlinePrompt"]')||node.querySelector('[data-testid="inlinePrompt"]'))guard('observer:prompts',()=>markPrompts(node));
-              if(checkGlass&&!glassDirty&&!node.matches('article')&&(isGlassCandidate(node)||!node.matches(CELL)&&[...node.querySelectorAll(INTERFACE_GLASS)].some(isGlassCandidate)))glassDirty=true;
+              if(checkGlass&&!glassDirty&&!node.matches('article')&&(isGlassCandidate(node)||!node.matches(TIMELINE_CELL)&&[...node.querySelectorAll(INTERFACE_GLASS)].some(isGlassCandidate)))glassDirty=true;
             }
           }
         }
       }
+      if(root.dataset.xmAutoSort==='true'||sortPhase||replyPhase)guard('observer:autoSort',()=>stepAutoSort());
       if(shareDirty||glassDirty)guard('observer:shareMenu',()=>updateShareMenu());
       // Apply popup material in the mutation microtask, before its first paint.
       if(glassDirty)guard('observer:interfaceGlass',()=>updateInterfaceGlass());
@@ -137,7 +139,7 @@
     if(!(event.target instanceof HTMLImageElement&&/^https:\/\/pbs\.twimg\.com\/(?:media\/|(?:ext_tw|amplify|tweet)_video_thumb\/)/.test(event.target.currentSrc||event.target.src)))return;
     const primary=markedPrimary?.isConnected?markedPrimary:document.querySelector('[data-xm-primary]');
     if(!primary||location.pathname!==lastRoute||!primary.contains(event.target))return;
-    const cell=event.target.closest(CELL);
+    const cell=event.target.closest(TIMELINE_CELL);
     if(cell)queueCells([cell]);
     else if(event.target.closest('article'))schedule();
   }),true);

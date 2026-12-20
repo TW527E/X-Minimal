@@ -507,8 +507,61 @@ test('styles, layout, and observe include namespace SVG selector, XDS pill suppr
   const layoutSrc = source('layout');
   const stylesSrc = source('styles');
   const observeSrc = source('observe');
+  const startupSrc = source('startup');
   assert.ok(layoutSrc.includes('use[*|href*="grok" i]'), 'layout.js uses namespace wildcard selector for SVG xlink:href');
   assert.ok(layoutSrc.includes(':is(article,[data-testid="tweet"]) :is(${GROK_LINKS})'), 'GROK_DOC_QUERY scopes all link variants inside article/tweet');
   assert.ok(stylesSrc.includes('.xm-media-download[data-xm-download-empty] .x-engagement-pill::before{display:none!important}'), 'styles.js suppresses XDS pill ::before hover circle on empty download buttons');
   assert.ok(observeSrc.includes('event.target.currentSrc||event.target.src'), 'observe.js checks currentSrc on mediaLoad');
+  // Anti-flicker, auto-sort, XDS cell refresh, and Liquid Glass handoff invariants
+  assert.ok(stylesSrc.includes('html[data-xm-auto-sort="true"]'), 'styles.js hides auto-sort popup menus invisibly');
+  assert.ok(stylesSrc.includes('[data-xm-mode="liquid"]:is([data-xm-liquid="webgl"],[data-xm-liquid="blur"],[data-xm-liquid="solid"]) [data-xm-primary]'), 'timeline liquid mode keeps frosted fallback until .lg-surface renderer is active');
+  assert.ok(stylesSrc.includes('[data-xm-nav-dual="true"][data-xm-nav-dual-ready="true"][data-xm-rail-renderer="webgl"]::before{display:none!important}'), 'dual-half nav glass keeps ::before frosted glass until both panes are ready');
+  assert.ok(stylesSrc.includes(':not([data-xm-nav-dual-ready="true"]) :is(.xm-nav-glass-anchor,.xm-nav-glass-edge){opacity:0}'), 'dual-half nav glass hides both anchor and edge halves until ready');
+  assert.ok(observeSrc.includes("const CELL='[data-testid=\"cellInnerDiv\"]';"), 'CELL stays single-selector safe for filters.js');
+  assert.ok(observeSrc.includes("const TIMELINE_CELL='[data-testid=\"cellInnerDiv\"],li[data-index]:not(article *)';"), 'observe.js recognizes XDS li[data-index] timeline rows for fast cell refresh');
+  assert.ok(observeSrc.includes("guard('observer:autoSort',()=>stepAutoSort())"), 'observe.js steps auto-sort in the MutationObserver microtask');
+  assert.ok(startupSrc.includes("root.dataset.xmAutoSort==='true'"), 'updateInterfaceGlass skips throwaway auto-sort menus');
+});
+
+test('styles.js splitSelectors preserves commas inside :is()/:has() and produces valid CSS rules', () => {
+  const stylesSrc = source('styles');
+  const style = { textContent: '' };
+  const preStyle = { textContent: '' };
+  const customStyle = { textContent: '' };
+  const wallpaper = { style: {} };
+  const root = { dataset: {}, style: { setProperty() {} }, setAttribute() {}, getAttribute() { return ''; } };
+  const launcherHost = { dataset: {} };
+  const fn = new Function(
+    'settings', 'root', 'style', 'preStyle', 'customStyle', 'wallpaper', 'launcherHost', 'NAV',
+    'compileKeywords', 'shownBackground', 'navImageSource', 'navImage', 'wallpaperImage', 'schedule',
+    `${stylesSrc}\nreturn { style, preStyle, apply, updatePreStyle };`
+  );
+  const res = fn(
+    {
+      enabled: true, width: 680, opacity: 78, blur: 20, sidebarBlur: 20, sidebarOpacity: 42,
+      navRadius: 24, sidebarRadius: 24, timelineRadius: 28, floatingRadius: 16, itemRadius: 12,
+      timelineMode: 'liquid', sidebarMode: 'liquid', navLabels: 'always', postTimeMode: 'relative',
+      backgroundDim: 12, backgroundFit: 'cover', backgroundPosition: 'center', customCSS: '',
+      navHidden: ['calls', 'grok', 'premium'], postActionOrder: ['reply', 'repost', 'like', 'views', 'bookmark', 'share', 'grok', 'screenshot', 'download'],
+    },
+    root, style, preStyle, customStyle, wallpaper, launcherHost,
+    [['calls', 'Calls', ['/i/calls']], ['grok', 'Grok', ['/i/grok', '/i/ai']], ['premium', 'Premium', ['/i/premium']]],
+    () => {}, () => '', '', null, null, () => {}
+  );
+  // Check balanced parens/brackets across every selector block in style & preStyle
+  for (const css of [res.style.textContent, res.preStyle.textContent]) {
+    let paren = 0, bracket = 0, brace = 0;
+    for (const ch of css) {
+      if (ch === '(') paren++; else if (ch === ')') paren--;
+      else if (ch === '[') bracket++; else if (ch === ']') bracket--;
+      else if (ch === '{') brace++; else if (ch === '}') brace--;
+      assert.ok(paren >= 0 && bracket >= 0 && brace >= 0, 'CSS delimiters must never underflow');
+    }
+    assert.equal(paren, 0, 'balanced parentheses in generated CSS');
+    assert.equal(bracket, 0, 'balanced brackets in generated CSS');
+    assert.equal(brace, 0, 'balanced braces in generated CSS');
+  }
+  assert.ok(res.preStyle.textContent.includes('a[href="/i/grok"]'), 'preStyle hides navHidden items before JS marks them');
+  assert.ok(res.preStyle.textContent.includes('main + aside'), 'preStyle covers XDS sidebar hiding');
+  assert.ok(!res.style.textContent.includes(':is([aria-label*="Grok" i],html['), 'splitSelectors does not corrupt commas inside :is()/:has()');
 });
