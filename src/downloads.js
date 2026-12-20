@@ -234,13 +234,23 @@
     const matchAny=sel=>node.matches(sel)||!!node.querySelector(sel);
     if(node.matches('[data-xm-download]'))return 'download';
     if(node.matches('[data-xm-screenshot]'))return 'screenshot';
-    if(matchAny('[data-testid="reply"],[data-engagement-action="reply"]'))return 'reply';
-    if(matchAny('[data-testid="retweet"],[data-testid="unretweet"],[data-engagement-action="retweet"],[data-engagement-action="repost"]'))return 'repost';
-    if(matchAny('[data-testid="like"],[data-testid="unlike"],[data-engagement-action="like"]'))return 'like';
-    if(matchAny('a[href$="/analytics"],[data-engagement-action="views"]'))return 'views';
+    if(matchAny('[data-testid="reply"],[data-engagement-action="reply"],[data-slot="xds-reply-count"]'))return 'reply';
+    if(matchAny('[data-testid="retweet"],[data-testid="unretweet"],[data-testid="repost"],[data-testid="unrepost"],[data-testid="retweet-disabled"],[data-engagement-action="retweet"],[data-engagement-action="repost"],[data-slot="xds-repost-count"]'))return 'repost';
+    if(matchAny('[data-testid="like"],[data-testid="unlike"],[data-engagement-action="like"],[data-slot="xds-like-count"]'))return 'like';
+    if(matchAny('a[href$="/analytics"],[data-engagement-action="views"],[data-testid="analytics"]'))return 'views';
     if(matchAny('[data-testid="bookmark"],[data-testid="removeBookmark"],[data-engagement-action="bookmark"]'))return 'bookmark';
-    if(matchAny('[data-testid="share"],[data-engagement-action="share"],use[href*="share"],use[*|href*="share"]'))return 'share';
-    const aria=(node.getAttribute('aria-label')||node.querySelector('button,[role="button"]')?.getAttribute('aria-label')||'').toLowerCase();
+    if(matchAny('[data-testid="share"],[data-engagement-action="share"]'))return 'share';
+    if(matchAny('[data-icon*="reply" i],use[href*="reply" i],use[*|href*="reply" i],path[d^="M1.751 10c"]'))return 'reply';
+    if(matchAny('[data-icon*="retweet" i],[data-icon*="repost" i],use[href*="retweet" i],use[*|href*="retweet" i],use[href*="repost" i],use[*|href*="repost" i],path[d^="M4.75 3.79"],path[d^="M4.5 3.88"]'))return 'repost';
+    if(matchAny('[data-icon*="heart" i],[data-icon*="like" i],use[href*="heart" i],use[*|href*="heart" i],use[href*="like" i],use[*|href*="like" i],path[d^="M16.697 5.5"],path[d^="M20.884 13.19"]'))return 'like';
+    if(matchAny('[data-icon*="analytics" i],[data-icon*="chart" i],[data-icon*="views" i],use[href*="analytics" i],use[*|href*="analytics" i],use[href*="chart" i],use[*|href*="chart" i],path[d^="M8.75 21V3"]'))return 'views';
+    if(matchAny('[data-icon*="bookmark" i],use[href*="bookmark" i],use[*|href*="bookmark" i],path[d^="M4 4.5C4 3.12"]'))return 'bookmark';
+    if(matchAny('[data-icon*="share" i],use[href*="share" i],use[*|href*="share" i],path[d^="M12 2.59l5.7"]'))return 'share';
+    const aria=(node.getAttribute('aria-label')||node.querySelector('[aria-label]:not([aria-label=""])')?.getAttribute('aria-label')||'').toLowerCase();
+    if(/\b(?:repl(?:y|ies)|comment)\b|回覆|回復|回复|返信|답글/.test(aria))return 'reply';
+    if(/\b(?:repost|retweet)|轉發|轉推|转发|转帖|リポスト|リツイート|리포스트|리트윗|재게시/.test(aria))return 'repost';
+    if(/\b(?:unlike|likes?|liked)\b|喜歡|喜欢|讚|赞|いいね|마음에\s*들/.test(aria))return 'like';
+    if(/\b(?:views?|analytics)\b|觀看|观看|瀏覽|浏览|表示回数|조회수/.test(aria))return 'views';
     if(/bookmark|書籤|书签|ブックマーク|북마크/.test(aria))return 'bookmark';
     if(/share|分享|共有|공유/.test(aria))return 'share';
     if(node.querySelectorAll('button,[role="button"],a').length<=1&&isGrokElement(node))return 'grok';
@@ -259,6 +269,11 @@
     unmark(actions,'spread-actions');
     for(const el of actions.querySelectorAll('[data-xm-actions-tail],[data-xm-action-kind]')){
       unmark(el,'actions-tail');unmark(el,'action-kind');
+      el.style?.removeProperty?.('--xm-act-fallback');
+    }
+    for(const el of actions.children){
+      el.style?.removeProperty?.('--xm-act-fallback');
+      for(const sub of el.children)sub.style?.removeProperty?.('--xm-act-fallback');
     }
   }
   // Spread every action icon evenly across the bar (unwrapping X's multi-button clusters)
@@ -271,16 +286,45 @@
       if(isCluster){
         mark(child,'actions-tail');
         unmark(child,'action-kind');
+        child.style?.removeProperty?.('--xm-act-fallback');
         for(const sub of child.children)items.push(sub);
       }else{
         unmark(child,'actions-tail');
         items.push(child);
       }
     }
-    for(const item of items){
+    const orderList=Array.isArray(settings?.postActionOrder)?settings.postActionOrder:(typeof DEFAULTS!=='undefined'?DEFAULTS.postActionOrder:['reply','repost','like','views','bookmark','share','grok','screenshot','download']);
+    const orderIndex=new Map(orderList.map((kind,idx)=>[kind,idx]));
+    const entries=items.map(item=>{
       const kind=classifyPostAction(item);
-      if(kind)mark(item,'action-kind',kind);
-      else unmark(item,'action-kind');
+      if(kind){
+        mark(item,'action-kind',kind);
+        item.style?.removeProperty?.('--xm-act-fallback');
+      }else{
+        unmark(item,'action-kind');
+      }
+      return {item,kind};
+    });
+    // Keep unclassified items (e.g. disabled buttons with changed markup) next to their DOM
+    // neighbors rather than unconditionally pushing them to the far right end of the bar.
+    for(let i=0;i<entries.length;i++){
+      if(entries[i].kind)continue;
+      let j=i;
+      while(j<entries.length&&!entries[j].kind)j++;
+      const prevKind=i>0?entries[i-1].kind:'';
+      const nextKind=j<entries.length?entries[j].kind:'';
+      const prevIdx=prevKind?orderIndex.get(prevKind):undefined;
+      const nextIdx=nextKind?orderIndex.get(nextKind):undefined;
+      const usePrev=prevIdx!==undefined&&(nextIdx===undefined||prevIdx<=nextIdx);
+      for(let k=i;k<j;k++){
+        const val=usePrev
+          ?`calc(var(--xm-act-${prevKind},${prevIdx}) * 10 + ${k-i+1})`
+          :(nextIdx!==undefined?`calc(var(--xm-act-${nextKind},${nextIdx}) * 10 - ${j-k})`:'990');
+        if(entries[k].item.style?.getPropertyValue('--xm-act-fallback')!==val){
+          entries[k].item.style?.setProperty('--xm-act-fallback',val);
+        }
+      }
+      i=j-1;
     }
   }
   function positionAnchoredPopup(menu,anchor){

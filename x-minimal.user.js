@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         X 極簡｜新舊介面・背景圖片・毛玻璃
 // @namespace    local.x-minimal
-// @version      1.15.0
+// @version      1.15.1
 // @description  精簡 X 新舊介面，自訂背景與 Liquid Glass，附貼文截圖、媒體下載與紀錄、影片音量記憶與平衡、選用跨裝置同步及繁體中文設定。
 // @author       TW527E
 // @homepageURL  https://github.com/TW527E/X-Minimal
@@ -10425,16 +10425,16 @@ void main() {
     ${ENABLED} [data-xm-spread-actions]{justify-content:space-between!important;align-items:center!important;gap:0!important}
     ${ENABLED} [data-xm-spread-actions] > *,${ENABLED} [data-xm-spread-actions] > [data-xm-actions-tail] > *{flex:0 0 auto!important;margin-inline:0!important;align-self:center!important}
     ${ENABLED} [data-xm-spread-actions] > [data-xm-actions-tail]{display:contents!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="reply"]{order:var(--xm-act-reply,0)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="repost"]{order:var(--xm-act-repost,1)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="like"]{order:var(--xm-act-like,2)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="views"]{order:var(--xm-act-views,3)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="bookmark"]{order:var(--xm-act-bookmark,4)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="share"]{order:var(--xm-act-share,5)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="grok"]{order:var(--xm-act-grok,6)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="screenshot"]{order:var(--xm-act-screenshot,7)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="download"]{order:var(--xm-act-download,8)!important}
-    ${ENABLED} [data-xm-spread-actions] > :not([data-xm-actions-tail],[data-xm-action-kind]),${ENABLED} [data-xm-spread-actions] > [data-xm-actions-tail] > :not([data-xm-action-kind]){order:99!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="reply"]{order:calc(var(--xm-act-reply,0) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="repost"]{order:calc(var(--xm-act-repost,1) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="like"]{order:calc(var(--xm-act-like,2) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="views"]{order:calc(var(--xm-act-views,3) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="bookmark"]{order:calc(var(--xm-act-bookmark,4) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="share"]{order:calc(var(--xm-act-share,5) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="grok"]{order:calc(var(--xm-act-grok,6) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="screenshot"]{order:calc(var(--xm-act-screenshot,7) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="download"]{order:calc(var(--xm-act-download,8) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] > :not([data-xm-actions-tail],[data-xm-action-kind]),${ENABLED} [data-xm-spread-actions] > [data-xm-actions-tail] > :not([data-xm-action-kind]){order:var(--xm-act-fallback,990)!important}
     ${['reply','repost','like','views','bookmark','share','grok','screenshot','download'].map(kind=>`${ENABLED}[data-xm-hide-act-${kind}] [data-xm-spread-actions] [data-xm-action-kind="${kind}"]{display:none!important}`).join('\n    ')}
     ${ENABLED}[data-xm-hide-act-grok] :is([data-xm-grok-action],article :is(button,[role="button"]):is([data-testid="GrokButton"],[data-testid="grokButton"],[data-engagement-action*="grok" i],[aria-label="Explain this post"],[aria-label="解釋這則貼文"],[aria-label="解释这条帖子"],[aria-label="このポストを説明"],[aria-label="이 게시물 설명"],:has([data-icon*="grok" i],use[href*="grok" i],path[d^="M12.745 20.54"]))){display:none!important}
     .xm-media-download:not([data-xm-native-action]){color:var(--xm-action-muted,var(--xm-reading-muted,var(--xm-muted,#536471)))}.xm-media-download:not([data-xm-native-action],[data-xm-download-empty]):hover{background:rgb(29 155 240 / .1);color:#1d9bf0}.xm-media-download:not([data-xm-native-action]):focus-visible{outline:2px solid currentColor;outline-offset:2px}.xm-media-download:disabled:not([data-xm-download-empty]){cursor:progress;opacity:.65}.xm-media-download[data-xm-download-empty]{opacity:.35;cursor:default}.xm-media-download[data-xm-download-empty] .x-engagement-pill::before{display:none!important}.xm-media-download svg{width:18.75px;height:18.75px;flex:none}.xm-media-result{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -14556,13 +14556,23 @@ void main() {
     const matchAny=sel=>node.matches(sel)||!!node.querySelector(sel);
     if(node.matches('[data-xm-download]'))return 'download';
     if(node.matches('[data-xm-screenshot]'))return 'screenshot';
-    if(matchAny('[data-testid="reply"],[data-engagement-action="reply"]'))return 'reply';
-    if(matchAny('[data-testid="retweet"],[data-testid="unretweet"],[data-engagement-action="retweet"],[data-engagement-action="repost"]'))return 'repost';
-    if(matchAny('[data-testid="like"],[data-testid="unlike"],[data-engagement-action="like"]'))return 'like';
-    if(matchAny('a[href$="/analytics"],[data-engagement-action="views"]'))return 'views';
+    if(matchAny('[data-testid="reply"],[data-engagement-action="reply"],[data-slot="xds-reply-count"]'))return 'reply';
+    if(matchAny('[data-testid="retweet"],[data-testid="unretweet"],[data-testid="repost"],[data-testid="unrepost"],[data-testid="retweet-disabled"],[data-engagement-action="retweet"],[data-engagement-action="repost"],[data-slot="xds-repost-count"]'))return 'repost';
+    if(matchAny('[data-testid="like"],[data-testid="unlike"],[data-engagement-action="like"],[data-slot="xds-like-count"]'))return 'like';
+    if(matchAny('a[href$="/analytics"],[data-engagement-action="views"],[data-testid="analytics"]'))return 'views';
     if(matchAny('[data-testid="bookmark"],[data-testid="removeBookmark"],[data-engagement-action="bookmark"]'))return 'bookmark';
-    if(matchAny('[data-testid="share"],[data-engagement-action="share"],use[href*="share"],use[*|href*="share"]'))return 'share';
-    const aria=(node.getAttribute('aria-label')||node.querySelector('button,[role="button"]')?.getAttribute('aria-label')||'').toLowerCase();
+    if(matchAny('[data-testid="share"],[data-engagement-action="share"]'))return 'share';
+    if(matchAny('[data-icon*="reply" i],use[href*="reply" i],use[*|href*="reply" i],path[d^="M1.751 10c"]'))return 'reply';
+    if(matchAny('[data-icon*="retweet" i],[data-icon*="repost" i],use[href*="retweet" i],use[*|href*="retweet" i],use[href*="repost" i],use[*|href*="repost" i],path[d^="M4.75 3.79"],path[d^="M4.5 3.88"]'))return 'repost';
+    if(matchAny('[data-icon*="heart" i],[data-icon*="like" i],use[href*="heart" i],use[*|href*="heart" i],use[href*="like" i],use[*|href*="like" i],path[d^="M16.697 5.5"],path[d^="M20.884 13.19"]'))return 'like';
+    if(matchAny('[data-icon*="analytics" i],[data-icon*="chart" i],[data-icon*="views" i],use[href*="analytics" i],use[*|href*="analytics" i],use[href*="chart" i],use[*|href*="chart" i],path[d^="M8.75 21V3"]'))return 'views';
+    if(matchAny('[data-icon*="bookmark" i],use[href*="bookmark" i],use[*|href*="bookmark" i],path[d^="M4 4.5C4 3.12"]'))return 'bookmark';
+    if(matchAny('[data-icon*="share" i],use[href*="share" i],use[*|href*="share" i],path[d^="M12 2.59l5.7"]'))return 'share';
+    const aria=(node.getAttribute('aria-label')||node.querySelector('[aria-label]:not([aria-label=""])')?.getAttribute('aria-label')||'').toLowerCase();
+    if(/\b(?:repl(?:y|ies)|comment)\b|回覆|回復|回复|返信|답글/.test(aria))return 'reply';
+    if(/\b(?:repost|retweet)|轉發|轉推|转发|转帖|リポスト|リツイート|리포스트|리트윗|재게시/.test(aria))return 'repost';
+    if(/\b(?:unlike|likes?|liked)\b|喜歡|喜欢|讚|赞|いいね|마음에\s*들/.test(aria))return 'like';
+    if(/\b(?:views?|analytics)\b|觀看|观看|瀏覽|浏览|表示回数|조회수/.test(aria))return 'views';
     if(/bookmark|書籤|书签|ブックマーク|북마크/.test(aria))return 'bookmark';
     if(/share|分享|共有|공유/.test(aria))return 'share';
     if(node.querySelectorAll('button,[role="button"],a').length<=1&&isGrokElement(node))return 'grok';
@@ -14581,6 +14591,11 @@ void main() {
     unmark(actions,'spread-actions');
     for(const el of actions.querySelectorAll('[data-xm-actions-tail],[data-xm-action-kind]')){
       unmark(el,'actions-tail');unmark(el,'action-kind');
+      el.style?.removeProperty?.('--xm-act-fallback');
+    }
+    for(const el of actions.children){
+      el.style?.removeProperty?.('--xm-act-fallback');
+      for(const sub of el.children)sub.style?.removeProperty?.('--xm-act-fallback');
     }
   }
   // Spread every action icon evenly across the bar (unwrapping X's multi-button clusters)
@@ -14593,16 +14608,45 @@ void main() {
       if(isCluster){
         mark(child,'actions-tail');
         unmark(child,'action-kind');
+        child.style?.removeProperty?.('--xm-act-fallback');
         for(const sub of child.children)items.push(sub);
       }else{
         unmark(child,'actions-tail');
         items.push(child);
       }
     }
-    for(const item of items){
+    const orderList=Array.isArray(settings?.postActionOrder)?settings.postActionOrder:(typeof DEFAULTS!=='undefined'?DEFAULTS.postActionOrder:['reply','repost','like','views','bookmark','share','grok','screenshot','download']);
+    const orderIndex=new Map(orderList.map((kind,idx)=>[kind,idx]));
+    const entries=items.map(item=>{
       const kind=classifyPostAction(item);
-      if(kind)mark(item,'action-kind',kind);
-      else unmark(item,'action-kind');
+      if(kind){
+        mark(item,'action-kind',kind);
+        item.style?.removeProperty?.('--xm-act-fallback');
+      }else{
+        unmark(item,'action-kind');
+      }
+      return {item,kind};
+    });
+    // Keep unclassified items (e.g. disabled buttons with changed markup) next to their DOM
+    // neighbors rather than unconditionally pushing them to the far right end of the bar.
+    for(let i=0;i<entries.length;i++){
+      if(entries[i].kind)continue;
+      let j=i;
+      while(j<entries.length&&!entries[j].kind)j++;
+      const prevKind=i>0?entries[i-1].kind:'';
+      const nextKind=j<entries.length?entries[j].kind:'';
+      const prevIdx=prevKind?orderIndex.get(prevKind):undefined;
+      const nextIdx=nextKind?orderIndex.get(nextKind):undefined;
+      const usePrev=prevIdx!==undefined&&(nextIdx===undefined||prevIdx<=nextIdx);
+      for(let k=i;k<j;k++){
+        const val=usePrev
+          ?`calc(var(--xm-act-${prevKind},${prevIdx}) * 10 + ${k-i+1})`
+          :(nextIdx!==undefined?`calc(var(--xm-act-${nextKind},${nextIdx}) * 10 - ${j-k})`:'990');
+        if(entries[k].item.style?.getPropertyValue('--xm-act-fallback')!==val){
+          entries[k].item.style?.setProperty('--xm-act-fallback',val);
+        }
+      }
+      i=j-1;
     }
   }
   function positionAnchoredPopup(menu,anchor){
