@@ -52,6 +52,7 @@ class MockNode {
       _map: new Map(),
       setProperty(k, v) { this._map.set(k, v); },
       getPropertyValue(k) { return this._map.get(k) || ''; },
+      removeProperty(k) { this._map.delete(k); },
       color: '',
     };
     this.dataset = new Proxy({}, {
@@ -374,7 +375,7 @@ test('Grok detection avoids Follow @grok false positives, non-action-bar groups,
   };
 
   runInNewContext(
-    `(function(){\n${source('layout')}\n${source('downloads')}\nthis.__exp={findPostActionBar,grokTarget,markGrok,isGrokAriaControl,isGrokLink,classifyPostAction,spreadPostActions,postActionSlot,createMediaDownloader,GROK_ICON_SEL,GROK_DOC_QUERY};\n}).call(this);`,
+    `(function(){\n${source('layout')}\n${source('downloads')}\nthis.__exp={findPostActionBar,grokTarget,markGrok,isGrokAriaControl,isGrokLink,classifyPostAction,spreadPostActions,unspreadPostActions,postActionSlot,createMediaDownloader,GROK_ICON_SEL,GROK_DOC_QUERY};\n}).call(this);`,
     scope
   );
   const exp = scope.__exp;
@@ -447,6 +448,54 @@ test('Grok detection avoids Follow @grok false positives, non-action-bar groups,
   assert.equal(mixCluster.hasAttribute('data-xm-actions-tail'), true);
   assert.equal(mixShare.getAttribute('data-xm-action-kind'), 'share');
   assert.equal(mixGrok.getAttribute('data-xm-action-kind'), 'grok');
+
+  // 5b. Disabled buttons without data-testid/data-engagement-action are still classified by icon or aria-label
+  const disRepostSvg = new MockNode('div', {}, [new MockNode('button', { disabled: '' }, [new MockNode('svg', {}, [new MockNode('path', { d: 'M4.5 3.88l4.432 4.14' })])])]);
+  const disRepostAria = new MockNode('div', {}, [new MockNode('div', { 'aria-disabled': 'true' }, [new MockNode('span', { 'aria-label': 'Repost' })])]);
+  const disRepostUse = new MockNode('div', {}, [new MockNode('svg', {}, [new MockNode('use', { href: '#icon-repost' })])]);
+  const disRepostZh = new MockNode('div', { 'aria-label': '轉發' });
+  const disRepostEmptyAria = new MockNode('div', {}, [new MockNode('button', { 'aria-label': '' }), new MockNode('span', { 'aria-label': 'Reposts disabled' })]);
+  const disReply = new MockNode('div', {}, [new MockNode('svg', {}, [new MockNode('path', { d: 'M1.751 10c0-4.42' })])]);
+  const disLike = new MockNode('div', {}, [new MockNode('span', { 'aria-label': '0 Likes' })]);
+  const disViews = new MockNode('div', {}, [new MockNode('span', { 'aria-label': '12 Views' })]);
+  assert.equal(exp.classifyPostAction(disRepostSvg), 'repost');
+  assert.equal(exp.classifyPostAction(disRepostAria), 'repost');
+  assert.equal(exp.classifyPostAction(disRepostUse), 'repost');
+  assert.equal(exp.classifyPostAction(disRepostZh), 'repost');
+  assert.equal(exp.classifyPostAction(disRepostEmptyAria), 'repost');
+  assert.equal(exp.classifyPostAction(disReply), 'reply');
+  assert.equal(exp.classifyPostAction(disLike), 'like');
+  assert.equal(exp.classifyPostAction(disViews), 'views');
+
+  // 5c. Truly unclassified items anchor next to their DOM neighbors via --xm-act-fallback instead of jumping to order:99
+  const unkLeading = new MockNode('div', {}, [new MockNode('button', { 'aria-label': 'Unknown0' })]);
+  const unkMid = new MockNode('div', {}, [new MockNode('button', { 'aria-label': 'Unknown1' })]);
+  const unkBar = new MockNode('div', { role: 'group' }, [
+    unkLeading,
+    new MockNode('div', {}, [new MockNode('button', { 'data-testid': 'reply' })]),
+    unkMid,
+    new MockNode('div', {}, [new MockNode('button', { 'data-testid': 'like' })]),
+    new MockNode('button', { 'data-xm-screenshot': '1' }),
+    new MockNode('button', { 'data-xm-download': '1' }),
+  ]);
+  exp.spreadPostActions(unkBar, null);
+  assert.equal(unkLeading.style.getPropertyValue('--xm-act-fallback'), 'calc(var(--xm-act-reply,0) * 10 - 1)');
+  assert.equal(unkMid.style.getPropertyValue('--xm-act-fallback'), 'calc(var(--xm-act-reply,0) * 10 + 1)');
+  exp.unspreadPostActions(unkBar);
+  assert.equal(unkLeading.style.getPropertyValue('--xm-act-fallback'), '');
+  assert.equal(unkMid.style.getPropertyValue('--xm-act-fallback'), '');
+
+  // When a preceding neighbor was reordered after the following neighbor, anchor before the following neighbor instead
+  scope.settings.postActionOrder = ['like', 'views', 'bookmark', 'share', 'grok', 'screenshot', 'download', 'repost', 'reply'];
+  exp.spreadPostActions(unkBar, null);
+  assert.equal(unkMid.style.getPropertyValue('--xm-act-fallback'), 'calc(var(--xm-act-like,0) * 10 - 1)');
+  scope.settings.postActionOrder = ['reply', 'repost', 'like', 'views', 'bookmark', 'share', 'grok', 'screenshot', 'download'];
+
+  // 5d. Once an item becomes classified, --xm-act-fallback is cleared
+  unkMid.children[0].setAttribute('data-testid', 'retweet');
+  exp.spreadPostActions(unkBar, null);
+  assert.equal(unkMid.getAttribute('data-xm-action-kind'), 'repost');
+  assert.equal(unkMid.style.getPropertyValue('--xm-act-fallback'), '');
 
   // 6. Media downloader cache invalidation, XDS disabled hover stripping, and relocalize()
   const dl = exp.createMediaDownloader(() => true);
@@ -565,6 +614,8 @@ test('styles.js splitSelectors preserves commas inside :is()/:has() and produces
   assert.ok(res.preStyle.textContent.includes('main + aside'), 'preStyle covers XDS sidebar hiding');
   assert.ok(!res.style.textContent.includes(':is([aria-label*="Grok" i],html['), 'splitSelectors does not corrupt commas inside :is()/:has()');
   assert.ok(res.style.textContent.includes('[data-xm-hide-act-bookmark] [data-xm-spread-actions] [data-xm-action-kind="bookmark"]{display:none!important}'), 'styles.js hides any post action kind listed in postActionHidden');
+  assert.ok(res.style.textContent.includes('order:var(--xm-act-fallback,990)!important'), 'styles.js uses neighbor-anchored --xm-act-fallback instead of hardcoding order:99');
+  assert.ok(res.style.textContent.includes('order:calc(var(--xm-act-repost,1) * 10)!important'), 'styles.js scales action order slots by 10 to leave room for neighbor-anchored fallbacks');
   assert.ok(res.style.textContent.includes('[data-xm-grok-dock]:not([data-open])'), 'hideGrok hides collapsed Grok dock while allowing post-triggered open state');
   assert.ok(res.style.textContent.includes('[data-testid="GrokDrawer"]:not(:has(textarea,[role="textbox"]))'), 'hideGrok hides collapsed legacy Grok drawer while allowing post-triggered open state');
 });

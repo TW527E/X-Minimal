@@ -108,16 +108,16 @@
     ${ENABLED} [data-xm-spread-actions]{justify-content:space-between!important;align-items:center!important;gap:0!important}
     ${ENABLED} [data-xm-spread-actions] > *,${ENABLED} [data-xm-spread-actions] > [data-xm-actions-tail] > *{flex:0 0 auto!important;margin-inline:0!important;align-self:center!important}
     ${ENABLED} [data-xm-spread-actions] > [data-xm-actions-tail]{display:contents!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="reply"]{order:var(--xm-act-reply,0)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="repost"]{order:var(--xm-act-repost,1)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="like"]{order:var(--xm-act-like,2)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="views"]{order:var(--xm-act-views,3)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="bookmark"]{order:var(--xm-act-bookmark,4)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="share"]{order:var(--xm-act-share,5)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="grok"]{order:var(--xm-act-grok,6)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="screenshot"]{order:var(--xm-act-screenshot,7)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="download"]{order:var(--xm-act-download,8)!important}
-    ${ENABLED} [data-xm-spread-actions] > :not([data-xm-actions-tail],[data-xm-action-kind]),${ENABLED} [data-xm-spread-actions] > [data-xm-actions-tail] > :not([data-xm-action-kind]){order:99!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="reply"]{order:calc(var(--xm-act-reply,0) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="repost"]{order:calc(var(--xm-act-repost,1) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="like"]{order:calc(var(--xm-act-like,2) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="views"]{order:calc(var(--xm-act-views,3) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="bookmark"]{order:calc(var(--xm-act-bookmark,4) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="share"]{order:calc(var(--xm-act-share,5) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="grok"]{order:calc(var(--xm-act-grok,6) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="screenshot"]{order:calc(var(--xm-act-screenshot,7) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="download"]{order:calc(var(--xm-act-download,8) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] > :not([data-xm-actions-tail],[data-xm-action-kind]),${ENABLED} [data-xm-spread-actions] > [data-xm-actions-tail] > :not([data-xm-action-kind]){order:var(--xm-act-fallback,990)!important}
     ${['reply','repost','like','views','bookmark','share','grok','screenshot','download'].map(kind=>`${ENABLED}[data-xm-hide-act-${kind}] [data-xm-spread-actions] [data-xm-action-kind="${kind}"]{display:none!important}`).join('\n    ')}
     ${ENABLED}[data-xm-hide-act-grok] :is([data-xm-grok-action],article :is(button,[role="button"]):is([data-testid="GrokButton"],[data-testid="grokButton"],[data-engagement-action*="grok" i],[aria-label="Explain this post"],[aria-label="解釋這則貼文"],[aria-label="解释这条帖子"],[aria-label="このポストを説明"],[aria-label="이 게시물 설명"],:has([data-icon*="grok" i],use[href*="grok" i],path[d^="M12.745 20.54"]))){display:none!important}
     .xm-media-download:not([data-xm-native-action]){color:var(--xm-action-muted,var(--xm-reading-muted,var(--xm-muted,#536471)))}.xm-media-download:not([data-xm-native-action],[data-xm-download-empty]):hover{background:rgb(29 155 240 / .1);color:#1d9bf0}.xm-media-download:not([data-xm-native-action]):focus-visible{outline:2px solid currentColor;outline-offset:2px}.xm-media-download:disabled:not([data-xm-download-empty]){cursor:progress;opacity:.65}.xm-media-download[data-xm-download-empty]{opacity:.35;cursor:default}.xm-media-download[data-xm-download-empty] .x-engagement-pill::before{display:none!important}.xm-media-download svg{width:18.75px;height:18.75px;flex:none}.xm-media-result{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
