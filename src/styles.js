@@ -243,6 +243,7 @@
     ${RAIL} :is([data-xm-nav-panel]:not([data-xm-nav-dual="true"]:not([data-xm-nav-dual-ready="true"])),[data-xm-sidebar-surface]):is([data-xm-rail-renderer="webgl"],[data-xm-rail-renderer="blur"],[data-xm-rail-renderer="solid"])::before{background:linear-gradient(145deg,rgb(255 255 255 / .12),transparent 45%,rgb(0 0 0 / .025))!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
     ${RAIL} [data-xm-nav-panel]{--xm-rail-rgb:var(--xm-nav-rgb);--xm-rail-text:var(--xm-nav-text);--xm-rail-opacity:var(--xm-nav-opacity);color:var(--xm-nav-text)!important;--x-fg-primary:var(--xm-nav-text);--x-fg-secondary:var(--xm-nav-muted);--x-fg-tertiary:var(--xm-nav-muted);--x-btn-ghost-hover:var(--xm-nav-hover)}
     ${RAIL} [data-xm-nav] :is(a,button,[role="button"]),${RAIL} [data-xm-nav] svg,${RAIL} [data-xm-nav-label],${RAIL} [data-xm-nav-label] *,${RAIL} [data-xm-nav-panel] [data-xm-logo] svg{color:var(--xm-nav-text)!important}
+    ${ENABLED} [data-xm-nav]:not([data-xm-tabbar]) :is(a,button,[role="button"])[data-xm-nav-hidden]:not([data-xm-logo],[data-xm-post-button],[data-xm-nav-account]){width:fit-content!important;max-width:calc(100% - 24px)!important;margin-inline:12px!important;padding-inline:0!important;align-self:flex-start!important}
     ${RAIL} [data-xm-nav-panel] [data-xm-logo]{box-sizing:border-box;display:flex;align-items:center;justify-content:center;align-self:flex-start;flex:0 0 40px;width:40px!important;height:40px!important;min-width:40px;min-height:40px;margin-inline:16px 0!important;margin-block:16px!important;padding:8px!important;border:0!important;border-radius:var(--xm-item-radius,12px)!important;background:transparent!important;color:var(--xm-nav-text)!important}
     ${RAIL} [data-xm-nav-panel] [data-xm-logo] svg{display:block;width:24px!important;height:24px!important;flex:none}
     ${RAIL} [data-xm-nav-panel] [data-xm-logo]:hover{background:var(--xm-nav-hover)!important}
@@ -252,7 +253,7 @@
     ${RAIL} [data-xm-nav]{padding-inline:0!important}
     ${RAIL} [data-xm-nav]:not([data-xm-nav-panel]){width:256px!important;min-width:256px!important;align-self:flex-start!important}
     ${RAIL} [data-xm-nav-panel]{overflow-x:clip!important}
-    ${RAIL} [data-xm-nav] :is(a,button,[role="button"]){box-sizing:border-box!important;flex-grow:0!important;flex-shrink:0!important;width:100%!important;align-items:flex-start!important;padding-inline:12px!important}
+    ${RAIL} [data-xm-nav]:not([data-xm-tabbar]) :is(a,button,[role="button"])[data-xm-nav-hidden]:not([data-xm-logo],[data-xm-post-button],[data-xm-nav-account]){box-sizing:border-box!important;flex-grow:0!important;flex-shrink:0!important;width:fit-content!important;max-width:calc(100% - 24px)!important;margin-inline:12px!important;align-items:flex-start!important;padding-inline:0!important}
     ${RAIL} [data-xm-nav] :is(a,button,[role="button"])>:is(span,div):first-child{box-sizing:border-box!important;padding:12px!important;min-height:48px;height:48px;align-items:center;flex-shrink:0!important;min-width:max-content!important}
     ${RAIL} [data-xm-nav] :is(a,button,[role="button"]) svg{width:24px!important;height:24px!important;flex-shrink:0}
     ${RAIL} [data-xm-nav] .outline-focus>[aria-hidden="true"]:has(svg){width:24px!important;height:24px!important;flex:none!important}

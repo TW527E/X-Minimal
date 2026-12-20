@@ -49,6 +49,93 @@
     profile:'<circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3z"/>',
     more:'<circle cx="12" cy="12" r="9"/><circle cx="7.5" cy="12" r=".8"/><circle cx="12" cy="12" r=".8"/><circle cx="16.5" cy="12" r=".8"/>'
   };
+  const SHOT_THEMES = {
+    auto: null,
+    transparent: {
+      dark: null, transparent: true, canvasLight: true,
+      canvas: 'transparent', card: null, text: null, muted: null, line: null,
+      border: 'rgb(128 128 128 / .26)', shadow: '0 18px 46px rgb(0 0 0 / .26)',
+    },
+    light: {
+      dark: false, canvasLight: true,
+      canvas: '#eef2f6', card: '#ffffff', text: '#0f1419', muted: '#536471',
+      line: '#dfe4ea', border: 'rgb(15 20 25 / .12)', shadow: '0 16px 40px rgb(15 20 25 / .14)',
+    },
+    paper: {
+      dark: false, canvasLight: true,
+      canvas: '#f1ebe1', card: '#fffdf8', text: '#1c1917', muted: '#6b655e',
+      line: '#e6dfd3', border: 'rgb(28 25 23 / .11)', shadow: '0 18px 42px rgb(68 53 34 / .13)',
+    },
+    dark: {
+      dark: true, canvasLight: false,
+      canvas: '#0a0d12', card: '#15181c', text: '#e7e9ea', muted: '#8b98a5',
+      line: '#2f3336', border: 'rgb(255 255 255 / .14)', shadow: '0 18px 46px rgb(0 0 0 / .52)',
+    },
+    amoled: {
+      dark: true, canvasLight: false,
+      canvas: '#000000', card: '#0b0d10', text: '#f3f4f6', muted: '#71767b',
+      line: '#22262b', border: 'rgb(255 255 255 / .13)', shadow: '0 20px 50px rgb(0 0 0 / .72)',
+    },
+    gradient: {
+      dark: false, canvasLight: false,
+      canvas: 'linear-gradient(135deg,#4f46e5 0%,#7c3aed 48%,#ec4899 100%)',
+      card: '#ffffff', text: '#0f1419', muted: '#536471',
+      line: '#e5e7eb', border: 'rgb(255 255 255 / .45)', shadow: '0 22px 54px rgb(15 23 42 / .34)',
+    },
+    sunset: {
+      dark: false, canvasLight: false,
+      canvas: 'linear-gradient(135deg,#f97316 0%,#fb7185 52%,#8b5cf6 100%)',
+      card: '#ffffff', text: '#0f1419', muted: '#536471',
+      line: '#e5e7eb', border: 'rgb(255 255 255 / .45)', shadow: '0 22px 54px rgb(67 20 7 / .32)',
+    },
+    ocean: {
+      dark: false, canvasLight: false,
+      canvas: 'linear-gradient(135deg,#06b6d4 0%,#3b82f6 52%,#6366f1 100%)',
+      card: '#ffffff', text: '#0f1419', muted: '#536471',
+      line: '#e5e7eb', border: 'rgb(255 255 255 / .45)', shadow: '0 22px 54px rgb(14 42 71 / .32)',
+    },
+    forest: {
+      dark: true, canvasLight: false,
+      canvas: 'linear-gradient(135deg,#064e3b 0%,#0f766e 52%,#115e59 100%)',
+      card: '#0f172a', text: '#f1f5f9', muted: '#94a3b8',
+      line: '#334155', border: 'rgb(255 255 255 / .18)', shadow: '0 24px 56px rgb(0 0 0 / .48)',
+    },
+    midnight: {
+      dark: true, canvasLight: false,
+      canvas: 'linear-gradient(135deg,#0f172a 0%,#1e1b4b 52%,#0e7490 100%)',
+      card: '#111827', text: '#f3f4f6', muted: '#9ca3af',
+      line: '#374151', border: 'rgb(255 255 255 / .18)', shadow: '0 24px 56px rgb(0 0 0 / .55)',
+    },
+    custom: null,
+  };
+  const SHOT_THEME_KEYS = Object.keys(SHOT_THEMES);
+  const SHOT_PRESETS = {
+    native: {
+      theme: 'auto', layout: 'stack', aspect: 'auto', pad: 0, gap: 0, innerPad: 16, radius: 0, width: 0,
+      shadow: false, border: true, chrome: 'none',
+      partHeader: true, partText: true, partMedia: true, partQuote: true, partMetrics: true,
+    },
+    card: {
+      theme: 'auto', layout: 'stack', aspect: 'auto', pad: 28, gap: 14, innerPad: 6, radius: 16, width: 560,
+      shadow: true, border: true, chrome: 'none',
+      partHeader: true, partText: true, partMedia: true, partQuote: true, partMetrics: true,
+    },
+    vibrant: {
+      theme: 'gradient', layout: 'stack', aspect: 'auto', pad: 40, gap: 16, innerPad: 8, radius: 18, width: 580,
+      shadow: true, border: true, chrome: 'dots',
+      partHeader: true, partText: true, partMedia: true, partQuote: true, partMetrics: false,
+    },
+    editorial: {
+      theme: 'paper', layout: 'stack', aspect: 'auto', pad: 36, gap: 16, innerPad: 10, radius: 14, width: 540,
+      shadow: true, border: true, chrome: 'none',
+      partHeader: true, partText: true, partMedia: true, partQuote: true, partMetrics: false,
+    },
+    transparent: {
+      theme: 'transparent', layout: 'stack', aspect: 'auto', pad: 24, gap: 14, innerPad: 4, radius: 16, width: 560,
+      shadow: true, border: true, chrome: 'none',
+      partHeader: true, partText: true, partMedia: true, partQuote: true, partMetrics: true,
+    },
+  };
   const DEFAULTS = {
     enabled: true, language: 'auto', width: 680, centerTimeline: false, hideSidebar: true, removeBorders: false, removePostBorders: false,
     stickyHeader: true, hideTopTabs: false, defaultFollowing: false, followingRecent: false, searchLatest: false, repliesLatest: false, hideComposer: false, zen: false,
@@ -68,6 +155,11 @@
     postActionOrder: ['reply', 'repost', 'like', 'views', 'bookmark', 'share', 'grok', 'screenshot', 'download'],
     postActionHidden: [],
     postScreenshot: true, screenshotAction: 'copy', screenshotThread: false, screenshotFullText: true, screenshotExcerpt: true, screenshotFooter: false,
+    screenshotTheme: 'auto', screenshotCustomBg1: '#4f46e5', screenshotCustomBg2: '#ec4899', screenshotCustomAngle: 135, screenshotCustomCard: 'auto',
+    screenshotLayout: 'stack', screenshotAspect: 'auto', screenshotPad: 0, screenshotGap: 0, screenshotInnerPad: 16, screenshotRadius: 0, screenshotWidth: 0,
+    screenshotShadow: false, screenshotBorder: true, screenshotChrome: 'none',
+    screenshotPartHeader: true, screenshotPartText: true, screenshotPartMedia: true, screenshotPartQuote: true, screenshotPartMetrics: true,
+    screenshotAnonymize: false, screenshotScale: 2, screenshotFormat: 'png', screenshotWatermark: '', screenshotWatermarkPos: 'br',
     fixupCopy: true, hideNativeCopyLink: false,
     postTimeMode: 'relative', imageGrid: false, skipTco: false,
     navAlignLeft: false, rightAlignSidebar: false, readingTextTone: 'auto',
@@ -94,12 +186,20 @@
     for (const [key, fallback] of Object.entries(DEFAULTS)) {
       if (typeof fallback === 'boolean' && typeof value[key] === 'boolean') result[key] = value[key];
     }
-    for (const [key, min, max] of [['width', 480, 1100], ['blur', 0, 60], ['opacity', 15, 100], ['backgroundDim', 0, 80], ['sidebarBlur', 0, 60], ['sidebarOpacity', 15, 100], ['navRadius', 0, 32], ['sidebarRadius', 0, 32], ['timelineRadius', 0, 40], ['floatingRadius', 0, 32], ['itemRadius', 0, 24]]) {
+    for (const [key, min, max] of [['width', 480, 1100], ['blur', 0, 60], ['opacity', 15, 100], ['backgroundDim', 0, 80], ['sidebarBlur', 0, 60], ['sidebarOpacity', 15, 100], ['navRadius', 0, 32], ['sidebarRadius', 0, 32], ['timelineRadius', 0, 40], ['floatingRadius', 0, 32], ['itemRadius', 0, 24], ['screenshotPad', 0, 80], ['screenshotGap', 0, 40], ['screenshotInnerPad', 0, 24], ['screenshotRadius', 0, 32], ['screenshotCustomAngle', 0, 360]]) {
       if (typeof value[key] === 'number' && Number.isFinite(value[key])) result[key] = Math.min(max, Math.max(min, value[key]));
     }
-    for (const [key, allowed] of Object.entries({language:['auto','en','ja','ko','zh-Hant','zh-Hans'], navLabels:['always','hover','hidden'], timelineMode:['solid','glass','liquid'], sidebarMode:['solid','glass','liquid'], backgroundFit:['cover','contain','repeat'], backgroundPosition:['center','top','bottom'],readingTextTone:['auto','light','dark'],postTimeMode:['relative','absolute','mixed'],screenshotAction:['copy','download','both']})) {
+    if (typeof value.screenshotWidth === 'number' && Number.isFinite(value.screenshotWidth)) {
+      result.screenshotWidth = value.screenshotWidth <= 0 ? 0 : Math.min(760, Math.max(380, Math.round(value.screenshotWidth)));
+    }
+    if ([1, 2, 3].includes(value.screenshotScale)) result.screenshotScale = value.screenshotScale;
+    for (const [key, allowed] of Object.entries({language:['auto','en','ja','ko','zh-Hant','zh-Hans'], navLabels:['always','hover','hidden'], timelineMode:['solid','glass','liquid'], sidebarMode:['solid','glass','liquid'], backgroundFit:['cover','contain','repeat'], backgroundPosition:['center','top','bottom'],readingTextTone:['auto','light','dark'],postTimeMode:['relative','absolute','mixed'],screenshotAction:['copy','download','both'],screenshotTheme:SHOT_THEME_KEYS,screenshotCustomCard:['auto','light','dark'],screenshotLayout:['stack','grid','row'],screenshotAspect:['auto','1:1','4:5','16:9','9:16'],screenshotChrome:['none','dots'],screenshotFormat:['png','webp','jpeg'],screenshotWatermarkPos:['off','bl','bc','br']})) {
       if (allowed.includes(value[key])) result[key] = value[key];
     }
+    for (const colorKey of ['screenshotCustomBg1', 'screenshotCustomBg2']) {
+      if (typeof value[colorKey] === 'string' && /^#[0-9a-f]{6}$/i.test(value[colorKey])) result[colorKey] = value[colorKey].toLowerCase();
+    }
+    if (typeof value.screenshotWatermark === 'string') result.screenshotWatermark = Array.from(typeof value.screenshotWatermark.toWellFormed === 'function' ? value.screenshotWatermark.toWellFormed() : value.screenshotWatermark).slice(0, 80).join('');
     if (Array.isArray(value.postActionOrder)) {
       const seen = new Set(), order = [];
       for (const item of value.postActionOrder) {

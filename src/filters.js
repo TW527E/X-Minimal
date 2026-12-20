@@ -1,5 +1,5 @@
-  const POST_TEXT='[data-testid="tweetText"],[data-slot="tweet-text"],[data-slot="xds-tweet-text"]';
-  const POST_NAME='[data-testid="User-Name"],[data-slot="user-name"],[data-slot="xds-user-name"]';
+  const POST_TEXT='[data-testid="tweetText"],[data-slot="tweet-text"],[data-slot="xds-tweet-text"],[id^="_r_"][id$="-text"]';
+  const POST_NAME='[data-testid="User-Name"],[data-slot="user-name"],[data-slot="xds-user-name"],[id^="_r_"][id$="-author"]';
   const QUOTE_FRAME='[data-slot="embedded-tweet-frame"],[data-slot="xds-embedded-tweet-frame"],[data-testid="quoteTweet"]';
   const QUOTE=`${QUOTE_FRAME},div[role="link"]:has([data-testid="User-Name"] time[datetime]),article[data-testid="tweet"]`;
   const POST_PATH=/^\/(?:[a-z0-9_]+|i\/web)\/status\/(\d+)$/i;

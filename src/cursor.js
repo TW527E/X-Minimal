@@ -56,9 +56,28 @@
     const AVATAR_LINK = '[data-testid^="UserAvatar"],[data-testid="Tweet-User-Avatar"]';
 
     let handle = null, chat = null, star = null, shot = null, shown = false, hidden = false, disposed = false;
-    let navState = '', movingPanel = null, navFrame = 0;
+    let navState = '', movingPanel = null, navFrame = 0, settleFrame = 0;
+    let pointerX = -100, pointerY = -100, pointerActive = false, pointerButtons = 0, lastPointerId = 1, pendingReset = false;
     const movingProperties = new Set();
     const navEvents = ['transitionrun', 'transitionend', 'transitioncancel'];
+
+    function onTrackPointer(event) {
+      if (event.pointerType !== 'mouse') { pointerActive = false; pointerButtons = 0; return; }
+      pointerX = event.clientX;
+      pointerY = event.clientY;
+      pointerButtons = event.buttons || 0;
+      if (event.pointerId) lastPointerId = event.pointerId;
+      pointerActive = true;
+      if (pendingReset && pointerButtons === 0 && (event.type === 'pointerup' || event.type === 'pointercancel')) {
+        pendingReset = false;
+        resetStaleTarget();
+      }
+    }
+
+    function onTrackLeave() {
+      pointerActive = false;
+      pointerButtons = 0;
+    }
 
     function stopTracking() {
       cancelAnimationFrame(navFrame);
@@ -67,9 +86,39 @@
       movingProperties.clear();
     }
 
-    function settleNav() {
-      if (!handle?.enabled || navFrame) return;
-      navFrame = requestAnimationFrame(() => { navFrame = 0; handle?.refresh(); });
+    function resetStaleTarget() {
+      if (!handle?.enabled) return;
+      if (pointerButtons !== 0) { pendingReset = true; return; }
+      pendingReset = false;
+      const hit = pointerActive ? document.elementFromPoint(pointerX, pointerY) : null;
+      // Avoid resetting an active non-nav target; re-sync its box via lg:shift instead.
+      if (hit && hit.closest?.(SELECTOR) && !hit.closest?.('[data-xm-nav-panel]')) {
+        window.dispatchEvent(new Event('lg:shift'));
+        return;
+      }
+      // @tw527e/liquid-glass refresh() clears `hovered` without releasing `target`,
+      // so moving onto empty space hits `null === null` and leaves the old snap stuck.
+      handle.setEnabled(false);
+      handle.setEnabled(true);
+      if (pointerActive && hit) {
+        window.dispatchEvent(new PointerEvent('pointermove', {
+          pointerId: lastPointerId, clientX: pointerX, clientY: pointerY,
+          pointerType: 'mouse', buttons: 0, isPrimary: true, bubbles: true,
+        }));
+      }
+    }
+
+    function settleNav(immediate = false, forceReset = false) {
+      if (!handle?.enabled) return;
+      cancelAnimationFrame(settleFrame);
+      settleFrame = 0;
+      const run = () => {
+        settleFrame = 0;
+        if (forceReset && document.querySelector('.lg-cursor.is-snapped')) resetStaleTarget();
+        else handle?.refresh();
+      };
+      if (immediate) run();
+      else settleFrame = requestAnimationFrame(run);
     }
 
     function trackPanel() {
@@ -94,7 +143,7 @@
         if (!navFrame) navFrame = requestAnimationFrame(trackPanel);
       } else if (target === movingPanel && movingProperties.delete(propertyName) && !movingProperties.size) {
         stopTracking();
-        settleNav();
+        settleNav(false, root.dataset.xmNavExpanded === 'false');
       }
     }
 
@@ -178,8 +227,21 @@
       }
 
       // X left navigation items: snap onto the visible inner pill.
-      if (hit.closest('[data-xm-nav]')) {
-        return hit.querySelector(':scope > .outline-focus,:scope > div,:scope > span') || hit;
+      const navPanel = hit.closest('[data-xm-nav-panel]');
+      const inNav = !!hit.closest('[data-xm-nav]');
+      const rawInner = inNav ? hit.querySelector(':scope > .outline-focus,:scope > div,:scope > span') : null;
+      const rawRect = rawInner?.getBoundingClientRect();
+      // Fall back to `hit` when the inner label/wrapper is hidden (zero-size) while collapsed.
+      const navInner = inNav ? ((rawInner && rawRect && rawRect.width > 0 && rawRect.height > 0) ? rawInner : hit) : null;
+      if (navPanel && root.dataset.xmNavCompact === 'true' && navPanel.getAttribute('data-xm-panel-open') === 'false') {
+        const pr = navPanel.getBoundingClientRect();
+        const ir = (navInner || hit).getBoundingClientRect();
+        // Never snap onto stale expanded-width controls overflowing a collapsed rail.
+        if (ir.width > pr.width + 2 || ir.right > pr.right + 4 || ir.left < pr.left - 4) return null;
+      }
+      if (navInner) {
+        const nr = navInner.getBoundingClientRect();
+        return nr.width > 0 && nr.height > 0 ? navInner : null;
       }
 
       // Post action bar & small icon buttons: snap onto X's inner hover circle when present.
@@ -241,16 +303,37 @@
           roots: [shadow, launcherShadow],
         });
         for (const type of navEvents) document.addEventListener(type, onNavTransition, true);
+        window.addEventListener('pointermove', onTrackPointer, { passive: true, capture: true });
+        window.addEventListener('pointerdown', onTrackPointer, { passive: true, capture: true });
+        window.addEventListener('pointerup', onTrackPointer, { passive: true, capture: true });
+        window.addEventListener('pointercancel', onTrackPointer, { passive: true, capture: true });
+        window.addEventListener('blur', onTrackLeave);
+        document.documentElement.addEventListener('pointerleave', onTrackLeave);
       }
       if (hidden !== !!getHideNative()) { hidden = !hidden; handle.setHideNative(hidden); }
       let changed = shown !== on;
       shown = on;
       handle.setEnabled(on);
-      if (!handle.enabled && navFrame) stopTracking();
+      if (!handle.enabled) {
+        if (navFrame) stopTracking();
+        if (settleFrame) { cancelAnimationFrame(settleFrame); settleFrame = 0; }
+      }
       // Pinning, mode changes, animation start and settle re-pick the hovered target without per-frame lg:shift churn.
       const { xmNavExpanded, xmNavCompact, xmNavAlignLeft, xmFloatingSidebars, xmNavAnimating } = root.dataset;
       const state = [xmNavExpanded, xmNavCompact, xmNavAlignLeft, xmFloatingSidebars, xmNavAnimating, root.style.getPropertyValue('--xm-nav-expand-w')].join('|');
-      if (state !== navState && !changed) settleNav();
+      if (state !== navState && !changed) {
+        const prev = navState.split('|');
+        const prevExpanded = prev[0];
+        const prevCompact = prev[1];
+        const prevAlignLeft = prev[2];
+        const wasAnimating = prev[4] === 'true';
+        const collapsingNow = prevExpanded === 'true' && xmNavExpanded === 'false';
+        const collapsedAfterAnim = wasAnimating && xmNavExpanded === 'false';
+        const compactChanged = prevCompact !== '' && prevCompact !== xmNavCompact;
+        const alignChanged = prevAlignLeft !== '' && prevAlignLeft !== xmNavAlignLeft;
+        const needsReset = collapsingNow || collapsedAfterAnim || compactChanged || alignChanged;
+        settleNav(needsReset, needsReset);
+      }
       navState = state;
       const r1 = syncRoot(chat, chatRoot); chat = r1.root; changed ||= r1.changed;
       const r2 = syncRoot(star, starPrompt?.root?.() || null); star = r2.root; changed ||= r2.changed;
@@ -262,7 +345,15 @@
     return { update, dispose() {
       disposed = true;
       for (const type of navEvents) document.removeEventListener(type, onNavTransition, true);
+      window.removeEventListener('pointermove', onTrackPointer, { capture: true });
+      window.removeEventListener('pointerdown', onTrackPointer, { capture: true });
+      window.removeEventListener('pointerup', onTrackPointer, { capture: true });
+      window.removeEventListener('pointercancel', onTrackPointer, { capture: true });
+      window.removeEventListener('blur', onTrackLeave);
+      document.documentElement.removeEventListener('pointerleave', onTrackLeave);
       stopTracking();
+      cancelAnimationFrame(settleFrame);
+      settleFrame = 0;
       handle?.destroy();
       handle = null;
     } };

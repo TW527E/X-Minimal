@@ -20,7 +20,7 @@
   function invalidateLayoutCaches(){stickyCache=new WeakMap();navPanels=new WeakMap();columnWrapCache=new WeakMap();}
   let wallpaperSampleCache=null;
   let chatRoot=null,chatObserver=null,chatStyle=null,chatProbe=0;
-  let lastRoute='',lastFullRefresh=0;
+  let lastRoute='',lastHomeRoute=false,lastFullRefresh=0;
   let originalTitle='',cleanTitle='';
   let activeNav=null,activeNavPanel=null,navPointerInside=false,navHoverReady=false,navHoverTimer=0,navHeldByMenu=false;
   let navInstantFrame=0,navSnapRail=null;
@@ -215,11 +215,12 @@
     setNavAnimState(prevPanel,false);
     removeNavSlide();
     syncNavEdgeRestTrack(prevPanel);
+    if(typeof magneticCursor!=='undefined')magneticCursor?.update?.();
   }
   function animateNavPanel(panel,expanding){
     const geo=navSlideGeometry();
     const {expandingW,cardW,delta,rtl,outward,slideSign,collapsedX,anchor,navR}=geo;
-    if(delta<1){stopNavAnimation();magneticCursor?.update();return;}
+    if(delta<1){stopNavAnimation();return;}
     const fromOpen=navAnim&&navAnim.panel===panel?liveNavOpen(navAnim):(expanding?0:1);
     const toOpen=expanding?1:0;
     const dualActive=panel.getAttribute('data-xm-nav-dual')==='true';
@@ -357,15 +358,19 @@
       mark(panel,'panel-open',String(expanded));
       if(panel.parentElement?.hasAttribute('data-xm-nav-rail'))mark(panel.parentElement,'rail-open',String(expanded||!!navAnim));
     }
+    const navStateChanged=previous!==String(compact)||prevExpanded!==String(expanded);
     if(!compact||!settings.floatingSidebars){
       if(navAnim||navSlideEl?.isConnected)stopNavAnimation();
+      else if(navStateChanged&&typeof magneticCursor!=='undefined')magneticCursor?.update?.();
     }else if(previous==='true'&&prevExpanded!==undefined&&prevExpanded!==String(expanded)){
       const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
       if(root.dataset.xmNavInstant==='true'||reduced||!panel?.isConnected||typeof panel.animate!=='function'){
         stopNavAnimation();
-        magneticCursor?.update();
       }else animateNavPanel(panel,expanded);
-    }else syncNavEdgeRestTrack(panel);
+    }else{
+      syncNavEdgeRestTrack(panel);
+      if(navStateChanged&&typeof magneticCursor!=='undefined')magneticCursor?.update?.();
+    }
   }
   function navigationPointer(inside){
     if(inside===navPointerInside)return;
@@ -404,7 +409,7 @@
   }
   function ownsPostContent(article,element){
     if(element.closest('article')!==article)return false;
-    const quote=element.closest(QUOTE_FRAME);
+    const quote=element.closest(`${QUOTE_FRAME},div[role="link"]:has([data-testid="User-Name"] time[datetime])`);
     return !quote||!article.contains(quote);
   }
   const ACTION_BAR_MARKER='[data-engagement-action],[data-testid="reply"],[data-testid="retweet"],[data-testid="unretweet"],[data-testid="like"],[data-testid="unlike"]';
@@ -724,7 +729,7 @@
       mark(account,'nav-account');mark(account.parentElement,'account-wrap');
       const accountHost=account.parentElement.parentElement;
       if(accountHost!==panel&&panel.contains(accountHost)&&!accountHost.contains(nav))mark(accountHost,'account-host');
-      const image=account.querySelector('img'),avatar=image?.closest('.x-avatar,[data-testid^="UserAvatar-Container"]')||image?.parentElement;
+      const image=account.querySelector('img'),avatar=image?.closest('.x-avatar,[data-testid^="UserAvatar-Container"]')||(image?.parentElement!==account?image?.parentElement:image);
       mark(avatar,'account-avatar');
       for(let branch=avatar;branch&&branch!==account;branch=branch.parentElement){
         for(const sibling of branch.parentElement.children)if(sibling!==branch&&(sibling.textContent.trim()||sibling.querySelector('svg')))mark(sibling,'account-detail');
@@ -1558,11 +1563,16 @@
     for(const sheet of [style,customStyle])if(!sheet.isConnected&&document.head)document.head.append(sheet);
     guard('theme',()=>updateTheme());
     const route=location.pathname;
-    const home=route==='/home'||route==='/';
+    const rawHome=route==='/home'||route==='/';
+    const isSettingsRoute=/^\/settings(\/|$)/.test(route);
+    if(!isSettingsRoute)lastHomeRoute=rawHome;
+    const hasTimelineBehind=!!(document.querySelector('main article:not([role="dialog"] *)')||document.querySelector('[data-testid="primaryColumn"] article:not([role="dialog"] *)'));
+    const settingsModal=isSettingsRoute&&hasTimelineBehind;
+    const home=rawHome||(settingsModal&&lastHomeRoute);
     if(root.dataset.xmHome!==String(home))root.dataset.xmHome=String(home);
     const utility=/^\/(settings|messages|i\/chat)(\/|$)/.test(route);
-    const excluded=utility||/^\/i\/(grok|calls)(\/|$)/.test(route);
-    guard('utilityGlass',()=>updateUtilityGlass(utility));
+    const excluded=(utility&&!settingsModal)||/^\/i\/(grok|calls)(\/|$)/.test(route);
+    guard('utilityGlass',()=>updateUtilityGlass(utility&&!settingsModal));
     const nav=guard('nav:find',()=>findNavAnchor(document,launcherHost),null);
     markedNav=setSingleMark(markedNav,nav,'nav');
     const navVisible=!!(nav&&nav.getClientRects().length>0);
@@ -1805,6 +1815,7 @@
     guard('navItems',()=>{
       if(nav){
         for(const link of nav.querySelectorAll('a,button,[role="button"]')){
+          if(link.matches('[data-xm-logo],[data-xm-post-button],[data-xm-nav-account],[data-testid="SideNav_AccountSwitcher_Button"],button[aria-label="Account menu"]'))continue;
           const outer=link.parentElement.closest('a,button,[role="button"]');if(outer&&nav.contains(outer))continue;
           const href=xPath(link);
           const known=NAV.find(n=>n[2].some(path=>href===path||href.startsWith(path+'/')));

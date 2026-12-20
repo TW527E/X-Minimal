@@ -32,6 +32,7 @@ export const PARTS = [
   "sync",         // cross-device storage sync
   "downloads",    // download history and the download buttons
   "qrcode",       // QR code encoder for screenshot footers
+  "shot-tools",   // bitmap annotation tools for Screenshot Studio
   "screenshot",   // one-click post screenshots
   "reading",      // post times, image grid, t.co skip, orig-image save
   "experimental", // opt-in x.com page optimizations (exp* keys, off by default)

@@ -589,6 +589,92 @@
     details.acc>.acc-body{border-top:1px solid var(--line)}
     details.acc>.acc-body>*+*{border-top:1px solid var(--line)}
 
+    /* Quick Screenshot Live Preview & Detailed Style Controls */
+    .shot-section-group{display:flex;flex-direction:column;gap:12px;margin-bottom:16px}
+    .shot-section-group>.block{margin-bottom:0}
+    .shot-sticky-preview{
+      position:sticky;top:6px;z-index:6;
+      border-radius:10px;border:1px solid var(--line-strong);
+      background:color-mix(in srgb,var(--surface) 94%,var(--bg));
+      backdrop-filter:blur(10px);box-shadow:0 6px 18px rgb(0 0 0 / .12);
+    }
+    .shot-preview-box{padding:9px 11px;display:flex;flex-direction:column;gap:6px}
+    .shot-preview-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;font-weight:700;color:var(--muted)}
+    .shot-preview-meta{padding:1px 6px;border-radius:999px;background:var(--bg);border:1px solid var(--line);font-size:10.5px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--fg)}
+    .shot-preview-stage{
+      border-radius:8px;border:1px solid var(--line-strong);overflow:hidden;
+      background:repeating-conic-gradient(color-mix(in srgb,var(--fg) 7%,transparent) 0% 25%,transparent 0% 50%) 50%/12px 12px;
+      display:flex;align-items:center;justify-content:center;min-height:108px;padding:4px;
+    }
+    .shot-mini-canvas{
+      width:100%;max-height:178px;box-sizing:border-box;border-radius:6px;
+      display:flex;flex-direction:column;align-items:center;justify-content:center;
+      transition:background 140ms,padding 120ms;position:relative;overflow:hidden;
+    }
+    .shot-mini-cards{
+      width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box;
+    }
+    .shot-mini-cards[data-layout=grid],.shot-mini-cards[data-layout=row]{
+      flex-direction:row;align-items:stretch;
+    }
+    .shot-mini-card{
+      width:100%;max-width:250px;min-width:0;flex:1;overflow:hidden;box-sizing:border-box;
+      transition:border-radius 120ms,box-shadow 120ms,border-color 120ms,background-color 120ms;
+    }
+    .shot-mini-dots{height:14px;padding:0 7px;display:flex;align-items:center;gap:4px;border-bottom:1px solid rgb(128 128 128 / .2)}
+    .shot-mini-dots i{display:block;width:5px;height:5px;border-radius:50%}
+    .shot-mini-body{display:flex;flex-direction:column;gap:4.5px;box-sizing:border-box}
+    .shot-mini-head{display:flex;align-items:center;gap:5px}
+    .shot-mini-ava{width:16px;height:16px;border-radius:50%;flex:none;background:linear-gradient(135deg,#1d9bf0,#7856ff)}
+    .shot-mini-ava[data-anon=a]{background:#3b82f6}
+    .shot-mini-ava[data-anon=b]{background:#8b5cf6}
+    .shot-mini-names{display:flex;align-items:baseline;gap:4px;min-width:0;font-size:10px;line-height:1.2;overflow:hidden}
+    .shot-mini-names strong{font-weight:700;white-space:nowrap}
+    .shot-mini-names span{opacity:.65;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .shot-mini-text{display:flex;flex-direction:column;gap:3px}
+    .shot-mini-text i{display:block;height:3.5px;border-radius:2px;background:currentColor;opacity:.22}
+    .shot-mini-text i:last-child{width:68%}
+    .shot-mini-media{height:24px;border-radius:4px;background:linear-gradient(135deg,rgb(29 155 240 / .28),rgb(120 86 255 / .28));border:1px solid rgb(128 128 128 / .18)}
+    .shot-mini-quote{padding:3.5px 5px;border-radius:4px;border:1px solid rgb(128 128 128 / .24);display:flex;flex-direction:column;gap:2px}
+    .shot-mini-quote i{display:block;height:3px;width:55%;border-radius:2px;background:currentColor;opacity:.25}
+    .shot-mini-metrics{display:flex;justify-content:space-between;padding-top:1px;opacity:.45}
+    .shot-mini-metrics i{display:block;width:12px;height:3px;border-radius:2px;background:currentColor}
+    .shot-mini-footer{width:100%;box-sizing:border-box;margin-top:4px;padding:4px 7px;display:flex;align-items:center;justify-content:space-between;gap:6px;border-top:1px solid rgb(128 128 128 / .2);font-size:9px;opacity:.88;border-radius:4px}
+    .shot-mini-qr{width:14px;height:14px;border-radius:2px;background:#fff;padding:1.5px;box-sizing:border-box;display:grid;grid-template-columns:repeat(3,1fr);gap:1px}
+    .shot-mini-qr i{display:block;background:#000}
+    .shot-mini-wm{width:100%;box-sizing:border-box;padding:3px 6px 0;font-size:9px;font-weight:700;display:flex;opacity:.84;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .shot-mini-note{margin:0;font-size:10.5px;line-height:14px;color:var(--muted)}
+    .shot-mini-note:empty{display:none}
+
+    .shot-presets-row{padding:8px 12px 10px;display:flex;flex-direction:column;gap:6px}
+    .shot-subhead{font-size:11.5px;font-weight:700;color:var(--fg)}
+    .shot-preset-pills{display:flex;flex-wrap:wrap;gap:5px}
+    .shot-swatch-sec{padding:10px 12px;display:flex;flex-direction:column;gap:7px}
+    .shot-swatches{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+    .shot-swatch{
+      position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 4px;
+      border:1.5px solid var(--line-strong);border-radius:8px;background:var(--bg);
+      font-size:10.5px;font-weight:600;color:var(--muted);cursor:pointer;min-width:0;
+    }
+    .shot-swatch input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+    .shot-swatch>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .shot-swatch:hover{border-color:var(--accent);color:var(--fg)}
+    .shot-swatch:has(input:checked){border-color:var(--accent);background:var(--accent-soft);color:var(--fg);font-weight:700}
+    .shot-swatch:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
+    .shot-sw-chip{width:100%;height:19px;border-radius:4px;border:1px solid rgb(128 128 128 / .25)}
+    .shot-sw-chip.checker{background:repeating-conic-gradient(rgb(128 128 128 / .25) 0% 25%,transparent 0% 50%) 50%/8px 8px}
+    .shot-custom-box{border-top:1px solid var(--line);background:color-mix(in srgb,var(--fg) 2%,transparent)}
+    .shot-color-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 12px}
+    .shot-color-field{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;font-weight:600}
+    .shot-color-field input[type=color]{width:36px;height:24px;padding:1px;border:1px solid var(--line-strong);border-radius:6px;background:var(--bg);cursor:pointer}
+    .sl-row-head{grid-column:1/-1;grid-row:1;display:flex;align-items:center;justify-content:space-between;gap:6px}
+    .sl-row-right{display:inline-flex;align-items:center;gap:5px}
+    .shot-width-auto{
+      height:20px;padding:0 6px;border:1px solid var(--line);border-radius:5px;
+      background:var(--bg);color:var(--muted);font-size:10.5px;font-weight:700;
+    }
+    .shot-width-auto[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+
     /* Muted quotes & download history */
     #muted-quotes:empty,#download-history:empty{display:none}
     #muted-quotes .url-row{padding:8px 12px;justify-content:space-between}
@@ -1357,6 +1443,397 @@
     )
   );
 
+  const SHOT_THEME_META = [
+    ['auto', 'styleAuto', 'var(--bg)'],
+    ['transparent', 'styleTransparent', ''],
+    ['light', 'styleLight', '#eef2f6'],
+    ['paper', 'stylePaper', '#f1ebe1'],
+    ['dark', 'styleDark', '#15181c'],
+    ['amoled', 'styleAmoled', '#000000'],
+    ['gradient', 'styleGradient', 'linear-gradient(135deg,#4f46e5,#7c3aed,#ec4899)'],
+    ['sunset', 'styleSunset', 'linear-gradient(135deg,#f97316,#fb7185,#8b5cf6)'],
+    ['ocean', 'styleOcean', 'linear-gradient(135deg,#06b6d4,#3b82f6,#6366f1)'],
+    ['forest', 'styleForest', 'linear-gradient(135deg,#064e3b,#0f766e,#115e59)'],
+    ['midnight', 'styleMidnight', 'linear-gradient(135deg,#0f172a,#1e1b4b,#0e7490)'],
+    ['custom', 'styleCustom', 'linear-gradient(135deg,#4f46e5,#ec4899)'],
+  ];
+
+  const shotResetBtn = el('button', {
+    type: 'button', className: 'mini-btn', id: 'shot-reset-defaults',
+    dataset: { lgCursor: 'highlight', lgCursorRadius: '6', i18n: 'shotResetDefaults' },
+  });
+  // Reset visual style only (preserves privacy/anonymization, parts, and watermark text).
+  const SHOT_STYLE_KEYS = [
+    'screenshotTheme', 'screenshotCustomBg1', 'screenshotCustomBg2', 'screenshotCustomAngle', 'screenshotCustomCard',
+    'screenshotLayout', 'screenshotAspect', 'screenshotPad', 'screenshotGap', 'screenshotInnerPad', 'screenshotRadius',
+    'screenshotWidth', 'screenshotShadow', 'screenshotBorder', 'screenshotChrome',
+    'screenshotScale', 'screenshotFormat',
+  ];
+  shotResetBtn.addEventListener('click', ev => {
+    if (!ev.isTrusted) return;
+    const resetPatch = {};
+    for (const k of SHOT_STYLE_KEYS) resetPatch[k] = DEFAULTS[k];
+    commit({ ...settings, ...resetPatch });
+  });
+
+  function makeMiniCardSkeleton(idSuffix, defaultName, defaultHandle, includeQuote) {
+    const dots = el('div', { className: 'shot-mini-dots', hidden: true },
+      el('i', { attrs: { style: 'background:#ff5f56' } }),
+      el('i', { attrs: { style: 'background:#ffbd2e' } }),
+      el('i', { attrs: { style: 'background:#27c93f' } })
+    );
+    const ava = el('span', { className: 'shot-mini-ava' });
+    const nameEl = el('strong', { text: defaultName });
+    const handleEl = el('span', { text: defaultHandle });
+    const head = el('div', { className: 'shot-mini-head' },
+      ava,
+      el('span', { className: 'shot-mini-names' }, nameEl, handleEl)
+    );
+    const text = el('div', { className: 'shot-mini-text' }, el('i'), el('i'));
+    const media = includeQuote ? el('div', { className: 'shot-mini-media' }) : null;
+    const quote = includeQuote ? el('div', { className: 'shot-mini-quote' }, el('i'), el('i')) : null;
+    const metrics = el('div', { className: 'shot-mini-metrics' }, el('i'), el('i'), el('i'), el('i'));
+    const body = el('div', { className: 'shot-mini-body' }, head, text, media, quote, metrics);
+    const card = el('div', { className: 'shot-mini-card', id: `shot-mini-card${idSuffix}` }, dots, body);
+    return { card, dots, body, head, ava, nameEl, handleEl, text, media, quote, metrics };
+  }
+
+  const miniCard1 = makeMiniCardSkeleton('', 'X Minimal', '@xminimal', true);
+  const miniCard2 = makeMiniCardSkeleton('-2', 'Reply Author', '@reply_dev', false);
+  miniCard2.card.hidden = true;
+  const shotMiniCardsWrap = el('div', { className: 'shot-mini-cards', id: 'shot-mini-cards' }, miniCard1.card, miniCard2.card);
+  const shotMiniCanvas = el('div', { className: 'shot-mini-canvas', id: 'shot-mini-canvas' });
+  const shotMiniWm = el('div', { className: 'shot-mini-wm', id: 'shot-mini-wm', hidden: true });
+  const shotMiniQrBox = el('span', { className: 'shot-mini-qr', id: 'shot-mini-qr' }, el('i'), el('i'), el('i'), el('i'), el('i'), el('i'), el('i'), el('i'), el('i'));
+  const shotMiniFooterLabel = el('span', { id: 'shot-mini-footer-lbl', text: 'QR · x.com' });
+  const shotMiniFooter = el('div', { className: 'shot-mini-footer', id: 'shot-mini-footer', hidden: true },
+    shotMiniFooterLabel,
+    shotMiniQrBox
+  );
+  shotMiniCanvas.append(shotMiniCardsWrap, shotMiniWm, shotMiniFooter);
+  const shotMiniMeta = el('span', { className: 'shot-preview-meta', id: 'shot-mini-meta', text: '2x · PNG' });
+  const shotMiniNote = el('p', { className: 'shot-mini-note', id: 'shot-mini-note', attrs: { role: 'status' } });
+  const shotMiniPreview = el('div', { className: 'shot-sticky-preview' },
+    el('div', { className: 'shot-preview-box', id: 'shot-mini-preview' },
+      el('div', { className: 'shot-preview-head' },
+        el('span', { dataset: { i18n: 'shotMiniPreviewLabel' } }),
+        shotMiniMeta
+      ),
+      el('div', { className: 'shot-preview-stage' }, shotMiniCanvas),
+      shotMiniNote
+    )
+  );
+
+  // Presets update visual framing & parts without wiping user's privacy (anonymize) or watermark preferences.
+  function applyQuickShotPreset(presetKey) {
+    const p = SHOT_PRESETS[presetKey];
+    if (!p) return;
+    commit({
+      ...settings,
+      screenshotTheme: p.theme,
+      screenshotLayout: p.layout,
+      screenshotAspect: p.aspect,
+      screenshotPad: p.pad,
+      screenshotGap: p.gap,
+      screenshotInnerPad: p.innerPad,
+      screenshotRadius: p.radius,
+      screenshotWidth: p.width,
+      screenshotShadow: p.shadow,
+      screenshotBorder: p.border,
+      screenshotChrome: p.chrome,
+      screenshotPartHeader: p.partHeader,
+      screenshotPartText: p.partText,
+      screenshotPartMedia: p.partMedia,
+      screenshotPartQuote: p.partQuote,
+      screenshotPartMetrics: p.partMetrics,
+    });
+  }
+
+  const shotPresetRow = el('div', { className: 'shot-presets-row', dataset: { searchKey: 'shotPresets', searchExtra: 'screenshot preset native card gradient paper transparent' } },
+    el('span', { className: 'shot-subhead', dataset: { i18n: 'shotPresets' } }),
+    el('div', { className: 'shot-preset-pills' },
+      ...[
+        ['native', 'shotPresetNative'],
+        ['card', 'shotPresetCard'],
+        ['vibrant', 'shotPresetVibrant'],
+        ['editorial', 'shotPresetEditorial'],
+        ['transparent', 'shotPresetTransparent'],
+      ].map(([pk, lk]) => {
+        const b = el('button', {
+          type: 'button', className: 'qpill',
+          dataset: { shotPreset: pk, lgCursor: 'highlight', lgCursorRadius: '6', i18n: lk },
+        });
+        b.addEventListener('click', ev => { if (ev.isTrusted) applyQuickShotPreset(pk); });
+        return b;
+      })
+    )
+  );
+
+  const shotSwatchGrid = el('div', { className: 'shot-swatches', id: 'shot-theme-grid' },
+    ...SHOT_THEME_META.map(([val, lblKey, bg]) =>
+      el('label', {
+        className: 'shot-swatch',
+        dataset: {
+          lgCursor: 'highlight',
+          lgCursorRadius: '8',
+          shotSwatch: val,
+          searchKey: lblKey,
+          searchExtra: `screenshotTheme ${val}${val === 'custom' ? ' custom gradient color angle screenshotCustomBg1 screenshotCustomBg2 screenshotCustomAngle' : ''}`,
+        },
+      },
+        el('input', { type: 'radio', name: 'screenshotTheme', value: val, dataset: { key: 'screenshotTheme' } }),
+        el('span', { className: `shot-sw-chip${val === 'transparent' ? ' checker' : ''}`, attrs: bg ? { style: `background:${bg}` } : undefined }),
+        el('span', { dataset: { i18n: lblKey } })
+      )
+    )
+  );
+
+  const shotCustomBg1Input = el('input', { type: 'color', id: 'shot-custom-bg1', dataset: { key: 'screenshotCustomBg1', lgCursor: 'off' } });
+  const shotCustomBg2Input = el('input', { type: 'color', id: 'shot-custom-bg2', dataset: { key: 'screenshotCustomBg2', lgCursor: 'off' } });
+  for (const cInp of [shotCustomBg1Input, shotCustomBg2Input]) {
+    cInp.addEventListener('input', () => {
+      syncScreenshotPreviewUI({
+        ...settings,
+        screenshotCustomBg1: shotCustomBg1Input.value,
+        screenshotCustomBg2: shotCustomBg2Input.value,
+      });
+    });
+  }
+  const shotCustomBox = el('div', { className: 'shot-custom-box', id: 'shot-custom-box', hidden: true },
+    el('div', { className: 'shot-color-row' },
+      el('label', { className: 'shot-color-field', dataset: { searchKey: 'shotCustomBg1', searchExtra: 'screenshotCustomBg1' } },
+        el('span', { dataset: { i18n: 'shotCustomBg1' } }),
+        shotCustomBg1Input
+      ),
+      el('label', { className: 'shot-color-field', dataset: { searchKey: 'shotCustomBg2', searchExtra: 'screenshotCustomBg2' } },
+        el('span', { dataset: { i18n: 'shotCustomBg2' } }),
+        shotCustomBg2Input
+      )
+    ),
+    slider('screenshotCustomAngle', 'shotCustomAngle', 0, 360, 15),
+    seg('screenshotCustomCard', 'shotCustomCard', [['auto', 'toneAuto'], ['light', 'cardToneLight'], ['dark', 'cardToneDark']], { dataKey: 'screenshotCustomCard' })
+  );
+
+  const shotWidthInput = el('input', { type: 'range', id: 'shot-width-range', min: '380', max: '760', step: '10', dataset: { key: 'screenshotWidth', lgCursor: 'off' } });
+  const shotWidthOut = el('output', { id: 'shot-width-out', dataset: { i18nTitle: 'dblReset', lgCursor: 'highlight', lgCursorRadius: '6' } });
+  shotWidthOut.addEventListener('dblclick', ev => {
+    if (!ev.isTrusted) return;
+    ev.preventDefault();
+    commit({ ...settings, screenshotWidth: DEFAULTS.screenshotWidth });
+  });
+  const shotWidthAutoBtn = el('button', {
+    type: 'button', className: 'shot-width-auto', id: 'shot-width-auto',
+    attrs: { 'aria-pressed': 'true' },
+    dataset: { lgCursor: 'highlight', lgCursorRadius: '5', i18n: 'shotWidthAuto' },
+  });
+  shotWidthAutoBtn.addEventListener('click', ev => {
+    if (!ev.isTrusted) return;
+    ev.preventDefault();
+    commit({ ...settings, screenshotWidth: settings.screenshotWidth === 0 ? 560 : 0 });
+  });
+  // Use a div wrapper with explicit <label for="shot-width-range"> so clicking the label never toggles #shot-width-auto.
+  const shotWidthRow = el('div', {
+    className: 'sl-row',
+    dataset: { lgCursor: 'off', searchKey: 'shotWidth', searchExtra: 'screenshotWidth' },
+  },
+    el('span', { className: 'sl-row-head' },
+      el('label', { className: 'sl-label', attrs: { for: 'shot-width-range' }, dataset: { i18n: 'shotWidth' } }),
+      el('span', { className: 'sl-row-right' }, shotWidthAutoBtn, shotWidthOut)
+    ),
+    shotWidthInput
+  );
+
+  const shotWatermarkInput = el('input', {
+    type: 'text', id: 'shot-watermark-input',
+    dataset: { key: 'screenshotWatermark', lgCursor: 'off', i18nPlaceholder: 'shotWatermarkHint' },
+    spellcheck: false, autocomplete: 'off',
+  });
+  shotWatermarkInput.addEventListener('input', () => {
+    const val = Array.from(typeof shotWatermarkInput.value.toWellFormed === 'function' ? shotWatermarkInput.value.toWellFormed() : shotWatermarkInput.value).slice(0, 80).join('');
+    if (shotWatermarkInput.value !== val) shotWatermarkInput.value = val;
+    syncScreenshotPreviewUI({ ...settings, screenshotWatermark: val });
+  });
+  const shotWatermarkTokens = el('div', { className: 'token-bar' },
+    ...['{handle}', '{name}', '{date}'].map(tok => {
+      const b = el('button', { type: 'button', className: 'token-btn', text: tok, title: tok, dataset: { lgCursor: 'highlight', lgCursorRadius: '5' } });
+      b.addEventListener('click', ev => {
+        if (!ev.isTrusted) return;
+        const start = shotWatermarkInput.selectionStart ?? shotWatermarkInput.value.length;
+        const end = shotWatermarkInput.selectionEnd ?? start;
+        const rawNext = shotWatermarkInput.value.slice(0, start) + tok + shotWatermarkInput.value.slice(end);
+        const next = Array.from(typeof rawNext.toWellFormed === 'function' ? rawNext.toWellFormed() : rawNext).slice(0, 80).join('');
+        shotWatermarkInput.value = next;
+        syncScreenshotPreviewUI({ ...settings, screenshotWatermark: next });
+        commit({ ...settings, screenshotWatermark: next });
+        shotWatermarkInput.focus();
+      });
+      return b;
+    })
+  );
+
+  const shotDetailAcc = el('details', { className: 'acc', id: 'shot-detail-acc', attrs: { open: '' } },
+    el('summary', { id: 'shot-detail-open', dataset: { lgCursor: 'highlight', lgCursorRadius: '8', searchKey: 'shotDetailTitle', searchExtra: 'screenshot theme layout parts edge scale format watermark' } },
+      el('span', { dataset: { i18n: 'shotDetailTitle' } }),
+      el('span', { html: icon(SVG.chevron) }).firstChild
+    ),
+    el('div', { className: 'acc-body' },
+      el('div', { className: 'shot-swatch-sec', dataset: { searchKey: 'shotStyle', searchExtra: 'screenshotTheme theme canvas background gradient' } },
+        el('span', { className: 'shot-subhead', dataset: { i18n: 'shotStyle' } }),
+        shotSwatchGrid
+      ),
+      shotCustomBox,
+      seg('screenshotLayout', 'shotLayout', [['stack', 'layoutStack'], ['grid', 'layoutGrid'], ['row', 'layoutRow']], { dataKey: 'screenshotLayout' }),
+      seg('screenshotAspect', 'shotAspect', [['auto', 'aspectAuto'], ['1:1', '1:1', true], ['4:5', '4:5', true], ['16:9', '16:9', true], ['9:16', '9:16', true]], { dataKey: 'screenshotAspect' }),
+      el('div', { className: 'shot-swatch-sec', dataset: { searchKey: 'shotPrivacy', searchExtra: 'screenshotPartHeader screenshotPartText screenshotPartMedia screenshotPartQuote screenshotPartMetrics screenshotAnonymize' } },
+        el('span', { className: 'shot-subhead', dataset: { i18n: 'shotPrivacy' } }),
+        el('div', { className: 'chip-wall', attrs: { style: 'padding:0' } },
+          chip('screenshotPartHeader', 'partHeader'),
+          chip('screenshotPartText', 'partText'),
+          chip('screenshotPartMedia', 'partMedia'),
+          chip('screenshotPartQuote', 'partQuote'),
+          chip('screenshotPartMetrics', 'partMetrics'),
+          chip('screenshotAnonymize', 'shotAnonymize')
+        )
+      ),
+      slider('screenshotPad', 'shotPad', 0, 80, 2),
+      slider('screenshotGap', 'shotGap', 0, 40, 2),
+      slider('screenshotInnerPad', 'shotInnerPad', 0, 24, 2),
+      slider('screenshotRadius', 'shotRadius', 0, 32, 2),
+      shotWidthRow,
+      el('div', { className: 'chip-wall' },
+        chip('screenshotShadow', 'shotShadow'),
+        chip('screenshotBorder', 'shotBorder')
+      ),
+      seg('screenshotChrome', 'shotChrome', [['none', 'chromeNone'], ['dots', 'chromeDots']], { dataKey: 'screenshotChrome' }),
+      seg('screenshotScale', 'shotScale', [['1', '1x', true], ['2', '2x', true], ['3', '3x', true]], { dataKey: 'screenshotScale' }),
+      seg('screenshotFormat', 'shotFormat', [['png', 'PNG', true], ['webp', 'WebP', true], ['jpeg', 'JPEG', true]], { dataKey: 'screenshotFormat' }),
+      el('div', { className: 'field', dataset: { lgCursor: 'off', searchKey: 'shotWatermark', searchExtra: 'screenshotWatermark watermark' } },
+        el('label', { className: 'field-label', attrs: { for: 'shot-watermark-input' }, dataset: { i18n: 'shotWatermark' } }),
+        shotWatermarkTokens,
+        shotWatermarkInput
+      ),
+      seg('screenshotWatermarkPos', 'shotWatermarkPos', [['off', 'wmOff'], ['bl', 'wmLeft'], ['bc', 'wmCenter'], ['br', 'wmRight']], { dataKey: 'screenshotWatermarkPos' })
+    )
+  );
+
+  function syncScreenshotPreviewUI(st) {
+    const pageDark = typeof themeRGB !== 'undefined' ? (themeRGB[0] + themeRGB[1] + themeRGB[2]) / 3 < 128 : false;
+    const baseBg = typeof themeRGB !== 'undefined' ? `rgb(${themeRGB.join(',')})` : (pageDark ? '#000' : '#fff');
+    const theme = st.screenshotTheme || 'auto';
+    const framed = !!(st.screenshotPad > 0 || st.screenshotShadow || st.screenshotBorder || (st.screenshotAspect && st.screenshotAspect !== 'auto'));
+    let canvasBg = baseBg, cardBg = baseBg, textCol = pageDark ? '#e7e9ea' : '#0f1419', borderCol = pageDark ? 'rgb(255 255 255 / .16)' : 'rgb(15 20 25 / .14)', shadowVal = pageDark ? '0 8px 20px rgb(0 0 0 / .45)' : '0 8px 18px rgb(15 20 25 / .16)', canvasLight = !pageDark;
+
+    if (theme === 'custom') {
+      const c1 = st.screenshotCustomBg1 || '#4f46e5';
+      const c2 = st.screenshotCustomBg2 || '#ec4899';
+      const ang = Number.isFinite(st.screenshotCustomAngle) ? st.screenshotCustomAngle : 135;
+      canvasBg = c1.toLowerCase() === c2.toLowerCase() ? c1 : `linear-gradient(${ang}deg,${c1},${c2})`;
+      const cardDark = st.screenshotCustomCard === 'dark' || (st.screenshotCustomCard !== 'light' && pageDark);
+      cardBg = cardDark ? '#15181c' : '#ffffff';
+      textCol = cardDark ? '#e7e9ea' : '#0f1419';
+      borderCol = cardDark ? 'rgb(255 255 255 / .18)' : 'rgb(255 255 255 / .45)';
+      const hexLum = h => /^#[0-9a-f]{6}$/i.test(h) ? 0.299 * parseInt(h.slice(1, 3), 16) + 0.587 * parseInt(h.slice(3, 5), 16) + 0.114 * parseInt(h.slice(5, 7), 16) : 128;
+      canvasLight = (hexLum(c1) + hexLum(c2)) / 2 > 165;
+    } else if (SHOT_THEMES[theme]) {
+      const p = SHOT_THEMES[theme];
+      if (p.transparent) {
+        canvasBg = st.screenshotFormat === 'jpeg' ? (pageDark ? '#0f1419' : '#ffffff') : 'transparent';
+        cardBg = baseBg;
+      } else {
+        canvasBg = p.canvas;
+        cardBg = p.card;
+        textCol = p.text;
+        borderCol = p.border;
+        canvasLight = !!p.canvasLight;
+      }
+    } else if (framed) {
+      canvasBg = pageDark ? '#080a0e' : '#eef2f6';
+    }
+
+    const customSw = shotSwatchGrid.querySelector('[data-shot-swatch="custom"] .shot-sw-chip');
+    if (customSw) customSw.style.background = `linear-gradient(${st.screenshotCustomAngle ?? 135}deg,${st.screenshotCustomBg1 || '#4f46e5'},${st.screenshotCustomBg2 || '#ec4899'})`;
+    shotCustomBox.hidden = theme !== 'custom';
+    shotWidthAutoBtn.setAttribute('aria-pressed', String(st.screenshotWidth === 0));
+
+    const padPx = Math.round((st.screenshotPad || 0) * 0.35);
+    const gapPx = Math.max(3, Math.round((st.screenshotGap || 0) * 0.35));
+    const inPadPx = 6 + Math.round((st.screenshotInnerPad || 0) * 0.35);
+    const radPx = Math.round((st.screenshotRadius || 0) * 0.65);
+
+    const aspectVal = st.screenshotAspect && st.screenshotAspect !== 'auto' ? st.screenshotAspect.replace(':', ' / ') : '';
+    shotMiniCanvas.style.aspectRatio = aspectVal;
+    shotMiniCanvas.style.width = aspectVal ? 'auto' : '100%';
+    shotMiniCanvas.style.minWidth = aspectVal ? '120px' : '';
+    shotMiniCanvas.style.background = canvasBg;
+    shotMiniCanvas.style.padding = `${padPx}px`;
+
+    const multi = !!st.screenshotThread;
+    miniCard2.card.hidden = !multi;
+    shotMiniCardsWrap.dataset.layout = multi ? (st.screenshotLayout || 'stack') : 'stack';
+    shotMiniCardsWrap.style.gap = multi ? `${gapPx}px` : '0px';
+
+    const anon = !!st.screenshotAnonymize || !st.screenshotPartHeader;
+    const styleCard = (mc, anonCode, anonName, anonHandle, realName, realHandle) => {
+      mc.card.style.background = cardBg;
+      mc.card.style.color = textCol;
+      mc.card.style.borderRadius = `${radPx}px`;
+      mc.card.style.border = st.screenshotBorder ? `1px solid ${borderCol}` : 'none';
+      mc.card.style.boxShadow = st.screenshotShadow ? shadowVal : 'none';
+      mc.body.style.padding = `${inPadPx}px`;
+      mc.dots.hidden = st.screenshotChrome !== 'dots';
+      mc.head.hidden = !st.screenshotPartHeader;
+      mc.text.hidden = !st.screenshotPartText;
+      if (mc.media) mc.media.hidden = !st.screenshotPartMedia;
+      if (mc.quote) mc.quote.hidden = !st.screenshotPartQuote;
+      mc.metrics.hidden = !st.screenshotPartMetrics;
+      mc.ava.dataset.anon = anon ? anonCode : '';
+      mc.nameEl.textContent = anon ? anonName : realName;
+      mc.handleEl.textContent = anon ? anonHandle : realHandle;
+    };
+    styleCard(miniCard1, 'a', 'User A', '@user_a', 'X Minimal', '@xminimal');
+    styleCard(miniCard2, 'b', 'User B', '@user_b', 'Reply Author', '@reply_dev');
+
+    shotMiniFooter.hidden = !st.screenshotFooter;
+    shotMiniFooter.style.background = cardBg;
+    shotMiniFooter.style.color = textCol;
+    shotMiniQrBox.hidden = anon;
+    shotMiniFooterLabel.textContent = anon ? 'Anonymous · x.com' : 'QR · x.com';
+
+    const rawWm = (st.screenshotWatermark || '').trim();
+    const showWm = !!rawWm && st.screenshotWatermarkPos !== 'off';
+    shotMiniWm.hidden = !showWm;
+    if (showWm) {
+      const sampleDate = new Date().toLocaleDateString(typeof activeLang === 'function' ? activeLang() : 'en', { year: 'numeric', month: 'short', day: 'numeric' });
+      shotMiniWm.textContent = formatWatermarkText(rawWm, { author: 'xminimal', name: 'X Minimal', date: sampleDate }, anon);
+      shotMiniWm.style.justifyContent = st.screenshotWatermarkPos === 'bl' ? 'flex-start' : st.screenshotWatermarkPos === 'bc' ? 'center' : 'flex-end';
+      shotMiniWm.style.color = canvasLight ? 'rgb(15 20 25 / .72)' : 'rgb(255 255 255 / .88)';
+    }
+
+    const notes = [];
+    if (anon && st.screenshotFooter) notes.push(t('shotAnonNoQrNote'));
+    if (st.screenshotFormat === 'jpeg' && theme === 'transparent') notes.push(t('shotJpegAlphaNote'));
+    shotMiniNote.textContent = notes.join(' ');
+
+    const aspectTag = st.screenshotAspect && st.screenshotAspect !== 'auto' ? ` · ${st.screenshotAspect}` : '';
+    shotMiniMeta.textContent = `${st.screenshotScale || 2}x · ${(st.screenshotFormat || 'png').toUpperCase()}${aspectTag}`;
+  }
+
+  const shotSectionGroup = el('div', { className: 'shot-section-group' },
+    shotMiniPreview,
+    block('secScreenshot', [
+      sw('postScreenshot', 'postScreenshot', 'postScreenshotDesc'),
+      shotPresetRow,
+      seg('screenshotAction', 'screenshotAction', [['copy', 'actCopy'], ['download', 'actDl'], ['both', 'actBoth']], { dataKey: 'screenshotAction' }),
+      el('div', { className: 'chip-wall' },
+        chip('screenshotThread', 'screenshotThread'),
+        chip('screenshotFullText', 'screenshotFullText'),
+        chip('screenshotExcerpt', 'screenshotExcerpt'),
+        chip('screenshotFooter', 'screenshotFooter')
+      ),
+    ], { actions: el('span', { className: 'mini-actions' }, shotResetBtn), noteKey: 'screenshotNote' }),
+    block('', [shotDetailAcc], { raw: true })
+  );
+
   wsTools.append(
     block('secActionOrder', [actionOrderList], {
       actions: el('span', { className: 'mini-actions' }, actionOrderResetBtn),
@@ -1375,16 +1852,7 @@
       tplPreview,
     ], { noteKey: 'tplNote' }),
     block('', [historyAcc], { raw: true }),
-    block('secScreenshot', [
-      sw('postScreenshot', 'postScreenshot', 'postScreenshotDesc'),
-      seg('screenshotAction', 'screenshotAction', [['copy', 'actCopy'], ['download', 'actDl'], ['both', 'actBoth']], { dataKey: 'screenshotAction' }),
-      el('div', { className: 'chip-wall' },
-        chip('screenshotThread', 'screenshotThread'),
-        chip('screenshotFullText', 'screenshotFullText'),
-        chip('screenshotExcerpt', 'screenshotExcerpt'),
-        chip('screenshotFooter', 'screenshotFooter')
-      ),
-    ], { noteKey: 'screenshotNote' }),
+    shotSectionGroup,
     block('secAudio', [
       sw('rememberVideoVolume', 'rememberVideoVolume', 'rememberVideoVolumeDesc'),
       slider(null, 'volumeLabel', 0, 100, 0.1, { id: 'video-volume' }),
@@ -1708,6 +2176,7 @@
     ['grok', 'hideGrok'], ['radius', 'rTimeline'], ['star', 'starToggle'], ['width', 'width'],
     ['center', 'centerTimeline'], ['liquid', 'timelineMode'], ['floating', 'floatingTimeline'],
     ['language', 'langLabel'], ['lang', 'langLabel'], ['order', 'secActionOrder'],
+    ['watermark', 'shotWatermark'], ['anonymize', 'shotAnonymize'], ['aspect', 'shotAspect'], ['studio', 'postScreenshot'],
   ]);
 
   let searchIndex = [];
@@ -1933,7 +2402,14 @@
   const systemReducedTransparency = matchMedia('(prefers-reduced-transparency: reduce)');
   systemReducedTransparency.addEventListener?.('change', () => { refresh(); if (ui.open) syncUI(); });
 
-  const PX_KEYS = ['blur', 'sidebarBlur', 'width', 'navRadius', 'sidebarRadius', 'timelineRadius', 'floatingRadius', 'itemRadius'];
+  const PX_KEYS = ['blur', 'sidebarBlur', 'width', 'navRadius', 'sidebarRadius', 'timelineRadius', 'floatingRadius', 'itemRadius', 'screenshotPad', 'screenshotGap', 'screenshotInnerPad', 'screenshotRadius', 'screenshotWidth'];
+  const DEG_KEYS = ['screenshotCustomAngle'];
+
+  function formatRangeOutput(key, val) {
+    if (key === 'screenshotWidth') return val <= 0 ? t('shotWidthAuto') : `${val} px`;
+    if (DEG_KEYS.includes(key)) return `${val}°`;
+    return `${val}${PX_KEYS.includes(key) ? ' px' : '%'}`;
+  }
 
   function status(message, error = false) {
     const node = $('#status');
@@ -1948,11 +2424,15 @@
       const val = effective[key];
       if (input.type === 'checkbox') input.checked = val;
       else if (input.type === 'radio') input.checked = String(val) === input.value;
-      else if (input !== shadow.activeElement) input.value = val;
+      else if (input !== shadow.activeElement) {
+        input.value = key === 'screenshotWidth' ? String(val > 0 ? val : 560) : val;
+      }
       if (input.type === 'range') {
-        input.nextElementSibling.textContent = `${val}${PX_KEYS.includes(key) ? ' px' : '%'}`;
+        const out = key === 'screenshotWidth' ? shotWidthOut : input.nextElementSibling;
+        if (out) out.textContent = formatRangeOutput(key, val);
       }
     }
+    syncScreenshotPreviewUI(effective);
     for (const input of shadow.querySelectorAll('[data-nav]')) {
       input.checked = !effective.navHidden.includes(input.dataset.nav);
     }
@@ -2090,10 +2570,9 @@
     scrubKey = '';
     scrubCancelledUntilRelease = true;
     if (input && key) {
-      input.value = String(settings[key]);
-      if (input.nextElementSibling) {
-        input.nextElementSibling.textContent = `${settings[key]}${PX_KEYS.includes(key) ? ' px' : '%'}`;
-      }
+      input.value = key === 'screenshotWidth' ? String(settings[key] > 0 ? settings[key] : 560) : String(settings[key]);
+      const out = key === 'screenshotWidth' ? shotWidthOut : input.nextElementSibling;
+      if (out) out.textContent = formatRangeOutput(key, settings[key]);
     }
     const release = () => {
       scrubCancelledUntilRelease = false;
@@ -2190,13 +2669,14 @@
     const target = ev.target;
     if (target.type === 'range' && target.dataset.key) {
       const key = target.dataset.key;
+      const out = key === 'screenshotWidth' ? shotWidthOut : target.nextElementSibling;
       if (scrubCancelledUntilRelease && cancelledScrubKey === key) {
-        target.value = String(settings[key]);
-        target.nextElementSibling.textContent = `${settings[key]}${PX_KEYS.includes(key) ? ' px' : '%'}`;
+        target.value = key === 'screenshotWidth' ? String(settings[key] > 0 ? settings[key] : 560) : String(settings[key]);
+        if (out) out.textContent = formatRangeOutput(key, settings[key]);
         return;
       }
       const val = Number(target.value);
-      target.nextElementSibling.textContent = `${val}${PX_KEYS.includes(key) ? ' px' : '%'}`;
+      if (out) out.textContent = formatRangeOutput(key, val);
       if (ev.isTrusted && Number.isFinite(val)) {
         if (ui.comparing) setCompareOriginal(false);
         if (!previewBaseline) previewBaseline = { ...settings };
@@ -2205,7 +2685,11 @@
         cancelledScrubKey = '';
         settings = { ...settings, [key]: val };
         if (key === 'width') $('#wf-tl-meta').textContent = `${val} px`;
-        scheduleLivePreview();
+        if (key.startsWith('screenshot')) {
+          syncScreenshotPreviewUI(settings);
+        } else {
+          scheduleLivePreview();
+        }
       }
       return;
     }
@@ -2244,15 +2728,20 @@
         cancelledScrubKey = '';
         scrubCancelledUntilRelease = false;
         activeScrubInput = null;
-        input.value = String(settings[key]);
+        input.value = key === 'screenshotWidth' ? String(settings[key] > 0 ? settings[key] : 560) : String(settings[key]);
         syncUI();
         return;
       }
       scrubKey = '';
       activeScrubInput = null;
-      const val = input.type === 'checkbox' ? input.checked : input.type === 'range' ? Number(input.value) : input.value;
+      const val = input.type === 'checkbox' ? input.checked
+        : (input.type === 'range' || key === 'screenshotScale') ? Number(input.value)
+        : input.value;
       const extra = key === 'liquidTier' ? { liquidLite: val === 'lite' }
-        : key === 'sidebarTier' ? { sidebarLite: val === 'lite' } : {};
+        : key === 'sidebarTier' ? { sidebarLite: val === 'lite' }
+        : (key === 'screenshotTheme' && val !== 'auto' && settings.screenshotPad === 0)
+          ? { screenshotPad: 24, screenshotRadius: settings.screenshotRadius || 14, screenshotShadow: true }
+          : {};
       commit({ ...settings, [key]: val, ...extra });
       return;
     }
