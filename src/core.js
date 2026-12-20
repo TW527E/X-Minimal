@@ -65,7 +65,8 @@
     timelineMode: 'solid', liquidLite: false, liquidTier: 'auto', opacity: 78, blur: 20, customCSS: '',
     rememberVideoVolume: true, balanceVideoAudio: true, mediaDownloadEnabled: true,
     downloadFilenameTemplate: '{handle}_{id}_{index}.{ext}', rightClickSaveOrig: false,
-    postActionOrder: ['reply', 'repost', 'like', 'views', 'bookmark', 'share', 'screenshot', 'download'],
+    postActionOrder: ['reply', 'repost', 'like', 'views', 'bookmark', 'share', 'grok', 'screenshot', 'download'],
+    postActionHidden: [],
     postScreenshot: true, screenshotAction: 'copy', screenshotThread: false, screenshotFullText: true, screenshotExcerpt: true, screenshotFooter: false,
     fixupCopy: true, hideNativeCopyLink: false,
     postTimeMode: 'relative', imageGrid: false, skipTco: false,
@@ -88,7 +89,7 @@
   }
 
   function normalize(value) {
-    const result = { ...DEFAULTS, navHidden: [...DEFAULTS.navHidden], postActionOrder: [...DEFAULTS.postActionOrder], mutedQuotes: [] };
+    const result = { ...DEFAULTS, navHidden: [...DEFAULTS.navHidden], postActionOrder: [...DEFAULTS.postActionOrder], postActionHidden: [...DEFAULTS.postActionHidden], mutedQuotes: [] };
     if (!value || typeof value !== 'object' || Array.isArray(value)) return result;
     for (const [key, fallback] of Object.entries(DEFAULTS)) {
       if (typeof fallback === 'boolean' && typeof value[key] === 'boolean') result[key] = value[key];
@@ -104,8 +105,17 @@
       for (const item of value.postActionOrder) {
         if (DEFAULTS.postActionOrder.includes(item) && !seen.has(item)) { seen.add(item); order.push(item); }
       }
-      for (const item of DEFAULTS.postActionOrder) if (!seen.has(item)) order.push(item);
+      for (const item of DEFAULTS.postActionOrder) {
+        if (seen.has(item)) continue;
+        if (item === 'grok') {
+          const afterShare = order.indexOf('share');
+          order.splice(afterShare >= 0 ? afterShare + 1 : order.length, 0, item);
+        } else order.push(item);
+      }
       result.postActionOrder = order;
+    }
+    if (Array.isArray(value.postActionHidden)) {
+      result.postActionHidden = DEFAULTS.postActionOrder.filter(item => value.postActionHidden.includes(item));
     }
     if (typeof value.downloadFilenameTemplate === 'string') {
       const template = value.downloadFilenameTemplate.trim().slice(0, 200);

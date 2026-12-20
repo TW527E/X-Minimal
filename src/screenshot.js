@@ -1405,7 +1405,12 @@
         if(!post)continue;
         const slot=postActionSlot(article);
         if(!slot.actions)continue;
-        if(button){if(!button.disabled&&!button.hasAttribute('data-xm-shot-result'))reset(button);tintPostAction(button,slot.native);continue;}
+        if(button){
+          if(button.parentElement!==slot.actions)placePostAction(article,button,slot);
+          if(!button.disabled&&!button.hasAttribute('data-xm-shot-result'))reset(button);
+          tintPostAction(button,slot.native);
+          continue;
+        }
         placePostAction(article,makeButton(article,post,slot.native),slot);
       }
     }

@@ -5758,7 +5758,7 @@ void main() {
       secSidebar: 'Right Sidebar & Search', hideSidebar: 'Hide Right Trends & Suggestions',
       hideSidebarDesc: 'Gives your timeline more breathing room.',
       rightAlignSidebar: 'Pin to Right Edge', hidePremiumUpsell: 'Hide Premium Upsell',
-      hideGrok: 'Hide Grok', hideChatDrawer: 'Hide Chat Drawer', hideTitleCount: 'Hide Tab Unread Count',
+      hideGrok: 'Hide Grok Drawer', hideChatDrawer: 'Hide Chat Drawer', hideTitleCount: 'Hide Tab Unread Count',
       searchBar: 'Right Search Bar', searchDefault: 'Default', searchTransparent: 'Transparent', searchHidden: 'Hidden',
       secSidebarMat: 'Floating Rails & Popups', floatingSidebars: 'Floating Sidebar Cards',
       floatingSidebarsDesc: 'Turns left & right rails into floating rounded cards.',
@@ -5807,9 +5807,11 @@ void main() {
       tplPreview: 'Preview: {name}',
       historyTitle: 'Download History', historyMore: 'Show More', historyClear: 'Clear History',
       secActionOrder: 'Post Action Bar Order', actionOrderReset: 'Reset Order',
-      actionOrderNote: 'Drag or use arrows to reorder buttons evenly across every post action bar.',
+      actionOrderNote: 'Drag or use arrows to reorder buttons evenly across every post action bar, or click the eye icon to hide/show buttons.',
+      actionHide: 'Hide {name}', actionShow: 'Show {name}',
       actReply: 'Reply', actRepost: 'Repost', actLike: 'Like', actViews: 'Views',
-      actBookmark: 'Bookmark', actShare: 'Share', actScreenshot: 'Screenshot', actDownload: 'Download',
+      actBookmark: 'Bookmark', actShare: 'Share', actGrok: 'Grok', actScreenshot: 'Screenshot', actDownload: 'Download',
+      dlNoMedia: 'No media in this post',
       secScreenshot: 'Post Screenshot', postScreenshot: 'Show Screenshot Button',
       postScreenshotDesc: 'Captures crisp PNGs. Alt+click opens the Advanced Screenshot Studio.',
       screenshotAction: 'Default Click Action', actCopy: 'Copy', actDl: 'Download PNG', actBoth: 'Copy & Download',
@@ -5986,7 +5988,7 @@ void main() {
       secSidebar: '右サイドバー・検索', hideSidebar: '右のトレンド・おすすめを非表示',
       hideSidebarDesc: 'タイムラインの表示領域を広く使えます。',
       rightAlignSidebar: '右端に揃える', hidePremiumUpsell: 'Premium案内を非表示',
-      hideGrok: 'Grok非表示', hideChatDrawer: 'チャット浮窓非表示', hideTitleCount: 'タブ未読数非表示',
+      hideGrok: 'Grok浮窓非表示', hideChatDrawer: 'チャット浮窓非表示', hideTitleCount: 'タブ未読数非表示',
       searchBar: '右欄の検索バー', searchDefault: '標準表示', searchTransparent: '透過', searchHidden: '非表示',
       secSidebarMat: 'フローティングとポップアップ', floatingSidebars: 'サイドバーをカード化',
       floatingSidebarsDesc: '左右の欄を角丸フローティングカードにします。',
@@ -6035,9 +6037,11 @@ void main() {
       tplPreview: 'プレビュー：{name}',
       historyTitle: 'ダウンロード履歴', historyMore: 'さらに表示', historyClear: '履歴を空にする',
       secActionOrder: 'アクションバー並び替え', actionOrderReset: '標準順に戻す',
-      actionOrderNote: 'ドラッグまたは矢印でボタン順を自由に変更でき、等間隔に整列します。',
+      actionOrderNote: 'ドラッグまたは矢印でボタン順を変更でき、目のアイコンで各ボタンの表示／非表示を切り替えられます。',
+      actionHide: '{name}を非表示', actionShow: '{name}を表示',
       actReply: '返信', actRepost: 'リポスト', actLike: 'いいね', actViews: '表示',
-      actBookmark: 'ブックマーク', actShare: '共有', actScreenshot: 'スクショ', actDownload: '保存',
+      actBookmark: 'ブックマーク', actShare: '共有', actGrok: 'Grok', actScreenshot: 'スクショ', actDownload: '保存',
+      dlNoMedia: 'このポストにメディアはありません',
       secScreenshot: 'ポストのスクショ', postScreenshot: 'スクショボタンを表示',
       postScreenshotDesc: 'PNG保存。Alt+クリックで高度なスクショスタジオを開きます。',
       screenshotAction: 'クリック時の動作', actCopy: 'コピー', actDl: 'PNG保存', actBoth: 'コピー＆保存',
@@ -6212,7 +6216,7 @@ void main() {
       secSidebar: '우측 사이드바 및 검색', hideSidebar: '우측 트렌드 및 추천 숨김',
       hideSidebarDesc: '타임라인 공간을 넓게 사용합니다.',
       rightAlignSidebar: '오른쪽 끝에 맞춤', hidePremiumUpsell: 'Premium 안내 숨김',
-      hideGrok: 'Grok 숨김', hideChatDrawer: '채팅 창 숨김', hideTitleCount: '탭 미읽음 수 숨김',
+      hideGrok: 'Grok 창 숨김', hideChatDrawer: '채팅 창 숨김', hideTitleCount: '탭 미읽음 수 숨김',
       searchBar: '우측 검색창', searchDefault: '기본', searchTransparent: '투명', searchHidden: '숨김',
       secSidebarMat: '플로팅 바 및 팝업 재질', floatingSidebars: '플로팅 사이드바 카드',
       floatingSidebarsDesc: '좌우 바를 둥근 플로팅 카드로 표시합니다.',
@@ -6261,9 +6265,11 @@ void main() {
       tplPreview: '미리보기: {name}',
       historyTitle: '다운로드 기록', historyMore: '더 보기', historyClear: '기록 비우기',
       secActionOrder: '작업 버튼 순서 재정렬', actionOrderReset: '기본 순서',
-      actionOrderNote: '드래그하거나 화살표로 버튼 순서를 변경하고 균등 간격으로 정렬합니다.',
+      actionOrderNote: '드래그하거나 화살표로 버튼 순서를 변경하고, 눈 아이콘으로 각 버튼을 숨기거나 표시할 수 있습니다.',
+      actionHide: '{name} 숨기기', actionShow: '{name} 표시',
       actReply: '답글', actRepost: '재게시', actLike: '좋아요', actViews: '조회',
-      actBookmark: '북마크', actShare: '공유', actScreenshot: '스크린샷', actDownload: '다운로드',
+      actBookmark: '북마크', actShare: '공유', actGrok: 'Grok', actScreenshot: '스크린샷', actDownload: '다운로드',
+      dlNoMedia: '이 게시물에 미디어가 없습니다',
       secScreenshot: '게시물 스크린샷', postScreenshot: '스크린샷 버튼 표시',
       postScreenshotDesc: 'PNG 캡처. Alt+클릭으로 고급 스크린샷 스튜디오를 엽니다.',
       screenshotAction: '기본 클릭 동작', actCopy: '복사', actDl: 'PNG 저장', actBoth: '복사 및 저장',
@@ -6438,7 +6444,7 @@ void main() {
       secSidebar: '右側欄與搜尋列', hideSidebar: '隱藏右側趨勢與推薦欄',
       hideSidebarDesc: '隱藏後可讓時間線擁有更寬敞的空間。',
       rightAlignSidebar: '貼齊視窗右緣', hidePremiumUpsell: '隱藏 Premium 推銷',
-      hideGrok: '隱藏 Grok', hideChatDrawer: '隱藏聊天浮窗', hideTitleCount: '隱藏分頁未讀數',
+      hideGrok: '隱藏 Grok 浮窗', hideChatDrawer: '隱藏聊天浮窗', hideTitleCount: '隱藏分頁未讀數',
       searchBar: '右欄搜尋列', searchDefault: '原生顯示', searchTransparent: '透明背景', searchHidden: '完全隱藏',
       secSidebarMat: '懸浮側欄與浮窗材質', floatingSidebars: '懸浮側欄卡片',
       floatingSidebarsDesc: '將左右兩欄變成浮在背景上的圓角卡片。',
@@ -6487,9 +6493,11 @@ void main() {
       tplPreview: '預覽：{name}',
       historyTitle: '下載紀錄', historyMore: '顯示更多', historyClear: '清空下載紀錄',
       secActionOrder: '貼文操作列按鈕排序', actionOrderReset: '恢復預設順序',
-      actionOrderNote: '可拖曳或點上下箭頭調整所有貼文操作按鈕的排列順序，並自動均分間距。',
+      actionOrderNote: '可拖曳或點上下箭頭調整所有貼文操作按鈕順序並均分間距，或點眼睛圖示直接隱藏／顯示按鈕。',
+      actionHide: '隱藏{name}', actionShow: '顯示{name}',
       actReply: '回覆', actRepost: '轉發', actLike: '喜歡', actViews: '瀏覽',
-      actBookmark: '書籤', actShare: '分享', actScreenshot: '截圖', actDownload: '下載',
+      actBookmark: '書籤', actShare: '分享', actGrok: 'Grok', actScreenshot: '截圖', actDownload: '下載',
+      dlNoMedia: '這則貼文沒有媒體',
       secScreenshot: '貼文截圖', postScreenshot: '顯示截圖按鈕',
       postScreenshotDesc: '轉存高畫質 PNG；按住 Alt 點擊開啟進階截圖工作室。',
       screenshotAction: '預設點擊動作', actCopy: '複製', actDl: '下載 PNG', actBoth: '複製並下載',
@@ -6664,7 +6672,7 @@ void main() {
       secSidebar: '右侧栏与搜索栏', hideSidebar: '隐藏右侧趋势与推荐栏',
       hideSidebarDesc: '隐藏后可让时间线拥有更宽敞的空间。',
       rightAlignSidebar: '贴齐窗口右缘', hidePremiumUpsell: '隐藏 Premium 推广',
-      hideGrok: '隐藏 Grok', hideChatDrawer: '隐藏聊天浮窗', hideTitleCount: '隐藏标签页未读数',
+      hideGrok: '隐藏 Grok 浮窗', hideChatDrawer: '隐藏聊天浮窗', hideTitleCount: '隐藏标签页未读数',
       searchBar: '右栏搜索框', searchDefault: '原生显示', searchTransparent: '透明背景', searchHidden: '完全隐藏',
       secSidebarMat: '悬浮侧栏与浮窗材质', floatingSidebars: '悬浮侧栏卡片',
       floatingSidebarsDesc: '将左右两栏变为浮在背景上的圆角卡片。',
@@ -6713,9 +6721,11 @@ void main() {
       tplPreview: '预览：{name}',
       historyTitle: '下载记录', historyMore: '显示更多', historyClear: '清空下载记录',
       secActionOrder: '帖子操作栏按钮排序', actionOrderReset: '恢复默认顺序',
-      actionOrderNote: '可拖动或点上下箭头调整操作按钮顺序，并自动均匀分配间距。',
+      actionOrderNote: '可拖动或点上下箭头调整操作按钮顺序并均匀分配间距，或点眼睛图标直接隐藏／显示按钮。',
+      actionHide: '隐藏{name}', actionShow: '显示{name}',
       actReply: '回复', actRepost: '转发', actLike: '喜欢', actViews: '浏览',
-      actBookmark: '书签', actShare: '分享', actScreenshot: '截图', actDownload: '下载',
+      actBookmark: '书签', actShare: '分享', actGrok: 'Grok', actScreenshot: '截图', actDownload: '下载',
+      dlNoMedia: '这条帖子没有媒体',
       secScreenshot: '帖子截图', postScreenshot: '显示截图按钮',
       postScreenshotDesc: '导出高清 PNG；按住 Alt 点击打开高级截图工作室。',
       screenshotAction: '默认点击动作', actCopy: '复制', actDl: '下载 PNG', actBoth: '复制并下载',
@@ -6902,7 +6912,8 @@ void main() {
     timelineMode: 'solid', liquidLite: false, liquidTier: 'auto', opacity: 78, blur: 20, customCSS: '',
     rememberVideoVolume: true, balanceVideoAudio: true, mediaDownloadEnabled: true,
     downloadFilenameTemplate: '{handle}_{id}_{index}.{ext}', rightClickSaveOrig: false,
-    postActionOrder: ['reply', 'repost', 'like', 'views', 'bookmark', 'share', 'screenshot', 'download'],
+    postActionOrder: ['reply', 'repost', 'like', 'views', 'bookmark', 'share', 'grok', 'screenshot', 'download'],
+    postActionHidden: [],
     postScreenshot: true, screenshotAction: 'copy', screenshotThread: false, screenshotFullText: true, screenshotExcerpt: true, screenshotFooter: false,
     fixupCopy: true, hideNativeCopyLink: false,
     postTimeMode: 'relative', imageGrid: false, skipTco: false,
@@ -6925,7 +6936,7 @@ void main() {
   }
 
   function normalize(value) {
-    const result = { ...DEFAULTS, navHidden: [...DEFAULTS.navHidden], postActionOrder: [...DEFAULTS.postActionOrder], mutedQuotes: [] };
+    const result = { ...DEFAULTS, navHidden: [...DEFAULTS.navHidden], postActionOrder: [...DEFAULTS.postActionOrder], postActionHidden: [...DEFAULTS.postActionHidden], mutedQuotes: [] };
     if (!value || typeof value !== 'object' || Array.isArray(value)) return result;
     for (const [key, fallback] of Object.entries(DEFAULTS)) {
       if (typeof fallback === 'boolean' && typeof value[key] === 'boolean') result[key] = value[key];
@@ -6941,8 +6952,17 @@ void main() {
       for (const item of value.postActionOrder) {
         if (DEFAULTS.postActionOrder.includes(item) && !seen.has(item)) { seen.add(item); order.push(item); }
       }
-      for (const item of DEFAULTS.postActionOrder) if (!seen.has(item)) order.push(item);
+      for (const item of DEFAULTS.postActionOrder) {
+        if (seen.has(item)) continue;
+        if (item === 'grok') {
+          const afterShare = order.indexOf('share');
+          order.splice(afterShare >= 0 ? afterShare + 1 : order.length, 0, item);
+        } else order.push(item);
+      }
       result.postActionOrder = order;
+    }
+    if (Array.isArray(value.postActionHidden)) {
+      result.postActionHidden = DEFAULTS.postActionOrder.filter(item => value.postActionHidden.includes(item));
     }
     if (typeof value.downloadFilenameTemplate === 'string') {
       const template = value.downloadFilenameTemplate.trim().slice(0, 200);
@@ -7270,6 +7290,7 @@ void main() {
     dockRight: 'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm11 0v14',
     collapse: 'M14 6l-6 6 6 6M6 5v14',
     eye: 'M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12Zm9.5-2.75a2.75 2.75 0 1 0 0 5.5 2.75 2.75 0 0 0 0-5.5Z',
+    eyeOff: 'M3 3l18 18M10.6 10.6a2.75 2.75 0 0 0 3.8 3.8M9.9 5.3A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3.3 4.2M6.2 6.8C4 8.5 2.5 12 2.5 12s3.5 6.5 9.5 6.5a9.4 9.4 0 0 0 3.7-.7',
     power: 'M12 3v9m5.6-6.6a8 8 0 1 1-11.2 0',
     chevron: 'M9 6l6 6-6 6',
     sliders: 'M4 7h16M4 17h16M9 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm6 10a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
@@ -7634,17 +7655,20 @@ void main() {
     .act-item:active{cursor:grabbing}
     .act-item[data-dragging=true]{opacity:.45}
     .act-item[data-over=true]{border-color:var(--accent);background:var(--accent-soft)}
+    .act-item[data-hidden=true]{border-style:dashed;background:color-mix(in srgb,var(--surface) 60%,transparent)}
+    .act-item[data-hidden=true] .act-name{color:var(--muted);text-decoration:line-through}
     .act-grip{display:grid;place-items:center;color:var(--muted);width:16px;height:16px;flex:none}
     .act-grip svg{width:14px;height:14px}
     .act-name{flex:1;min-width:0;font-size:12.5px;font-weight:600}
     .act-idx{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:16px;text-align:center}
-    .act-move{
+    .act-move,.act-vis{
       width:24px;height:24px;display:grid;place-items:center;padding:0;
       border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--muted);
     }
-    .act-move:hover:not(:disabled){border-color:var(--accent);color:var(--fg);background:var(--hover)}
+    .act-move:hover:not(:disabled),.act-vis:hover{border-color:var(--accent);color:var(--fg);background:var(--hover)}
+    .act-vis[aria-pressed=true]{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));color:var(--accent);background:var(--accent-soft)}
     .act-move:disabled{opacity:.35;cursor:default}
-    .act-move svg{width:13px;height:13px}
+    .act-move svg,.act-vis svg{width:13px;height:13px}
 
     /* Switch rows */
     .sw-row{display:flex;align-items:center;gap:10px;min-height:40px;padding:8px 12px;cursor:pointer}
@@ -8369,14 +8393,41 @@ void main() {
   // =========================================================================
   const ACTION_LABEL_KEY = {
     reply: 'actReply', repost: 'actRepost', like: 'actLike', views: 'actViews',
-    bookmark: 'actBookmark', share: 'actShare', screenshot: 'actScreenshot', download: 'actDownload',
+    bookmark: 'actBookmark', share: 'actShare', grok: 'actGrok', screenshot: 'actScreenshot', download: 'actDownload',
   };
-  const actionOrderList = el('ol', { id: 'action-order-list', dataset: { searchKey: 'secActionOrder', searchExtra: 'postActionOrder reorder buttons' } });
+  const actionOrderList = el('ol', { id: 'action-order-list', dataset: { searchKey: 'secActionOrder', searchExtra: 'postActionOrder postActionHidden reorder hide buttons' } });
   const actionOrderResetBtn = el('button', { type: 'button', className: 'mini-btn', id: 'action-order-reset', dataset: { lgCursor: 'highlight', lgCursorRadius: '6', i18n: 'actionOrderReset' } });
   actionOrderResetBtn.addEventListener('click', ev => {
     if (!ev.isTrusted) return;
-    commit({ ...settings, postActionOrder: [...DEFAULTS.postActionOrder] });
+    commit({ ...settings, postActionOrder: [...DEFAULTS.postActionOrder], postActionHidden: [] });
   });
+  function isActionHidden(state, kind) {
+    const hidden = Array.isArray(state.postActionHidden) && state.postActionHidden.includes(kind);
+    if (kind === 'views') return !!state.hideViewCount || hidden;
+    if (kind === 'screenshot') return !state.postScreenshot || hidden;
+    if (kind === 'download') return !state.mediaDownloadEnabled || hidden;
+    return hidden;
+  }
+  function toggleActionHidden(kind) {
+    const nextHidden = !isActionHidden(settings, kind);
+    const hiddenSet = new Set(Array.isArray(settings.postActionHidden) ? settings.postActionHidden : []);
+    const next = { ...settings };
+    if (kind === 'views') {
+      next.hideViewCount = nextHidden;
+      hiddenSet.delete('views');
+    } else if (kind === 'screenshot') {
+      next.postScreenshot = !nextHidden;
+      hiddenSet.delete('screenshot');
+    } else if (kind === 'download') {
+      next.mediaDownloadEnabled = !nextHidden;
+      hiddenSet.delete('download');
+    } else {
+      if (nextHidden) hiddenSet.add(kind);
+      else hiddenSet.delete(kind);
+    }
+    next.postActionHidden = DEFAULTS.postActionOrder.filter(k => hiddenSet.has(k));
+    commit(next);
+  }
   let draggedActionKind = '';
   function moveActionOrder(kind, dir) {
     const order = [...(settings.postActionOrder || DEFAULTS.postActionOrder)];
@@ -8385,28 +8436,39 @@ void main() {
     [order[i], order[j]] = [order[j], order[i]];
     commit({ ...settings, postActionOrder: order });
   }
-  function renderActionOrderUI(order) {
+  function renderActionOrderUI(order, state = settings) {
     const list = Array.isArray(order) && order.length ? order : DEFAULTS.postActionOrder;
     const frag = document.createDocumentFragment();
     list.forEach((kind, idx) => {
+      const label = t(ACTION_LABEL_KEY[kind] || kind);
+      const hidden = isActionHidden(state, kind);
+      const visLabel = t(hidden ? 'actionShow' : 'actionHide', { name: label });
+      const visBtn = el('button', {
+        type: 'button', className: 'act-vis',
+        attrs: { 'aria-pressed': String(hidden), 'aria-label': visLabel, title: visLabel },
+        dataset: { lgCursor: 'highlight', lgCursorRadius: '6', actionToggle: kind },
+        html: icon(hidden ? SVG.eyeOff : SVG.eye),
+      });
       const upBtn = el('button', {
         type: 'button', className: 'act-move', disabled: idx === 0,
-        attrs: { 'aria-label': `${t('moveUp')} ${t(ACTION_LABEL_KEY[kind] || kind)}` },
+        attrs: { 'aria-label': `${t('moveUp')} ${label}` },
         dataset: { lgCursor: 'highlight', lgCursorRadius: '6' },
         html: icon(SVG.up),
       });
       const downBtn = el('button', {
         type: 'button', className: 'act-move', disabled: idx === list.length - 1,
-        attrs: { 'aria-label': `${t('moveDown')} ${t(ACTION_LABEL_KEY[kind] || kind)}` },
+        attrs: { 'aria-label': `${t('moveDown')} ${label}` },
         dataset: { lgCursor: 'highlight', lgCursorRadius: '6' },
         html: icon(SVG.down),
       });
+      visBtn.addEventListener('click', ev => { if (ev.isTrusted) toggleActionHidden(kind); });
       upBtn.addEventListener('click', ev => { if (ev.isTrusted) moveActionOrder(kind, -1); });
       downBtn.addEventListener('click', ev => { if (ev.isTrusted) moveActionOrder(kind, 1); });
-      const li = el('li', { className: 'act-item', draggable: true, dataset: { actionKind: kind } },
+      const li = el('li', { className: 'act-item', draggable: true, dataset: { actionKind: kind, hidden: String(hidden) } },
         el('span', { className: 'act-grip', dataset: { lgCursor: 'off' }, html: icon(SVG.grip) }),
         el('span', { className: 'act-idx', text: String(idx + 1) }),
-        el('span', { className: 'act-name', text: t(ACTION_LABEL_KEY[kind] || kind) }),
+        el('span', { className: 'act-name', text: label }),
+        visBtn,
         upBtn,
         downBtn
       );
@@ -9042,6 +9104,7 @@ void main() {
     localizeRoot(shadow);
     rebuildSearchIndex();
     starPrompt?.relocalize?.();
+    mediaDownloader?.relocalize?.();
     postScreenshot?.relocalize?.();
     if (typeof syncTimelineLiquidUI === 'function') syncTimelineLiquidUI();
     if (typeof syncSidebarLiquidUI === 'function') syncSidebarLiquidUI();
@@ -9105,7 +9168,7 @@ void main() {
       b.dataset.active = String(Number(b.dataset.widthPreset) === effective.width);
     }
 
-    renderActionOrderUI(effective.postActionOrder);
+    renderActionOrderUI(effective.postActionOrder, effective);
     syncFilterUI();
     $('#experimental-empty').hidden = !!$('#experimental-options').children.length;
     $('#star-prompt').checked = !!starPrompt?.visible();
@@ -9549,6 +9612,8 @@ void main() {
     root.style.setProperty('--xm-sidebar-opacity',settings.sidebarOpacity/100);
     for(const key of ['navRadius','sidebarRadius','timelineRadius','floatingRadius','itemRadius'])root.style.setProperty(`--xm-${key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())}`,`${settings[key]}px`);
     if(Array.isArray(settings.postActionOrder))settings.postActionOrder.forEach((kind,idx)=>root.style.setProperty(`--xm-act-${kind}`,String(idx)));
+    const hiddenActs=new Set(Array.isArray(settings.postActionHidden)?settings.postActionHidden:[]);
+    for(const kind of (typeof DEFAULTS!=='undefined'?DEFAULTS.postActionOrder:['reply','repost','like','views','bookmark','share','grok','screenshot','download']))root.toggleAttribute?.(`data-xm-hide-act-${kind}`,hiddenActs.has(kind));
     wallpaper.style.backgroundImage=shownBackground()?`url(${JSON.stringify(shownBackground())})`:'none';
     wallpaper.style.filter=`brightness(${1-settings.backgroundDim/100})`;
     wallpaper.style.backgroundSize=settings.backgroundFit==='repeat'?'auto':settings.backgroundFit;
@@ -9567,6 +9632,7 @@ void main() {
     }
     const liveCSS=typeof shadow!=='undefined'&&shadow?.activeElement?.dataset?.key==='customCSS'?shadow.activeElement.value:settings.customCSS;
     customStyle.textContent=settings.enabled?liveCSS:'';
+    if(typeof updatePreStyle==='function')updatePreStyle();
   }
 
   const ENABLED='html[data-xm-enabled="true"]';
@@ -9577,29 +9643,59 @@ void main() {
   const EXPANDING_NAV=`${RAIL}[data-xm-nav-compact="true"][data-xm-nav-align-left="false"]`;
   const REDUCED=`${ENABLED}:not([data-xm-ignore-reduced-transparency="true"])`;
   // Direct X-markup selectors live in a removable pre-paint stylesheet so Blink drops their :has() invalidation once JS marks data-xm-*.
-  const prePrimary=(extra='')=>`${ENABLED}[data-xm-image="true"][data-xm-home="true"]${extra} [data-testid="primaryColumn"]`;
+  const prePrimary=(extra='')=>`${ENABLED}[data-xm-image="true"][data-xm-home="true"]${extra} :is([data-testid="primaryColumn"],main)`;
   const PRE_COMPOSER=`${ENABLED}[data-xm-image="true"][data-xm-home="true"]`;
   const HOME_COMPOSER_PRE='[data-testid="primaryColumn"] > div > div:has([data-testid="tweetTextarea_0"]),[data-testid="primaryColumn"] > div[aria-label] > div:has(> div:empty + div > div[dir]):has(button[disabled][tabindex="-1"]):not(:has(article,[role="dialog"],[role="tablist"],[data-testid="cellInnerDiv"]))';
   const HOME_COMPOSER_NEW_PRE='main :is(.bg-primary,[class~="bg-primary/80"]):has(:is([data-testid="tweetTextarea_0"],textarea[aria-multiline="true"]))';
   const COMPOSER_TOOLBAR_PRE='[data-testid="primaryColumn"] > div > div:has([data-testid="tweetTextarea_0"]) div:has(>[data-testid="toolBar"]),[data-testid="primaryColumn"] > div > div:has([data-testid="tweetTextarea_0"]) div:has(>div>[data-testid="toolBar"]),[data-testid="primaryColumn"] > div > div:has([data-testid="tweetTextarea_0"]) div:has(>div>div>[data-testid="toolBar"])';
-  preStyle.textContent=`
+  const PRE_STYLE_BASE=`
+    ${ENABLED}[data-xm-home="true"] :is([data-testid="primaryColumn"],main){max-width:var(--xm-width)!important;--x-timeline-max-width:var(--xm-width)}
+    ${ENABLED}[data-xm-home="true"][data-xm-hide-sidebar="true"] :is([data-testid="sidebarColumn"],main + aside){display:none!important}
+    ${ENABLED}[data-xm-home="true"][data-xm-hide-sidebar="true"] :has(> main + aside){grid-template-columns:minmax(0,1fr)!important}
+    ${ENABLED}[data-xm-home="true"][data-xm-hide-top-tabs="true"] :is([data-testid="primaryColumn"],main) [role="tablist"]{display:none!important}
     ${prePrimary()}{background-color:rgb(var(--xm-rgb))!important}
-    ${prePrimary('[data-xm-mode="glass"]')}{background-color:rgb(var(--xm-rgb) / var(--xm-opacity))!important;backdrop-filter:blur(var(--xm-blur));-webkit-backdrop-filter:blur(var(--xm-blur))}
-    @media(prefers-reduced-transparency:reduce){${REDUCED}[data-xm-image="true"][data-xm-home="true"][data-xm-mode="glass"] [data-testid="primaryColumn"]{background-color:rgb(var(--xm-rgb))!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
-    @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){${prePrimary('[data-xm-mode="glass"]')}{background-color:rgb(var(--xm-rgb))!important}}
-    ${prePrimary('[data-xm-mode="liquid"]')}{background-color:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+    ${prePrimary(':is([data-xm-mode="glass"],[data-xm-mode="liquid"])')}{background-color:rgb(var(--xm-rgb) / var(--xm-opacity))!important;backdrop-filter:blur(var(--xm-blur));-webkit-backdrop-filter:blur(var(--xm-blur))}
+    @media(prefers-reduced-transparency:reduce){${REDUCED}[data-xm-image="true"][data-xm-home="true"]:is([data-xm-mode="glass"],[data-xm-mode="liquid"]) :is([data-testid="primaryColumn"],main){background-color:rgb(var(--xm-rgb))!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
+    @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){${prePrimary(':is([data-xm-mode="glass"],[data-xm-mode="liquid"])')}{background-color:rgb(var(--xm-rgb))!important}}
+    ${prePrimary('[data-xm-mode="liquid"]:is([data-xm-liquid="webgl"],[data-xm-liquid="blur"],[data-xm-liquid="solid"])')}{background-color:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
     ${PRE_COMPOSER}:is([data-xm-mode="glass"],[data-xm-mode="liquid"]) :is(${HOME_COMPOSER_PRE},${HOME_COMPOSER_NEW_PRE},${COMPOSER_TOOLBAR_PRE}){background-color:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
     ${ENABLED} [data-testid="primaryColumn"] div:has(>[data-testid="inlinePrompt"]){background-color:transparent!important}
   `;
-  const rules=(key,selector,body='display:none!important')=>`${selector.split(',').map(part=>`${ENABLED}[data-xm-${key}="true"] ${part.trim()}`).join(',')}{${body}}`;
+  let lastPreNavKey='';
+  function updatePreStyle(){
+    const navKey=(settings.navHidden||[]).join(',');
+    if(preStyle.textContent&&navKey===lastPreNavKey)return;
+    lastPreNavKey=navKey;
+    const parts=[];
+    if(typeof NAV!=='undefined'&&Array.isArray(settings.navHidden))for(const [key,,paths] of NAV){
+      if(!settings.navHidden.includes(key)||!paths.length)continue;
+      for(const path of paths)parts.push(`a[href="${path}"]`,`a[href^="${path}/"]`);
+    }
+    preStyle.textContent=PRE_STYLE_BASE+(parts.length?`\n    ${ENABLED} nav :is(${parts.join(',')}){display:none!important}\n`:'');
+  }
+  updatePreStyle();
+  const splitSelectors=selector=>{
+    const out=[];let depth=0,quote='',start=0;
+    for(let i=0;i<selector.length;i++){
+      const ch=selector[i];
+      if(quote){if(ch===quote&&selector[i-1]!=='\\')quote='';continue;}
+      if(ch==='"'||ch==="'"){quote=ch;continue;}
+      if(ch==='('||ch==='[')depth++;
+      else if(ch===')'||ch===']')depth=Math.max(0,depth-1);
+      else if(ch===','&&depth===0){out.push(selector.slice(start,i).trim());start=i+1;}
+    }
+    out.push(selector.slice(start).trim());
+    return out.filter(Boolean);
+  };
+  const rules=(key,selector,body='display:none!important')=>`${splitSelectors(selector).map(part=>`${ENABLED}[data-xm-${key}="true"] ${part}`).join(',')}{${body}}`;
   style.textContent=`
     :root{--lg-cursor-z:2147483100}
     .lg-cursor{contain:layout style!important}
     .lg-cursor[data-xm-nav-anim="true"]{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
     [data-xm-menu-launcher]{cursor:pointer}[data-xm-menu-launcher]:is(:hover,:focus-visible,[data-highlighted]){background-color:color-mix(in srgb,currentColor 10%,transparent)}[data-xm-menu-launcher]:focus-visible{outline:2px solid #1d9bf0;outline-offset:-2px}
     .xm-media-download{position:relative;display:inline-flex;align-items:center;justify-content:center;align-self:center;flex:none;min-width:36px;height:36px;padding:0;margin:0!important;border:0;border-radius:999px;background:transparent;font:inherit;cursor:pointer;vertical-align:middle}
-    ${ENABLED} [data-xm-spread-actions]{justify-content:space-between!important;gap:0!important}
-    ${ENABLED} [data-xm-spread-actions] > *{flex:0 0 auto!important;margin-inline:0!important}
+    ${ENABLED} [data-xm-spread-actions]{justify-content:space-between!important;align-items:center!important;gap:0!important}
+    ${ENABLED} [data-xm-spread-actions] > *,${ENABLED} [data-xm-spread-actions] > [data-xm-actions-tail] > *{flex:0 0 auto!important;margin-inline:0!important;align-self:center!important}
     ${ENABLED} [data-xm-spread-actions] > [data-xm-actions-tail]{display:contents!important}
     ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="reply"]{order:var(--xm-act-reply,0)!important}
     ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="repost"]{order:var(--xm-act-repost,1)!important}
@@ -9607,9 +9703,13 @@ void main() {
     ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="views"]{order:var(--xm-act-views,3)!important}
     ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="bookmark"]{order:var(--xm-act-bookmark,4)!important}
     ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="share"]{order:var(--xm-act-share,5)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="screenshot"]{order:var(--xm-act-screenshot,6)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="download"]{order:var(--xm-act-download,7)!important}
-    .xm-media-download:not([data-xm-native-action]){color:var(--xm-action-muted,var(--xm-reading-muted,var(--xm-muted,#536471)))}.xm-media-download:not([data-xm-native-action]):hover{background:rgb(29 155 240 / .1);color:#1d9bf0}.xm-media-download:not([data-xm-native-action]):focus-visible{outline:2px solid currentColor;outline-offset:2px}.xm-media-download:disabled{cursor:progress;opacity:.65}.xm-media-download svg{width:18.75px;height:18.75px;flex:none}.xm-media-result{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="grok"]{order:var(--xm-act-grok,6)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="screenshot"]{order:var(--xm-act-screenshot,7)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="download"]{order:var(--xm-act-download,8)!important}
+    ${ENABLED} [data-xm-spread-actions] > :not([data-xm-actions-tail],[data-xm-action-kind]),${ENABLED} [data-xm-spread-actions] > [data-xm-actions-tail] > :not([data-xm-action-kind]){order:99!important}
+    ${['reply','repost','like','views','bookmark','share','grok','screenshot','download'].map(kind=>`${ENABLED}[data-xm-hide-act-${kind}] [data-xm-spread-actions] [data-xm-action-kind="${kind}"]{display:none!important}`).join('\n    ')}
+    ${ENABLED}[data-xm-hide-act-grok] :is([data-xm-grok-action],article :is(button,[role="button"]):is([data-testid="GrokButton"],[data-testid="grokButton"],[data-engagement-action*="grok" i],[aria-label="Explain this post"],[aria-label="解釋這則貼文"],[aria-label="解释这条帖子"],[aria-label="このポストを説明"],[aria-label="이 게시물 설명"],:has([data-icon*="grok" i],use[href*="grok" i],path[d^="M12.745 20.54"]))){display:none!important}
+    .xm-media-download:not([data-xm-native-action]){color:var(--xm-action-muted,var(--xm-reading-muted,var(--xm-muted,#536471)))}.xm-media-download:not([data-xm-native-action],[data-xm-download-empty]):hover{background:rgb(29 155 240 / .1);color:#1d9bf0}.xm-media-download:not([data-xm-native-action]):focus-visible{outline:2px solid currentColor;outline-offset:2px}.xm-media-download:disabled:not([data-xm-download-empty]){cursor:progress;opacity:.65}.xm-media-download[data-xm-download-empty]{opacity:.35;cursor:default}.xm-media-download[data-xm-download-empty] .x-engagement-pill::before{display:none!important}.xm-media-download svg{width:18.75px;height:18.75px;flex:none}.xm-media-result{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
     .xm-media-download[aria-busy] .xm-media-result,.xm-media-download[data-xm-download-error] .xm-media-result,.xm-media-download[data-xm-download-partial] .xm-media-result{width:auto;height:15px;min-width:15px;clip-path:none;overflow:visible;top:0;right:-4px;padding:0 4px;border-radius:999px;background:#1d9bf0;color:#fff;font:600 10px/15px system-ui,sans-serif;text-align:center;pointer-events:none;font-variant-numeric:tabular-nums}
     .xm-media-download[data-xm-download-error]{color:#f4212e!important}.xm-media-download[data-xm-download-error] .xm-media-result{background:#f4212e}
     .xm-media-download[data-xm-downloaded]:not([data-xm-native-action]){color:#00ba7c}
@@ -9687,10 +9787,10 @@ void main() {
     ${ENABLED}[data-xm-center-timeline="true"][data-xm-hide-sidebar="false"] [data-xm-old-columns]>[data-xm-sidebar]{flex-shrink:0!important;margin-inline:var(--xm-sidebar-gutter,0px) 0!important;padding-inline:0!important}
     ${ENABLED}[data-xm-center-timeline="true"][data-xm-floating-sidebars="false"][data-xm-hide-sidebar="false"] [data-xm-old-columns] :is([data-xm-sidebar],[data-xm-sidebar-surface],[data-xm-search-host]){max-width:var(--xm-native-side-limit,none)!important}
     ${ENABLED}[data-xm-image="true"] [data-xm-primary]{background-color:rgb(var(--xm-rgb))!important}
-    ${ENABLED}[data-xm-image="true"][data-xm-mode="glass"] [data-xm-primary]{background-color:rgb(var(--xm-rgb) / var(--xm-opacity))!important;backdrop-filter:blur(var(--xm-blur));-webkit-backdrop-filter:blur(var(--xm-blur))}
-    @media(prefers-reduced-transparency:reduce){${REDUCED}[data-xm-image="true"][data-xm-mode="glass"] [data-xm-primary]{background-color:rgb(var(--xm-rgb))!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
-    @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){${ENABLED}[data-xm-image="true"][data-xm-mode="glass"] [data-xm-primary]{background-color:rgb(var(--xm-rgb))!important}}
-    ${ENABLED}[data-xm-image="true"][data-xm-mode="liquid"] [data-xm-primary]{background-color:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+    ${ENABLED}[data-xm-image="true"]:is([data-xm-mode="glass"],[data-xm-mode="liquid"]) [data-xm-primary]{background-color:rgb(var(--xm-rgb) / var(--xm-opacity))!important;backdrop-filter:blur(var(--xm-blur));-webkit-backdrop-filter:blur(var(--xm-blur))}
+    @media(prefers-reduced-transparency:reduce){${REDUCED}[data-xm-image="true"]:is([data-xm-mode="glass"],[data-xm-mode="liquid"]) [data-xm-primary]{background-color:rgb(var(--xm-rgb))!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
+    @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){${ENABLED}[data-xm-image="true"]:is([data-xm-mode="glass"],[data-xm-mode="liquid"]) [data-xm-primary]{background-color:rgb(var(--xm-rgb))!important}}
+    ${ENABLED}[data-xm-image="true"][data-xm-mode="liquid"]:is([data-xm-liquid="webgl"],[data-xm-liquid="blur"],[data-xm-liquid="solid"]) [data-xm-primary]{background-color:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
     ${ENABLED}[data-xm-floating-timeline="true"] [data-xm-primary]{position:relative!important;isolation:isolate!important;margin-block:8px!important;border-radius:var(--xm-timeline-radius,28px)!important;overflow:clip!important;border:1px solid color-mix(in srgb,var(--xm-reading-text,var(--xm-text)) 18%,transparent)!important;box-shadow:0 8px 28px rgb(0 0 0 / .18)!important}
     ${ENABLED}[data-xm-floating-timeline="true"] [data-xm-primary]::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:inherit;box-shadow:inset 0 1px 0 rgb(255 255 255 / .24)}
     ${ENABLED}[data-xm-floating-timeline="false"] [data-xm-primary]{border-radius:0!important}
@@ -9733,7 +9833,7 @@ void main() {
     ${RAIL} [data-xm-nav-panel]{--xm-rail-radius:var(--xm-nav-radius,24px)}
     ${RAIL} :is([data-xm-nav-panel],[data-xm-sidebar-surface])::before{content:"";position:absolute;inset:8px;z-index:-1;pointer-events:none;border:1px solid color-mix(in srgb,var(--xm-rail-text) 14%,transparent);border-radius:var(--xm-rail-radius,24px);background:linear-gradient(145deg,rgb(255 255 255 / .12),transparent 45%,rgb(0 0 0 / .025)),rgb(var(--xm-rail-rgb) / var(--xm-rail-opacity));backdrop-filter:blur(var(--xm-sidebar-blur)) saturate(1.2);-webkit-backdrop-filter:blur(var(--xm-sidebar-blur)) saturate(1.2);box-shadow:0 8px 24px rgb(0 0 0 / .1),inset 0 1px 0 rgb(255 255 255 / .22)}
     ${RAIL}[data-xm-sidebar-mode="solid"] :is([data-xm-nav-panel],[data-xm-sidebar-surface])::before{background:rgb(var(--xm-rail-rgb))!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-    ${RAIL} :is([data-xm-nav-panel],[data-xm-sidebar-surface]):is([data-xm-rail-renderer="webgl"],[data-xm-rail-renderer="blur"],[data-xm-rail-renderer="solid"])::before{background:linear-gradient(145deg,rgb(255 255 255 / .12),transparent 45%,rgb(0 0 0 / .025))!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+    ${RAIL} :is([data-xm-nav-panel]:not([data-xm-nav-dual="true"]:not([data-xm-nav-dual-ready="true"])),[data-xm-sidebar-surface]):is([data-xm-rail-renderer="webgl"],[data-xm-rail-renderer="blur"],[data-xm-rail-renderer="solid"])::before{background:linear-gradient(145deg,rgb(255 255 255 / .12),transparent 45%,rgb(0 0 0 / .025))!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
     ${RAIL} [data-xm-nav-panel]{--xm-rail-rgb:var(--xm-nav-rgb);--xm-rail-text:var(--xm-nav-text);--xm-rail-opacity:var(--xm-nav-opacity);color:var(--xm-nav-text)!important;--x-fg-primary:var(--xm-nav-text);--x-fg-secondary:var(--xm-nav-muted);--x-fg-tertiary:var(--xm-nav-muted);--x-btn-ghost-hover:var(--xm-nav-hover)}
     ${RAIL} [data-xm-nav] :is(a,button,[role="button"]),${RAIL} [data-xm-nav] svg,${RAIL} [data-xm-nav-label],${RAIL} [data-xm-nav-label] *,${RAIL} [data-xm-nav-panel] [data-xm-logo] svg{color:var(--xm-nav-text)!important}
     ${RAIL} [data-xm-nav-panel] [data-xm-logo]{box-sizing:border-box;display:flex;align-items:center;justify-content:center;align-self:flex-start;flex:0 0 40px;width:40px!important;height:40px!important;min-width:40px;min-height:40px;margin-inline:16px 0!important;margin-block:16px!important;padding:8px!important;border:0!important;border-radius:var(--xm-item-radius,12px)!important;background:transparent!important;color:var(--xm-nav-text)!important}
@@ -9817,11 +9917,13 @@ void main() {
     ${rules('hide-follow-count','[data-xm-follow-count]')}
     ${rules('hide-logo','[data-xm-logo]')}
     ${rules('hide-unread','[data-xm-nav] [aria-live],[data-xm-nav] [data-testid="icon-badge"],[data-xm-nav] [aria-hidden="true"]>[class~="pointer-events-none"][class~="absolute"]')}
-    ${rules('hide-grok','[data-testid="GrokDrawer"],[data-testid="GrokDrawerHeader"],[data-xm-grok]')}
-    ${rules('hide-chat-drawer','[data-testid="DMDrawer"],[data-testid="chat-drawer-root"],[data-testid="xchatEmbedDrawer"],[data-xm-chat-dock]')}
+    ${rules('hide-grok','[data-testid="GrokDrawer"]:not(:has(textarea,[role="textbox"])),[data-testid="grokImgGen"],[data-slot="xds-dock-window"]:not([data-open]):has([data-slot="xds-dock-launcher"]:is([aria-label*="Grok" i],:has([data-icon*="grok" i],use[href*="grok" i]))),[data-xm-grok-dock]:not([data-open]),[data-xm-grok]')}
+    ${ENABLED}[data-xm-hide-grok="true"][data-xm-hide-act-grok] :is([data-testid="GrokDrawer"],[data-testid="GrokDrawerHeader"],[data-xm-grok-dock],[data-slot="xds-dock-window"]:has([data-slot="xds-dock-launcher"]:is([aria-label*="Grok" i],:has([data-icon*="grok" i],use[href*="grok" i])))){display:none!important}
+    ${rules('hide-chat-drawer','[data-testid="DMDrawer"],[data-testid="chat-drawer-root"],[data-testid="xchatEmbedDrawer"],[data-slot="xds-dock-window"]:has([data-slot="xds-dock-launcher"]:is([aria-label="Chat"],[aria-label="聊天"],[aria-label="訊息"],[aria-label="消息"],[aria-label="チャット"],[aria-label="채팅"],:has([data-icon^="icon-chat"],use[href^="#icon-chat"]))),[data-xm-chat-dock]')}
     ${rules('hide-search','[data-xm-sidebar] [data-xm-search],[data-xm-sidebar] [data-xm-search-host]')}
     ${rules('transparent-search','[data-xm-search], [data-xm-search-fill], [data-xm-search] [data-slot="xds-combobox-input-group"]','background-color:transparent!important')}
-    ${rules('hide-post-button','[data-xm-post-button],[data-xm-post-host]')}
+    ${rules('hide-post-button','[data-testid="SideNav_NewTweet_Button"],#sidebar-compose-post,[data-compose-fab],[data-xm-post-button],[data-xm-post-host]')}
+    html[data-xm-auto-sort="true"] :is([data-base-ui-portal]:has([role="menu"],[data-slot="xds-menu-content"]),[data-slot="xds-menu-content"],[role="menu"],[data-testid="Dropdown"]){opacity:0!important;pointer-events:none!important;transition:none!important;animation:none!important}
     ${RAIL} [data-xm-post-host]{box-sizing:border-box!important;width:256px!important;min-width:0!important;margin:12px 0!important;padding:0!important;flex-shrink:0}
     ${RAIL} [data-xm-nav-panel] [data-xm-post-button]{--xm-post-icon:url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.8" stroke-linejoin="round"><path d="m14 5 5 5M4 20l4-1L21 6a2.12 2.12 0 0 0-3-3L5 16z"/></svg>')}");box-sizing:border-box!important;display:flex;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:20px;width:232px!important;min-width:0!important;height:48px!important;min-height:48px!important;margin-inline:12px!important;padding:12px!important;border-radius:calc(var(--xm-item-radius,12px)*2)!important;flex-shrink:0}
     ${RAIL} [data-xm-nav-panel] [data-xm-post-button]::before{content:"";display:block;width:24px;height:24px;flex:0 0 24px;background:var(--xm-post-ink,currentColor);mask:var(--xm-post-icon) center/contain no-repeat;-webkit-mask:var(--xm-post-icon) center/contain no-repeat}
@@ -9838,7 +9940,7 @@ void main() {
     :where(${RAIL} [data-xm-nav-rail]){position:relative}
     ${RAIL} [data-xm-nav-rail],html[data-xm-nav-instant="true"] :is([data-xm-nav-rail],[data-xm-nav-snap]){transition:none!important}
     /* Dual-half zero-resize Liquid Glass driven purely by GPU transform: translate3d (zero clip-path animation, zero resize, zero PNG rebuilds). */
-    ${RAIL}[data-xm-nav-compact="true"] [data-xm-nav-panel][data-xm-nav-dual="true"][data-xm-rail-renderer="webgl"]::before{display:none!important}
+    ${RAIL}[data-xm-nav-compact="true"] [data-xm-nav-panel][data-xm-nav-dual="true"][data-xm-nav-dual-ready="true"][data-xm-rail-renderer="webgl"]::before{display:none!important}
     ${RAIL}[data-xm-nav-compact="true"] [data-xm-nav-panel]>.xm-nav-shadow{position:absolute;top:8px;bottom:8px;width:var(--xm-nav-shadow-w,240px);z-index:-3;pointer-events:none;border-radius:var(--xm-rail-radius,24px);background:transparent;box-shadow:0 8px 24px rgb(0 0 0 / .12);will-change:transform}
     ${RAIL}[data-xm-nav-compact="true"] [data-xm-nav-panel][data-xm-panel-anchor="right"]>.xm-nav-shadow{right:8px;left:auto;transform-origin:right center}
     ${RAIL}[data-xm-nav-compact="true"] [data-xm-nav-panel][data-xm-panel-anchor="left"]>.xm-nav-shadow{left:8px;right:auto;transform-origin:left center}
@@ -9858,7 +9960,7 @@ void main() {
     ${RAIL}[data-xm-nav-compact="true"] [data-xm-nav-panel][data-xm-panel-open="true"]:not([data-xm-panel-anim="true"])>.xm-nav-viewport>.xm-nav-mask>.xm-nav-body{transform:translate3d(0,0,0)}
     ${RAIL}[data-xm-nav-compact="true"] [data-xm-nav-panel] .xm-nav-glass-anchor,${RAIL}[data-xm-nav-compact="true"] [data-xm-nav-panel] .xm-nav-glass-edge{position:absolute;inset:-8px;pointer-events:none;overflow:visible}
     ${RAIL}[data-xm-nav-compact="true"] [data-xm-nav-panel]>.xm-nav-viewport>.xm-nav-glass-edge{z-index:1}
-    ${RAIL}[data-xm-nav-compact="true"] [data-xm-nav-panel][data-xm-nav-dual="true"]:not([data-xm-nav-dual-ready="true"])>.xm-nav-viewport>.xm-nav-glass-edge{opacity:0}
+    ${RAIL}[data-xm-nav-compact="true"] [data-xm-nav-panel][data-xm-nav-dual="true"]:not([data-xm-nav-dual-ready="true"]) :is(.xm-nav-glass-anchor,.xm-nav-glass-edge){opacity:0}
     ${RAIL}[data-xm-nav-compact="true"] [data-xm-nav-panel][data-xm-nav-dual="true"] :is(.xm-nav-glass-anchor,.xm-nav-glass-edge)>.lg-surface{will-change:transform;backface-visibility:hidden}
     ${RAIL}[data-xm-nav-compact="true"] [data-xm-nav-panel][data-xm-nav-dual="true"][data-xm-panel-anchor="right"] .xm-nav-glass-edge>.lg-surface{clip-path:inset(0 calc(100% - 32px) 0 0 round var(--xm-nav-card-r,24px) 0 0 var(--xm-nav-card-r,24px))!important;-webkit-mask-image:linear-gradient(to right,#000 24px,transparent 32px);mask-image:linear-gradient(to right,#000 24px,transparent 32px)}
     ${RAIL}[data-xm-nav-compact="true"] [data-xm-nav-panel][data-xm-nav-dual="true"][data-xm-panel-anchor="left"] .xm-nav-glass-edge>.lg-surface{clip-path:inset(0 0 0 calc(100% - 32px) round 0 var(--xm-nav-card-r,24px) var(--xm-nav-card-r,24px) 0)!important;-webkit-mask-image:linear-gradient(to left,#000 24px,transparent 32px);mask-image:linear-gradient(to left,#000 24px,transparent 32px)}
@@ -10206,7 +10308,7 @@ void main() {
     return next||null;
   }
   let paths=new Set(),surfaces=new Set(),dividers=new Set(),postRows=new Set(),adRows=new Set(),headers=new Set(),homeTabs=new Set(),composers=new Set(),composerToolbars=new Set(),feeds=new Set(),columnWraps=new Set(),promptRoots=new Set(),promptBoxes=new Set();
-  let suggestions=new Set(),groks=new Set(),chatDocks=new Set(),premiumUpsells=new Set(),navStacks=new Set();
+  let suggestions=new Set(),groks=new Set(),grokDocks=new Set(),grokActions=new Set(),chatDocks=new Set(),premiumUpsells=new Set(),navStacks=new Set();
   let searchHosts=new Set(),searchPaths=new Set(),searchLists=new Set(),searchSpacers=new Set(),searchBoxes=new Set(),searchAncestors=new Set(),searchFillSet=new Set(),searchMarkSet=new Set();
   let pageGlasses=new Set(),utilityPaths=new Set();
   let markedPrimary=null,markedNav=null,markedSidebar=null,markedTabbar=null,markedNavPanel=null,markedSidebarSurface=null,markedGrid=null,markedShell=null,markedOldMain=null,markedOldShell=null,markedOldHeader=null,markedOldColumns=null,hasEdgeAlign=false;
@@ -10601,6 +10703,24 @@ void main() {
     if(element.closest('article')!==article)return false;
     const quote=element.closest(QUOTE_FRAME);
     return !quote||!article.contains(quote);
+  }
+  const ACTION_BAR_MARKER='[data-engagement-action],[data-testid="reply"],[data-testid="retweet"],[data-testid="unretweet"],[data-testid="like"],[data-testid="unlike"]';
+  const ACTION_BAR_FALLBACK='[data-testid="bookmark"],[data-testid="removeBookmark"],[data-testid="share"],a[href$="/analytics"]';
+  function findPostActionBar(article){
+    if(!article)return null;
+    const hasOwn=(root,sel)=>[...root.querySelectorAll(sel)].some(el=>ownsPostContent(article,el));
+    const groups=[...article.querySelectorAll('[role="group"]')].filter(group=>ownsPostContent(article,group)&&!group.querySelector('[role="slider"]'));
+    const marked=groups.find(group=>hasOwn(group,ACTION_BAR_MARKER));
+    if(marked)return marked;
+    // XDS omits role="group" on zero-engagement action bars (0 replies/reposts/likes).
+    const anchor=[...article.querySelectorAll(ACTION_BAR_MARKER)].find(el=>ownsPostContent(article,el));
+    if(anchor){
+      for(let bar=anchor.parentElement;bar&&bar!==article;bar=bar.parentElement){
+        if(!ownsPostContent(article,bar)||bar.querySelector('[role="slider"]')||bar.querySelector(POST_TEXT))continue;
+        if(bar.children.length>=2&&[...bar.querySelectorAll('button,[role="button"],a')].filter(el=>ownsPostContent(article,el)).length>=2)return bar;
+      }
+    }
+    return groups.find(group=>hasOwn(group,ACTION_BAR_FALLBACK))||null;
   }
   const SHARE_MENU='[role="menu"],[data-slot="xds-menu-content"]';
   const LOGO_ICON='svg[data-icon="icon-logo-x"],use[href$="icon-logo-x"]';
@@ -11208,32 +11328,84 @@ void main() {
       }
     }
   }
-  const GROK_ICON_SEL='[data-icon*="grok"],use[href*="grok"],path[d^="M12.745 20.54"]';
-  const GROK_CTRL_SEL='[data-testid="GrokButton"],[data-testid="grokButton"],[data-testid="grokImgGen"],button[aria-label*="Grok"],button[aria-label="Explain this post"],button[aria-label="解釋這則貼文"]';
-  const GROK_LINKS='a[href="/i/grok"],a[href="/i/ai"],a[href^="https://x.com/i/grok"],a[href^="https://x.com/i/ai"],a[href^="https://twitter.com/i/grok"],a[href^="https://twitter.com/i/ai"]';
-  const GROK_CELL_QUERY=`${GROK_ICON_SEL},${GROK_CTRL_SEL},${GROK_LINKS}`;
-  const GROK_DOC_QUERY=`${GROK_ICON_SEL},${GROK_CTRL_SEL},article ${GROK_LINKS},[data-testid="tweet"] ${GROK_LINKS}`;
-  function markGrok(scope,nav,into=null){
-    if(!settings.enabled||!settings.hideGrok)return;
+  const GROK_ICON_SEL='[data-icon*="grok" i],use[href*="grok" i],use[*|href*="grok" i],path[d^="M12.745 20.54"]';
+  const GROK_CTRL_SEL='[data-testid="GrokButton"],[data-testid="grokButton"],[data-testid="grokImgGen"],[data-engagement-action*="grok" i],:is(button,[role="button"])[aria-label="Explain this post"],:is(button,[role="button"])[aria-label="解釋這則貼文"],:is(button,[role="button"])[aria-label="解释这条帖子"],:is(button,[role="button"])[aria-label="このポストを説明"],:is(button,[role="button"])[aria-label="이 게시물 설명"]';
+  const GROK_ARIA_QUERY=':is(button,[role="button"])[aria-label*="grok" i]';
+  const GROK_NON_ACTION_ARIA=/(?:^|\s)@[\w-]*grok|^(?:(?:follow|following|unfollow|subscribe|subscribed|unsubscribe|notify|notifications|mute|unmute|block|unblock|more actions|profile)\b|跟隨|追蹤|取消跟隨|取消追蹤|訂閱|通知|靜音|封鎖|关注|取消关注|订阅|静音|屏蔽|フォロー|팔로우)/i;
+  const GROK_LINKS='a[href^="/i/grok"],a[href^="/i/ai"],a[href^="https://x.com/i/grok"],a[href^="https://x.com/i/ai"],a[href^="https://twitter.com/i/grok"],a[href^="https://twitter.com/i/ai"]';
+  const GROK_CELL_QUERY=`${GROK_ICON_SEL},${GROK_CTRL_SEL},${GROK_ARIA_QUERY},${GROK_LINKS}`;
+  const GROK_DOC_QUERY=`${GROK_ICON_SEL},${GROK_CTRL_SEL},${GROK_ARIA_QUERY},:is(article,[data-testid="tweet"]) :is(${GROK_LINKS})`;
+  function isGrokLink(node){return node?.tagName==='A'&&['/i/grok','/i/ai'].includes(xPath(node));}
+  function isGrokAriaControl(node){
+    if(!node?.matches?.(GROK_ARIA_QUERY))return false;
+    const tid=node.getAttribute('data-testid')||'';
+    if(/-(?:follow|unfollow)$/i.test(tid))return false;
+    const label=(node.getAttribute('aria-label')||'').trim();
+    return /\bgrok\b/i.test(label)&&!GROK_NON_ACTION_ARIA.test(label);
+  }
+  function isGrokElement(node){
+    if(!node)return false;
+    if(node.matches?.(GROK_ICON_SEL)||node.querySelector?.(GROK_ICON_SEL))return true;
+    if(node.matches?.(GROK_CTRL_SEL)||node.querySelector?.(GROK_CTRL_SEL))return true;
+    if(isGrokAriaControl(node)||[...(node.querySelectorAll?.(GROK_ARIA_QUERY)||[])].some(isGrokAriaControl))return true;
+    if(isGrokLink(node)||[...(node.querySelectorAll?.(GROK_LINKS)||[])].some(isGrokLink))return true;
+    return false;
+  }
+  function grokTarget(control){
+    const article=control.closest('article');
+    const bar=article&&findPostActionBar(article);
+    if(bar&&bar.contains(control)){
+      let slot=control;
+      while(slot.parentElement&&slot.parentElement!==bar&&!slot.parentElement.hasAttribute('data-xm-actions-tail'))slot=slot.parentElement;
+      if(slot.parentElement&&slot.querySelectorAll('button,[role="button"],a').length===1)return slot;
+    }
+    return control;
+  }
+  function isPostActionGrok(control){
+    const article=control?.closest?.('article');
+    const bar=article&&findPostActionBar(article);
+    return !!(bar&&bar.contains(control));
+  }
+  function markGrok(scope,nav,into=null,actionInto=null,dockInto=null){
+    const hidePostGrok=Array.isArray(settings.postActionHidden)&&settings.postActionHidden.includes('grok');
+    if(!settings.enabled||(!settings.hideGrok&&!hidePostGrok))return;
     const record=control=>{
-      if(into){markControl(control,'grok',into);}
-      else{const dock=control.closest('[data-slot="xds-dock-window"],[data-slot="xds-dock-item"]');const target=control.closest('[data-slot="xds-dock-panel"]')?control:dock||control;groks.add(target);mark(target,'grok');}
+      if(control.closest?.('[data-slot="xds-dock-panel"]'))return;
+      if(isPostActionGrok(control)){
+        if(!hidePostGrok)return;
+        const node=grokTarget(control);
+        if(actionInto){actionInto.add(node);}
+        else{grokActions.add(node);mark(node,'grok-action');}
+        return;
+      }
+      if(!settings.hideGrok)return;
+      const node=grokTarget(control);
+      const dock=node.closest?.('[data-slot="xds-dock-window"],[data-slot="xds-dock-item"]');
+      if(dock){
+        if(dockInto)dockInto.add(dock);
+        else{grokDocks.add(dock);mark(dock,'grok-dock');}
+        return;
+      }
+      if(into){markControl(node,'grok',into);}
+      else{groks.add(node);mark(node,'grok');}
     };
     for(const node of scope.querySelectorAll(scope===document?GROK_DOC_QUERY:GROK_CELL_QUERY)){
-      if(node.tagName==='A'){if(['/i/grok','/i/ai'].includes(xPath(node)))record(node);continue;}
+      if(node.tagName==='A'){if(isGrokLink(node)&&!nav?.contains(node))record(node);continue;}
       if(node.matches(GROK_CTRL_SEL)){if(!nav?.contains(node))record(node);continue;}
+      if(node.matches(GROK_ARIA_QUERY)){if(isGrokAriaControl(node)&&!nav?.contains(node))record(node);continue;}
       const control=node.closest('button,a,[role="button"]');if(control&&!nav?.contains(control))record(control);
     }
   }
-  let pendingCells=new Set(),cellFrame=0;
-  // New timeline cells only need their own markers; the full refresh is for changes to the page layout.
+  let pendingCells=new Set(),cellQueued=false;
+  // New timeline cells only need their own markers; run in a microtask before the browser paints the newly committed rows.
   function queueCells(cells){
     for(const cell of cells)pendingCells.add(cell);
-    if(cellFrame||!pendingCells.size)return;
-    cellFrame=requestAnimationFrame(()=>{
-      cellFrame=0;const cells=[...pendingCells];pendingCells.clear();
+    if(cellQueued||!pendingCells.size)return;
+    cellQueued=true;
+    queueMicrotask(()=>{
+      cellQueued=false;const batch=[...pendingCells];pendingCells.clear();
       if(location.pathname!==lastRoute){refresh();return;}
-      refreshCells(cells);
+      guard('cells:flush',()=>refreshCells(batch));
     });
   }
   function refreshCells(cells){
@@ -11261,7 +11433,14 @@ void main() {
     for(const cell of cells){
       guard('cells:prompts',()=>markPrompts(cell));
       guard('cells:suggestions',()=>markSuggestions(cell,{home,peoplePage,primary,sidebar}));
-      guard('cells:grok',()=>markGrok(cell,nav));
+      guard('cells:grok',()=>{
+        const next=new Set(),nextActions=new Set();
+        markGrok(cell,nav,next,nextActions);
+        for(const el of cell.querySelectorAll('[data-xm-grok]'))if(!next.has(el)){unmark(el,'grok');groks.delete(el);}
+        for(const el of next){groks.add(el);mark(el,'grok');}
+        for(const el of cell.querySelectorAll('[data-xm-grok-action]'))if(!nextActions.has(el)){unmark(el,'grok-action');grokActions.delete(el);}
+        for(const el of nextActions){grokActions.add(el);mark(el,'grok-action');}
+      });
       guard('cells:reading',()=>scanReading(cell));
       guard('cells:videos',()=>scanVideos(cell));
       guard('cells:postTimes',()=>scanPostTimes(cell));
@@ -11277,11 +11456,42 @@ void main() {
   let preferClick=false;
   const prefer={home:null,sort:null,search:new Map(),reply:new Map()};
   const replyDone=new Set();
-  let sortPhase=null,sortDeadline=0,sortVerified=null,replyPhase=null,replyDeadline=0;
+  let sortPhase=null,sortDeadline=0,sortVerified=null,replyPhase=null,replyDeadline=0,autoSortTimer=0;
   const preferTries={home:{key:'',n:0,until:0},search:{key:'',n:0,until:0}};
   let sortOpens=[];
   const onHome=()=>location.pathname==='/home'||location.pathname==='/';
   const primaryColumn=()=>findPrimaryAnchor(document,false);
+  function currentAccountId(){
+    try{
+      const m=(document.cookie||'').match(/(?:^|;\s*)twid=([^;]+)/);
+      if(!m)return '';
+      const raw=decodeURIComponent(m[1]).match(/^u=(\d+)$/);
+      return raw?raw[1]:'';
+    }catch{return '';}
+  }
+  function xdsFollowingAlreadyRecent(tab){
+    if(!tab?.hasAttribute?.('data-pinned-timeline'))return false;
+    const uid=currentAccountId();
+    if(!uid)return false;
+    try{
+      return localStorage.getItem(`home.followingSortInUse.${uid}`)==='recent'&&localStorage.getItem(`home.followingSort.${uid}`)==='recent';
+    }catch{return false;}
+  }
+  function setAutoSort(on){
+    if(autoSortTimer){clearTimeout(autoSortTimer);autoSortTimer=0;}
+    if(on){
+      root.dataset.xmAutoSort='true';
+      autoSortTimer=setTimeout(()=>{autoSortTimer=0;if(!sortPhase&&!replyPhase)delete root.dataset.xmAutoSort;},1800);
+    }else delete root.dataset.xmAutoSort;
+  }
+  function syncAutoSortState(){
+    if(root.dataset.xmAutoSort!=='true')return;
+    if(sortPhase||replyPhase)return;
+    const busy=openMenus().length>0||followingTab()?.getAttribute('aria-expanded')==='true'||replySortButton()?.getAttribute('aria-expanded')==='true';
+    if(!busy){setAutoSort(false);return;}
+    if(autoSortTimer)clearTimeout(autoSortTimer);
+    autoSortTimer=setTimeout(()=>{autoSortTimer=0;if(!sortPhase&&!replyPhase)delete root.dataset.xmAutoSort;},400);
+  }
   function controlText(el){
     if(!el)return '';
     const span=[...el.querySelectorAll('span')].find(node=>!node.closest('svg')&&node.textContent.trim()&&!node.querySelector('span'));
@@ -11392,8 +11602,8 @@ void main() {
   }
   function settle(slot){const row=preferTries[slot];row.key='';row.n=0;row.until=0;}
   function closeExpanded(el){if(el?.getAttribute('aria-expanded')==='true')activate(el);}
-  function abortSort(){if(!sortPhase)return;closeExpanded(followingTab());sortPhase=null;}
-  function abortReply(){if(!replyPhase)return;closeExpanded(replySortButton());replyPhase=null;}
+  function abortSort(){if(!sortPhase){syncAutoSortState();return;}closeExpanded(followingTab());sortPhase=null;syncAutoSortState();}
+  function abortReply(){if(!replyPhase){syncAutoSortState();return;}closeExpanded(replySortButton());replyPhase=null;syncAutoSortState();}
   function intentMenuKind(menu){
     const kind=menuKind(menu);
     if(kind)return kind;
@@ -11405,6 +11615,7 @@ void main() {
     if(!event.isTrusted||preferClick)return;
     if(event.type==='pointerdown'&&event.button!==0)return;
     if(event.type==='keydown'&&event.key!=='Enter'&&event.key!==' '&&event.key!=='Spacebar')return;
+    if(root.dataset.xmAutoSort==='true'){sortPhase=null;replyPhase=null;setAutoSort(false);}
     const node=event.target instanceof Element?event.target:event.target?.parentElement;
     if(!node)return;
     const item=node.closest(SORT_ITEM);
@@ -11462,28 +11673,30 @@ void main() {
     const menu=openMenus().find(candidate=>menuKind(candidate)==='following')||(tab.getAttribute('aria-expanded')==='true'&&openMenus().length===1?openMenus()[0]:null);
     if(!menu){
       if(sortPhase==='pick')sortVerified=list;
-      if(sortPhase==='pick'||performance.now()>sortDeadline)sortPhase=null;
+      if(sortPhase==='pick'||performance.now()>sortDeadline){sortPhase=null;syncAutoSortState();}
       return;
     }
     const recent=menuChoice(menu,'recent','following');
-    if(!recent){closeExpanded(tab);sortPhase=null;return;}
-    if(itemChecked(recent)){closeExpanded(tab);sortVerified=list;sortPhase=null;return;}
-    if(sortPhase==='pick'){if(performance.now()>sortDeadline){closeExpanded(tab);sortPhase=null;}return;}
-    if(!activate(recent)){sortPhase=null;return;}
+    if(!recent){closeExpanded(tab);sortPhase=null;syncAutoSortState();return;}
+    if(itemChecked(recent)){closeExpanded(tab);sortVerified=list;sortPhase=null;syncAutoSortState();return;}
+    if(sortPhase==='pick'){if(performance.now()>sortDeadline){closeExpanded(tab);sortPhase=null;syncAutoSortState();}return;}
+    if(!activate(recent)){sortPhase=null;syncAutoSortState();return;}
     sortPhase='pick';sortDeadline=performance.now()+1500;
   }
   function enforceSort(){
     if(!settings.enabled||!settings.followingRecent){abortSort();return;}
     const tab=followingTab(),list=tab?.closest('[role="tablist"]');
-    if(!onHome()||!tab||!list||tab.getAttribute('aria-selected')!=='true'||!tab.hasAttribute('aria-haspopup')){if(sortPhase)abortSort();return;}
+    if(!onHome()||!tab||!list||tab.getAttribute('aria-selected')!=='true'||!tab.hasAttribute('aria-haspopup')){if(sortPhase)abortSort();else syncAutoSortState();return;}
     if(prefer.sort==='popular'){abortSort();return;}
     if(sortPhase){finishSort(tab,list);return;}
     if(sortVerified===list||tab.getAttribute('aria-expanded')==='true'||openMenus().length)return;
+    if(xdsFollowingAlreadyRecent(tab)){sortVerified=list;return;}
     const now=performance.now();
     sortOpens=sortOpens.filter(time=>now-time<10000);
     if(sortOpens.length>=3)return;
     sortOpens.push(now);
-    if(!activate(tab))return;
+    setAutoSort(true);
+    if(!activate(tab)){syncAutoSortState();return;}
     sortPhase='open';sortDeadline=now+1500;
   }
   function enforceSearch(){
@@ -11508,18 +11721,25 @@ void main() {
     if(!id){abortReply();return;}
     if(prefer.reply.get(id)==='other'||replyDone.has(id)){abortReply();return;}
     const btn=replySortButton();
-    if(!btn){if(replyPhase&&performance.now()>replyDeadline){replyPhase=null;replyDone.add(id);}return;}
+    if(!btn){if(replyPhase&&performance.now()>replyDeadline){replyPhase=null;replyDone.add(id);syncAutoSortState();}return;}
     if(isRecent(controlText(btn))){replyDone.add(id);abortReply();return;}
     if(replyPhase){
       const menu=openMenus().find(candidate=>menuKind(candidate)==='reply')||(btn.getAttribute('aria-expanded')==='true'&&openMenus().length===1?openMenus()[0]:null);
-      if(!menu){if(performance.now()>replyDeadline){replyPhase=null;replyDone.add(id);}return;}
+      if(!menu){if(performance.now()>replyDeadline){replyPhase=null;replyDone.add(id);syncAutoSortState();}return;}
       const recent=menuChoice(menu,'recent','reply');
       if(recent&&!itemChecked(recent))activate(recent);
       else closeExpanded(btn);
-      replyDone.add(id);replyPhase=null;return;
+      replyDone.add(id);replyPhase=null;syncAutoSortState();return;
     }
-    if(openMenus().length||!activate(btn))return;
+    if(openMenus().length)return;
+    setAutoSort(true);
+    if(!activate(btn)){syncAutoSortState();return;}
     replyPhase='open';replyDeadline=performance.now()+1500;
+  }
+  function stepAutoSort(){
+    if(sortPhase)enforceSort();
+    if(replyPhase)enforceReplies();
+    syncAutoSortState();
   }
   function enforceTabPreferences(){
     if(!settings.enabled||!(settings.defaultFollowing||settings.followingRecent||settings.searchLatest||settings.repliesLatest)){abortSort();abortReply();return;}
@@ -11780,7 +12000,7 @@ void main() {
     composerToolbars=syncMarks(composerToolbars,nextComposerToolbars,'composer-toolbar');
     promptRoots=syncMarks(promptRoots,nextPromptRoots,'prompt-root');
     promptBoxes=syncMarks(promptBoxes,nextPromptBoxes,'prompt-box');
-    const needPreStyle=home&&(!primary||!nextComposers.size);
+    const needPreStyle=!markedNav||(home&&(!primary||!nextComposers.size));
     if(needPreStyle){if(!preStyle.isConnected&&document.head)document.head.append(preStyle);}
     else if(preStyle.isConnected)preStyle.remove();
     columnWraps=syncMarks(columnWraps,nextColumnWraps,'column-wrap');
@@ -11939,20 +12159,22 @@ void main() {
       for(const logo of scope.querySelectorAll(`a:has(${LOGO_ICON}),a[href="/home"][aria-label="X"],header[role="banner"] a[href="/home"]:not([data-testid="AppTabBar_Home_Link"])`))
         if(!nav?.contains(logo)||logo.matches(`a[href="/home"]:not([data-testid="AppTabBar_Home_Link"]):is([aria-label="X"],:has(${LOGO_ICON}))`))mark(logo,'logo');
     });
-    const nextGroks=new Set(),nextChatDocks=new Set();
+    const nextGroks=new Set(),nextGrokDocks=new Set(),nextGrokActions=new Set(),nextChatDocks=new Set();
     guard('grok',()=>{
-      markGrok(document,nav,nextGroks);
+      markGrok(document,nav,nextGroks,nextGrokActions,nextGrokDocks);
       if(settings.enabled&&(settings.hideGrok||settings.hideChatDrawer)){
         for(const dock of document.querySelectorAll('[data-slot="xds-dock-window"],[data-slot="xds-dock-item"]')){
           const launcher=dock.querySelector('[data-slot="xds-dock-launcher"]');if(!launcher)continue;
           const label=launcher.getAttribute('aria-label')||'';
-          if(settings.hideGrok&&(launcher.querySelector('[data-icon*="grok"],use[href*="grok"]')||/grok/i.test(label)))nextGroks.add(dock);
+          if(settings.hideGrok&&(launcher.querySelector(GROK_ICON_SEL)||/grok/i.test(label)))nextGrokDocks.add(dock);
           else if(settings.hideChatDrawer&&(launcher.querySelector('[data-icon^="icon-chat"],use[href^="#icon-chat"]')||/chat|messages|聊天|訊息|消息|チャット|メッセージ/i.test(label)))nextChatDocks.add(dock);
         }
         if(settings.hideChatDrawer)for(const control of document.querySelectorAll('button[aria-label="Chat"],button[aria-label="聊天"],button[aria-label="訊息"]'))if(!control.closest('nav,main'))markControl(control,'chat-dock',nextChatDocks);
       }
     });
     groks=syncMarks(groks,nextGroks,'grok');
+    grokDocks=syncMarks(grokDocks,nextGrokDocks,'grok-dock');
+    grokActions=syncMarks(grokActions,nextGrokActions,'grok-action');
     chatDocks=syncMarks(chatDocks,nextChatDocks,'chat-dock');
     guard('titleCount',()=>syncDocumentTitle());
     if(guard('edgeAlign',()=>alignSidebarEdges(primary,nav),false))guard('navTheme',()=>updateNavTheme(nav));
@@ -11998,6 +12220,7 @@ void main() {
   }
   let scheduled=false,pendingVisibleRefresh=false;
   const CELL='[data-testid="cellInnerDiv"]';
+  const TIMELINE_CELL='[data-testid="cellInnerDiv"],li[data-index]:not(article *)';
   // The timeline cells a batch touches, or null when anything outside them changed and the layout needs a full refresh.
   function timelineCells(records){
     if(!Array.isArray(records)||!records.length)return null;
@@ -12005,12 +12228,12 @@ void main() {
     const cells=new Set();
     for(const record of records){
       const target=record.target instanceof Element?record.target:record.target.parentElement;
-      const cell=target?.closest(CELL);
+      const cell=target?.closest(TIMELINE_CELL);
       if(cell){if(!primary.contains(cell))return null;cells.add(cell);continue;}
       if(record.type!=='childList'||!primary.contains(target))return null;
       if(!record.addedNodes.length&&!record.removedNodes.length)return null;
-      for(const node of record.addedNodes){if(!(node instanceof Element&&node.matches(CELL)))return null;cells.add(node);}
-      for(const node of record.removedNodes){if(!(node instanceof Element&&node.matches(CELL)))return null;}
+      for(const node of record.addedNodes){if(!(node instanceof Element&&node.matches(TIMELINE_CELL)))return null;cells.add(node);}
+      for(const node of record.removedNodes){if(!(node instanceof Element&&node.matches(TIMELINE_CELL)))return null;}
     }
     return cells;
   }
@@ -12040,14 +12263,14 @@ void main() {
     for(const node of removed)if(!inert(node))return false;
     return true;
   }
-  const PAGE_ADDED='main,nav[aria-label="Primary"],nav:has(a[href="/home"]),[data-app-frame-nav],[data-testid="primaryColumn"],[data-testid="xchatEmbedRoute"],[data-page-header],[role="tablist"],[data-testid="tweetTextarea_0"],textarea[aria-multiline="true"],[data-testid="toolBar"],form[role="search"],input[role="combobox"],[data-testid="sidebarColumn"]';
+  const PAGE_ADDED='main,nav[aria-label="Primary"],nav:has(a[href="/home"]),[data-app-frame-nav],[data-testid="primaryColumn"],[data-testid="xchatEmbedRoute"],[data-page-header],[role="tablist"],[data-testid="tweetTextarea_0"],textarea[aria-multiline="true"],[data-testid="toolBar"],form[role="search"],input[role="combobox"],[data-testid="sidebarColumn"],[data-slot="xds-dock"]';
   function hasPageAdded(records){
     for(const record of records){
       if(record.type!=='childList'||!record.addedNodes.length)continue;
       const target=record.target instanceof Element?record.target:record.target.parentElement;
-      if(target?.closest(CELL))continue;
+      if(target?.closest(TIMELINE_CELL))continue;
       for(const node of record.addedNodes){
-        if(node instanceof Element&&!node.matches(CELL)&&(node.matches(PAGE_ADDED)||node.querySelector(PAGE_ADDED)))return true;
+        if(node instanceof Element&&!node.matches(TIMELINE_CELL)&&(node.matches(PAGE_ADDED)||node.querySelector(PAGE_ADDED)))return true;
       }
     }
     return false;
@@ -12088,11 +12311,12 @@ void main() {
             for(const node of record.addedNodes){
               if(!(node instanceof Element))continue;
               if(node.matches('[data-testid="inlinePrompt"]')||node.querySelector('[data-testid="inlinePrompt"]'))guard('observer:prompts',()=>markPrompts(node));
-              if(checkGlass&&!glassDirty&&!node.matches('article')&&(isGlassCandidate(node)||!node.matches(CELL)&&[...node.querySelectorAll(INTERFACE_GLASS)].some(isGlassCandidate)))glassDirty=true;
+              if(checkGlass&&!glassDirty&&!node.matches('article')&&(isGlassCandidate(node)||!node.matches(TIMELINE_CELL)&&[...node.querySelectorAll(INTERFACE_GLASS)].some(isGlassCandidate)))glassDirty=true;
             }
           }
         }
       }
+      if(root.dataset.xmAutoSort==='true'||sortPhase||replyPhase)guard('observer:autoSort',()=>stepAutoSort());
       if(shareDirty||glassDirty)guard('observer:shareMenu',()=>updateShareMenu());
       // Apply popup material in the mutation microtask, before its first paint.
       if(glassDirty)guard('observer:interfaceGlass',()=>updateInterfaceGlass());
@@ -12117,10 +12341,12 @@ void main() {
   window.addEventListener('scroll',syncScrolled,{passive:true,capture:true});
   document.addEventListener('load',event=>guard('event:mediaLoad',()=>{
     if(!settings.enabled||!(settings.mediaDownloadEnabled||settings.imageGrid))return;
-    if(!(event.target instanceof HTMLImageElement&&event.target.src.includes('pbs.twimg.com/media/')))return;
-    const cell=event.target.closest(CELL);
+    if(!(event.target instanceof HTMLImageElement&&/^https:\/\/pbs\.twimg\.com\/(?:media\/|(?:ext_tw|amplify|tweet)_video_thumb\/)/.test(event.target.currentSrc||event.target.src)))return;
     const primary=markedPrimary?.isConnected?markedPrimary:document.querySelector('[data-xm-primary]');
-    if(cell&&location.pathname===lastRoute&&primary?.contains(cell))queueCells([cell]);
+    if(!primary||location.pathname!==lastRoute||!primary.contains(event.target))return;
+    const cell=event.target.closest(TIMELINE_CELL);
+    if(cell)queueCells([cell]);
+    else if(event.target.closest('article'))schedule();
   }),true);
   if(typeof GM_addValueChangeListener==='function'){
     GM_addValueChangeListener(KEY,(_key,_old,value,remote)=>{if(remote){imageRequest++;const incoming=normalize(value),reset=incoming.liquidTier!==settings.liquidTier,resetSidebar=incoming.sidebarTier!==settings.sidebarTier;if(typeof applyRemoteSettings==='function')applyRemoteSettings(incoming);else settings=incoming;if(reset)liquid?.resetPerformance();if(resetSidebar){for(const effect of sidebarLiquids)effect.controller.resetPerformance();for(const record of interfaceGlass.values())record.controller.resetPerformance();}apply();refresh();updateVideoAudio();syncUI();}});
@@ -12910,6 +13136,25 @@ void main() {
   function applicableSyncValue(key,value){
     if(key==='videoVolume')return value===null||validVolume(value);
     if(key==='mutedKeywords'||!Object.hasOwn(DEFAULTS,key))return false;
+    if(key==='postActionOrder'){
+      if(!Array.isArray(value))return false;
+      const seen=new Set();
+      for(const item of value){
+        if(!DEFAULTS.postActionOrder.includes(item)||seen.has(item))return false;
+        seen.add(item);
+      }
+      const legacy=DEFAULTS.postActionOrder.filter(k=>k!=='grok');
+      return seen.size===DEFAULTS.postActionOrder.length||(seen.size===legacy.length&&legacy.every(k=>seen.has(k)));
+    }
+    if(key==='postActionHidden'){
+      if(!Array.isArray(value))return false;
+      const seen=new Set();
+      for(const item of value){
+        if(!DEFAULTS.postActionOrder.includes(item)||seen.has(item))return false;
+        seen.add(item);
+      }
+      return true;
+    }
     return JSON.stringify(normalize({[key]:value})[key])===JSON.stringify(value);
   }
   function normalizeSyncDocument(value){
@@ -12994,7 +13239,7 @@ void main() {
         // CSS runs on x.com, so another device's stylesheet waits for confirmation here.
         pendingCSS={value:field.value,at:field.at,device:field.device};continue;
       }
-      next[key]=field.value;applied.push(key);
+      next[key]=key==='postActionOrder'||key==='postActionHidden'?normalize({[key]:field.value})[key]:field.value;applied.push(key);
     }
     if(pendingCSS&&(document.fields.customCSS?.value!==pendingCSS.value||base.customCSS===pendingCSS.value))pendingCSS=null;
     if(JSON.stringify(next)!==JSON.stringify(base)){
@@ -13409,8 +13654,7 @@ void main() {
     return null;
   }
   function postActionSlot(article){
-    const groups=[...article.querySelectorAll('[role="group"]')].filter(group=>ownsPostContent(article,group)&&!group.querySelector('[role="slider"]'));
-    const actions=groups.find(group=>group.querySelector('[data-engagement-action],[data-testid="reply"],[data-testid="like"]'))||groups.at(-1)||null;
+    const actions=findPostActionBar(article);
     const native=actions&&[...actions.querySelectorAll(`button:not(${OWN_POST_ACTIONS}),[role="button"]:not(${OWN_POST_ACTIONS})`)].filter(element=>ownsPostContent(article,element)).at(-1)||null;
     // Fail open when no recognizable action bar exists so buttons are never appended directly to an article.
     return actions&&native?{actions,native}:{actions:null,native:null};
@@ -13461,10 +13705,11 @@ void main() {
     if(matchAny('[data-testid="like"],[data-testid="unlike"],[data-engagement-action="like"]'))return 'like';
     if(matchAny('a[href$="/analytics"],[data-engagement-action="views"]'))return 'views';
     if(matchAny('[data-testid="bookmark"],[data-testid="removeBookmark"],[data-engagement-action="bookmark"]'))return 'bookmark';
-    if(matchAny('[data-engagement-action="share"],use[href*="share"]'))return 'share';
+    if(matchAny('[data-testid="share"],[data-engagement-action="share"],use[href*="share"],use[*|href*="share"]'))return 'share';
     const aria=(node.getAttribute('aria-label')||node.querySelector('button,[role="button"]')?.getAttribute('aria-label')||'').toLowerCase();
     if(/bookmark|書籤|书签|ブックマーク|북마크/.test(aria))return 'bookmark';
     if(/share|分享|共有|공유/.test(aria))return 'share';
+    if(node.querySelectorAll('button,[role="button"],a').length<=1&&isGrokElement(node))return 'grok';
     return '';
   }
   function placePostAction(article,button,{actions,native}){
@@ -13482,23 +13727,21 @@ void main() {
       unmark(el,'actions-tail');unmark(el,'action-kind');
     }
   }
-  // Spread every action icon evenly across the bar (unwrapping X's right-side bookmark/share cluster)
+  // Spread every action icon evenly across the bar (unwrapping X's multi-button clusters)
   // and tag each flex participant with data-xm-action-kind so CSS `order` reorders them cleanly without touching React's tree.
   function spreadPostActions(actions,native){
     mark(actions,'spread-actions');
-    let tail=native;
-    while(tail&&tail.parentElement!==actions)tail=tail.parentElement;
-    const isTail=!!(tail&&!tail.matches(OWN_POST_ACTIONS)&&tail.querySelectorAll('button,[role="button"],a').length>1);
-    for(const child of actions.children){
-      if(child===tail&&isTail)mark(child,'actions-tail');
-      else unmark(child,'actions-tail');
-    }
     const items=[];
     for(const child of actions.children){
-      if(child.hasAttribute('data-xm-actions-tail')){
+      const isCluster=!child.matches(OWN_POST_ACTIONS)&&child.children.length>1&&child.querySelectorAll('button,[role="button"],a').length>1;
+      if(isCluster){
+        mark(child,'actions-tail');
         unmark(child,'action-kind');
         for(const sub of child.children)items.push(sub);
-      }else items.push(child);
+      }else{
+        unmark(child,'actions-tail');
+        items.push(child);
+      }
     }
     for(const item of items){
       const kind=classifyPostAction(item);
@@ -13526,7 +13769,7 @@ void main() {
   function createMediaDownloader(getEnabled) {
     const resolver=createMediaResolver();
     const ACTION='[data-xm-download]';
-    const MEDIA_NODES='img[src*="pbs.twimg.com/media/"],img[src*="video_thumb/"],video,[data-testid="videoPlayer"]';
+    const MEDIA_NODES='img[src*="pbs.twimg.com/media/"],img[srcset*="pbs.twimg.com/media/"],img[src*="video_thumb/"],img[srcset*="video_thumb/"],video,[data-testid="videoPlayer"]';
     function postMedia(article){
       const mediaEls=article.querySelectorAll(MEDIA_NODES);
       if(!mediaEls.length)return null;
@@ -13661,50 +13904,133 @@ void main() {
       const text=done?'✓':`${count}/${saved.total}`;
       if(output.textContent!==text)output.textContent=text;
     }
+    const noMediaText=()=>typeof t==='function'?t('dlNoMedia'):'這則貼文沒有媒體';
+    function makeDisabledButton(native){
+      const button=makePostAction(native,ICON_DOWNLOAD);button.dataset.xmDownload='';
+      button.setAttribute('data-xm-download-empty','');
+      if(button.hasAttribute('data-xm-native-action')){
+        button.className=(button.className||'').split(/\s+/).filter(c=>c&&c!=='group'&&!/^(?:group-)?hover:/.test(c)).join(' ');
+        const pill=button.querySelector('.x-engagement-pill');
+        if(pill)pill.className=(pill.className||'').split(/\s+/).filter(c=>c&&!/^(?:group-hover:|hover:|before:)/.test(c)).join(' ');
+      }
+      const label=noMediaText();
+      button.disabled=true;button.title=label;button.setAttribute('aria-label',label);
+      return button;
+    }
+    function relocalize(){
+      const label=noMediaText();
+      for(const button of document.querySelectorAll(`${ACTION}[data-xm-download-empty]`)){
+        if(button.title!==label)button.title=label;
+        if(button.getAttribute('aria-label')!==label)button.setAttribute('aria-label',label);
+      }
+    }
+    const customOrderNow=()=>settings.enabled&&(JSON.stringify(settings.postActionOrder)!==JSON.stringify(DEFAULTS.postActionOrder)||(Array.isArray(settings.postActionHidden)&&settings.postActionHidden.length>0));
+    function syncSlotSpread(article,customOrder){
+      const slot=postActionSlot(article);
+      if(!slot.actions)return;
+      if(customOrder||slot.actions.querySelector(OWN_POST_ACTIONS))spreadPostActions(slot.actions,slot.native);
+      else unspreadPostActions(slot.actions);
+    }
+    function sameActionStyle(button,native){
+      return button.hasAttribute('data-xm-native-action')===!!native?.querySelector('.x-engagement-pill');
+    }
+    function cleanupOldActionBar(oldParent,nextActions,customOrder){
+      if(!oldParent||oldParent===nextActions||!oldParent.hasAttribute('data-xm-spread-actions'))return;
+      if(!customOrder&&!oldParent.querySelector(OWN_POST_ACTIONS))unspreadPostActions(oldParent);
+    }
+    function syncEmptyButton(article,sig,identity,customOrder){
+      const cached=mediaArticleCache.get(article);
+      const slot=identity?postActionSlot(article):{actions:null,native:null};
+      if(!slot.actions){
+        const oldParent=cached?.button?.parentElement;
+        if(cached?.button?.isConnected)cached.button.remove();
+        else for(const b of article.querySelectorAll(ACTION))if(b.closest('article')===article)b.remove();
+        cleanupOldActionBar(oldParent,null,customOrder);
+        mediaArticleCache.set(article,{sig,button:null,native:null,history:downloadHistory,post:null});
+        syncSlotSpread(article,customOrder);
+        return;
+      }
+      if(cached&&cached.sig===sig&&!cached.post&&cached.button&&cached.button.isConnected&&cached.button.hasAttribute('data-xm-download-empty')&&cached.button.parentElement===slot.actions&&cached.native===slot.native&&cached.native?.isConnected&&sameActionStyle(cached.button,slot.native)){
+        tintPostAction(cached.button,slot.native);
+        syncSlotSpread(article,customOrder);
+        return;
+      }
+      const buttons=[...article.querySelectorAll(ACTION)].filter(button=>button.closest('article')===article);
+      let button=buttons.find(b=>b.hasAttribute('data-xm-download-empty')&&sameActionStyle(b,slot.native));
+      for(const previous of buttons)if(previous!==button){const old=previous.parentElement;previous.remove();cleanupOldActionBar(old,slot.actions,customOrder);}
+      if(button){
+        const label=noMediaText();
+        if(button.title!==label)button.title=label;
+        if(button.getAttribute('aria-label')!==label)button.setAttribute('aria-label',label);
+        if(button.parentElement!==slot.actions){
+          const old=button.parentElement;
+          placePostAction(article,button,slot);
+          cleanupOldActionBar(old,slot.actions,customOrder);
+        }else{
+          tintPostAction(button,slot.native);
+          spreadPostActions(slot.actions,slot.native);
+        }
+      }else{
+        button=makeDisabledButton(slot.native);
+        placePostAction(article,button,slot);
+      }
+      mediaArticleCache.set(article,{sig,button,native:slot.native,history:downloadHistory,post:null});
+    }
     function update(scope=document){
-      const customOrder=settings.enabled&&JSON.stringify(settings.postActionOrder)!==JSON.stringify(DEFAULTS.postActionOrder);
-      const syncSlotSpread=article=>{
-        const slot=postActionSlot(article);
-        if(!slot.actions)return;
-        if(customOrder||slot.actions.querySelector(OWN_POST_ACTIONS))spreadPostActions(slot.actions,slot.native);
-        else unspreadPostActions(slot.actions);
-      };
+      const customOrder=customOrderNow();
       if(!getEnabled()){
         for(const button of scope.querySelectorAll(ACTION))button.remove();
-        for(const article of scope.querySelectorAll('article'))syncSlotSpread(article);
+        for(const article of scope.querySelectorAll('article'))syncSlotSpread(article,customOrder);
         return;
       }
       for(const article of scope.querySelectorAll('article')){
         const mediaEls=article.querySelectorAll(MEDIA_NODES);
+        const identity=postIdentity(article);
         const cached=mediaArticleCache.get(article);
         if(!mediaEls.length){
-          if(cached?.button?.isConnected)cached.button.remove();
-          else if(!cached){for(const b of article.querySelectorAll(ACTION))if(b.closest('article')===article)b.remove();}
-          mediaArticleCache.set(article,{sig:'',button:null,native:null,history:downloadHistory,post:null});
-          syncSlotSpread(article);
+          syncEmptyButton(article,`${identity?.id||''}|`,identity,customOrder);
           continue;
         }
-        let sig='';
-        for(const el of mediaEls)sig+=(el.tagName==='IMG'?el.getAttribute('src')||'':el.tagName)+'|';
+        let sig=`${identity?.id||''}|`;
+        for(const el of mediaEls){
+          const owned=ownsPostContent(article,el)?'1':'0';
+          const ref=el.tagName==='IMG'?(el.currentSrc||el.getAttribute('src')||''):el.tagName;
+          sig+=`${owned}:${ref}|`;
+        }
         if(cached&&cached.sig===sig&&cached.button&&cached.button.isConnected&&cached.native?.isConnected){
-          if(cached.history!==downloadHistory){cached.history=downloadHistory;decorate(cached.button,cached.post);}
-          tintPostAction(cached.button,cached.native);
-          syncSlotSpread(article);
-          continue;
+          const slot=postActionSlot(article);
+          if(slot.actions&&cached.button.parentElement===slot.actions&&cached.native===slot.native&&sameActionStyle(cached.button,slot.native)){
+            if(cached.post&&cached.history!==downloadHistory){cached.history=downloadHistory;decorate(cached.button,cached.post);}
+            tintPostAction(cached.button,cached.native);
+            syncSlotSpread(article,customOrder);
+            continue;
+          }
         }
         const post=postMedia(article);
-        const buttons=[...article.querySelectorAll(ACTION)].filter(button=>button.closest('article')===article);
-        let button=buttons.find(button=>post&&button.dataset.xmDownload===post.id);
-        for(const previous of buttons)if(previous!==button)previous.remove();
-        if(!post){button?.remove();mediaArticleCache.set(article,{sig,button:null,native:null,history:downloadHistory,post:null});syncSlotSpread(article);continue;}
+        if(!post){syncEmptyButton(article,sig,identity,customOrder);continue;}
         const slot=postActionSlot(article);
-        if(!slot.actions){button?.remove();mediaArticleCache.set(article,{sig,button:null,native:null,history:downloadHistory,post:null});continue;}
-        if(button){decorate(button,post);tintPostAction(button,slot.native);spreadPostActions(slot.actions,slot.native);}
-        else{button=makeButton(article,post,slot.native);placePostAction(article,button,slot);}
+        const buttons=[...article.querySelectorAll(ACTION)].filter(button=>button.closest('article')===article);
+        let button=buttons.find(button=>button.dataset.xmDownload===post.id&&sameActionStyle(button,slot.native));
+        for(const previous of buttons)if(previous!==button){const old=previous.parentElement;previous.remove();cleanupOldActionBar(old,slot.actions,customOrder);}
+        if(!slot.actions){button?.remove();mediaArticleCache.set(article,{sig,button:null,native:null,history:downloadHistory,post:null});syncSlotSpread(article,customOrder);continue;}
+        if(button){
+          decorate(button,post);
+          if(button.parentElement!==slot.actions){
+            const old=button.parentElement;
+            placePostAction(article,button,slot);
+            cleanupOldActionBar(old,slot.actions,customOrder);
+          }else{
+            tintPostAction(button,slot.native);
+            spreadPostActions(slot.actions,slot.native);
+          }
+        }else{
+          button=makeButton(article,post,slot.native);
+          placePostAction(article,button,slot);
+        }
         mediaArticleCache.set(article,{sig,button,native:slot.native,history:downloadHistory,post});
       }
     }
-    return {update};
+    return {update,relocalize};
   }
   // A small QR code encoder for post links: byte mode, error correction level M, versions 1 to 6
   // (up to 106 bytes). Returns the module grid as rows of booleans, true for dark, without the quiet zone.
@@ -15221,7 +15547,12 @@ void main() {
         if(!post)continue;
         const slot=postActionSlot(article);
         if(!slot.actions)continue;
-        if(button){if(!button.disabled&&!button.hasAttribute('data-xm-shot-result'))reset(button);tintPostAction(button,slot.native);continue;}
+        if(button){
+          if(button.parentElement!==slot.actions)placePostAction(article,button,slot);
+          if(!button.disabled&&!button.hasAttribute('data-xm-shot-result'))reset(button);
+          tintPostAction(button,slot.native);
+          continue;
+        }
         placePostAction(article,makeButton(article,post,slot.native),slot);
       }
     }
@@ -15781,6 +16112,7 @@ void main() {
     const nextObserved=new Set();
     const visible=active?candidates.filter(e=>{
       if(!e.isConnected||!floatingSearch.includes(e)&&e.closest('[data-xm-nav-panel],[data-xm-sidebar-surface],article')||e.closest('[data-xm-composer]')&&!e.hasAttribute('data-xm-composer'))return false;
+      if(root.dataset.xmAutoSort==='true'&&e.closest('[role="menu"],[data-slot="xds-menu-content"],[data-testid="Dropdown"]'))return false;
       // Avoid stacking a second glass layer inside a timeline that already renders its own glass/liquid surface,
       // while still clearing X's opaque/translucent child fills inside them.
       if(timelineHasGlass&&e.closest('[data-xm-primary]')&&e.matches('[data-xm-composer],[data-xm-header],[data-xm-home-tabs],[role="tablist"]')){clearOnly.add(e);return false;}

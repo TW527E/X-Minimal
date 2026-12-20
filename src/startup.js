@@ -87,6 +87,7 @@
     const nextObserved=new Set();
     const visible=active?candidates.filter(e=>{
       if(!e.isConnected||!floatingSearch.includes(e)&&e.closest('[data-xm-nav-panel],[data-xm-sidebar-surface],article')||e.closest('[data-xm-composer]')&&!e.hasAttribute('data-xm-composer'))return false;
+      if(root.dataset.xmAutoSort==='true'&&e.closest('[role="menu"],[data-slot="xds-menu-content"],[data-testid="Dropdown"]'))return false;
       // Avoid stacking a second glass layer inside a timeline that already renders its own glass/liquid surface,
       // while still clearing X's opaque/translucent child fills inside them.
       if(timelineHasGlass&&e.closest('[data-xm-primary]')&&e.matches('[data-xm-composer],[data-xm-header],[data-xm-home-tabs],[role="tablist"]')){clearOnly.add(e);return false;}

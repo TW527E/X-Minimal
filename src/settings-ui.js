@@ -104,6 +104,7 @@
     dockRight: 'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm11 0v14',
     collapse: 'M14 6l-6 6 6 6M6 5v14',
     eye: 'M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12Zm9.5-2.75a2.75 2.75 0 1 0 0 5.5 2.75 2.75 0 0 0 0-5.5Z',
+    eyeOff: 'M3 3l18 18M10.6 10.6a2.75 2.75 0 0 0 3.8 3.8M9.9 5.3A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3.3 4.2M6.2 6.8C4 8.5 2.5 12 2.5 12s3.5 6.5 9.5 6.5a9.4 9.4 0 0 0 3.7-.7',
     power: 'M12 3v9m5.6-6.6a8 8 0 1 1-11.2 0',
     chevron: 'M9 6l6 6-6 6',
     sliders: 'M4 7h16M4 17h16M9 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm6 10a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
@@ -468,17 +469,20 @@
     .act-item:active{cursor:grabbing}
     .act-item[data-dragging=true]{opacity:.45}
     .act-item[data-over=true]{border-color:var(--accent);background:var(--accent-soft)}
+    .act-item[data-hidden=true]{border-style:dashed;background:color-mix(in srgb,var(--surface) 60%,transparent)}
+    .act-item[data-hidden=true] .act-name{color:var(--muted);text-decoration:line-through}
     .act-grip{display:grid;place-items:center;color:var(--muted);width:16px;height:16px;flex:none}
     .act-grip svg{width:14px;height:14px}
     .act-name{flex:1;min-width:0;font-size:12.5px;font-weight:600}
     .act-idx{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:16px;text-align:center}
-    .act-move{
+    .act-move,.act-vis{
       width:24px;height:24px;display:grid;place-items:center;padding:0;
       border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--muted);
     }
-    .act-move:hover:not(:disabled){border-color:var(--accent);color:var(--fg);background:var(--hover)}
+    .act-move:hover:not(:disabled),.act-vis:hover{border-color:var(--accent);color:var(--fg);background:var(--hover)}
+    .act-vis[aria-pressed=true]{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));color:var(--accent);background:var(--accent-soft)}
     .act-move:disabled{opacity:.35;cursor:default}
-    .act-move svg{width:13px;height:13px}
+    .act-move svg,.act-vis svg{width:13px;height:13px}
 
     /* Switch rows */
     .sw-row{display:flex;align-items:center;gap:10px;min-height:40px;padding:8px 12px;cursor:pointer}
@@ -1203,14 +1207,41 @@
   // =========================================================================
   const ACTION_LABEL_KEY = {
     reply: 'actReply', repost: 'actRepost', like: 'actLike', views: 'actViews',
-    bookmark: 'actBookmark', share: 'actShare', screenshot: 'actScreenshot', download: 'actDownload',
+    bookmark: 'actBookmark', share: 'actShare', grok: 'actGrok', screenshot: 'actScreenshot', download: 'actDownload',
   };
-  const actionOrderList = el('ol', { id: 'action-order-list', dataset: { searchKey: 'secActionOrder', searchExtra: 'postActionOrder reorder buttons' } });
+  const actionOrderList = el('ol', { id: 'action-order-list', dataset: { searchKey: 'secActionOrder', searchExtra: 'postActionOrder postActionHidden reorder hide buttons' } });
   const actionOrderResetBtn = el('button', { type: 'button', className: 'mini-btn', id: 'action-order-reset', dataset: { lgCursor: 'highlight', lgCursorRadius: '6', i18n: 'actionOrderReset' } });
   actionOrderResetBtn.addEventListener('click', ev => {
     if (!ev.isTrusted) return;
-    commit({ ...settings, postActionOrder: [...DEFAULTS.postActionOrder] });
+    commit({ ...settings, postActionOrder: [...DEFAULTS.postActionOrder], postActionHidden: [] });
   });
+  function isActionHidden(state, kind) {
+    const hidden = Array.isArray(state.postActionHidden) && state.postActionHidden.includes(kind);
+    if (kind === 'views') return !!state.hideViewCount || hidden;
+    if (kind === 'screenshot') return !state.postScreenshot || hidden;
+    if (kind === 'download') return !state.mediaDownloadEnabled || hidden;
+    return hidden;
+  }
+  function toggleActionHidden(kind) {
+    const nextHidden = !isActionHidden(settings, kind);
+    const hiddenSet = new Set(Array.isArray(settings.postActionHidden) ? settings.postActionHidden : []);
+    const next = { ...settings };
+    if (kind === 'views') {
+      next.hideViewCount = nextHidden;
+      hiddenSet.delete('views');
+    } else if (kind === 'screenshot') {
+      next.postScreenshot = !nextHidden;
+      hiddenSet.delete('screenshot');
+    } else if (kind === 'download') {
+      next.mediaDownloadEnabled = !nextHidden;
+      hiddenSet.delete('download');
+    } else {
+      if (nextHidden) hiddenSet.add(kind);
+      else hiddenSet.delete(kind);
+    }
+    next.postActionHidden = DEFAULTS.postActionOrder.filter(k => hiddenSet.has(k));
+    commit(next);
+  }
   let draggedActionKind = '';
   function moveActionOrder(kind, dir) {
     const order = [...(settings.postActionOrder || DEFAULTS.postActionOrder)];
@@ -1219,28 +1250,39 @@
     [order[i], order[j]] = [order[j], order[i]];
     commit({ ...settings, postActionOrder: order });
   }
-  function renderActionOrderUI(order) {
+  function renderActionOrderUI(order, state = settings) {
     const list = Array.isArray(order) && order.length ? order : DEFAULTS.postActionOrder;
     const frag = document.createDocumentFragment();
     list.forEach((kind, idx) => {
+      const label = t(ACTION_LABEL_KEY[kind] || kind);
+      const hidden = isActionHidden(state, kind);
+      const visLabel = t(hidden ? 'actionShow' : 'actionHide', { name: label });
+      const visBtn = el('button', {
+        type: 'button', className: 'act-vis',
+        attrs: { 'aria-pressed': String(hidden), 'aria-label': visLabel, title: visLabel },
+        dataset: { lgCursor: 'highlight', lgCursorRadius: '6', actionToggle: kind },
+        html: icon(hidden ? SVG.eyeOff : SVG.eye),
+      });
       const upBtn = el('button', {
         type: 'button', className: 'act-move', disabled: idx === 0,
-        attrs: { 'aria-label': `${t('moveUp')} ${t(ACTION_LABEL_KEY[kind] || kind)}` },
+        attrs: { 'aria-label': `${t('moveUp')} ${label}` },
         dataset: { lgCursor: 'highlight', lgCursorRadius: '6' },
         html: icon(SVG.up),
       });
       const downBtn = el('button', {
         type: 'button', className: 'act-move', disabled: idx === list.length - 1,
-        attrs: { 'aria-label': `${t('moveDown')} ${t(ACTION_LABEL_KEY[kind] || kind)}` },
+        attrs: { 'aria-label': `${t('moveDown')} ${label}` },
         dataset: { lgCursor: 'highlight', lgCursorRadius: '6' },
         html: icon(SVG.down),
       });
+      visBtn.addEventListener('click', ev => { if (ev.isTrusted) toggleActionHidden(kind); });
       upBtn.addEventListener('click', ev => { if (ev.isTrusted) moveActionOrder(kind, -1); });
       downBtn.addEventListener('click', ev => { if (ev.isTrusted) moveActionOrder(kind, 1); });
-      const li = el('li', { className: 'act-item', draggable: true, dataset: { actionKind: kind } },
+      const li = el('li', { className: 'act-item', draggable: true, dataset: { actionKind: kind, hidden: String(hidden) } },
         el('span', { className: 'act-grip', dataset: { lgCursor: 'off' }, html: icon(SVG.grip) }),
         el('span', { className: 'act-idx', text: String(idx + 1) }),
-        el('span', { className: 'act-name', text: t(ACTION_LABEL_KEY[kind] || kind) }),
+        el('span', { className: 'act-name', text: label }),
+        visBtn,
         upBtn,
         downBtn
       );
@@ -1876,6 +1918,7 @@
     localizeRoot(shadow);
     rebuildSearchIndex();
     starPrompt?.relocalize?.();
+    mediaDownloader?.relocalize?.();
     postScreenshot?.relocalize?.();
     if (typeof syncTimelineLiquidUI === 'function') syncTimelineLiquidUI();
     if (typeof syncSidebarLiquidUI === 'function') syncSidebarLiquidUI();
@@ -1939,7 +1982,7 @@
       b.dataset.active = String(Number(b.dataset.widthPreset) === effective.width);
     }
 
-    renderActionOrderUI(effective.postActionOrder);
+    renderActionOrderUI(effective.postActionOrder, effective);
     syncFilterUI();
     $('#experimental-empty').hidden = !!$('#experimental-options').children.length;
     $('#star-prompt').checked = !!starPrompt?.visible();
