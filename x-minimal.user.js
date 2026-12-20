@@ -5809,7 +5809,7 @@ void main() {
       secActionOrder: 'Post Action Bar Order', actionOrderReset: 'Reset Order',
       actionOrderNote: 'Drag or use arrows to reorder buttons evenly across every post action bar.',
       actReply: 'Reply', actRepost: 'Repost', actLike: 'Like', actViews: 'Views',
-      actBookmark: 'Bookmark', actShare: 'Share', actScreenshot: 'Screenshot', actDownload: 'Download',
+      actBookmark: 'Bookmark', actShare: 'Share', actGrok: 'Grok', actScreenshot: 'Screenshot', actDownload: 'Download',
       secScreenshot: 'Post Screenshot', postScreenshot: 'Show Screenshot Button',
       postScreenshotDesc: 'Captures crisp PNGs. Alt+click opens the Advanced Screenshot Studio.',
       screenshotAction: 'Default Click Action', actCopy: 'Copy', actDl: 'Download PNG', actBoth: 'Copy & Download',
@@ -6037,7 +6037,7 @@ void main() {
       secActionOrder: 'アクションバー並び替え', actionOrderReset: '標準順に戻す',
       actionOrderNote: 'ドラッグまたは矢印でボタン順を自由に変更でき、等間隔に整列します。',
       actReply: '返信', actRepost: 'リポスト', actLike: 'いいね', actViews: '表示',
-      actBookmark: 'ブックマーク', actShare: '共有', actScreenshot: 'スクショ', actDownload: '保存',
+      actBookmark: 'ブックマーク', actShare: '共有', actGrok: 'Grok', actScreenshot: 'スクショ', actDownload: '保存',
       secScreenshot: 'ポストのスクショ', postScreenshot: 'スクショボタンを表示',
       postScreenshotDesc: 'PNG保存。Alt+クリックで高度なスクショスタジオを開きます。',
       screenshotAction: 'クリック時の動作', actCopy: 'コピー', actDl: 'PNG保存', actBoth: 'コピー＆保存',
@@ -6263,7 +6263,7 @@ void main() {
       secActionOrder: '작업 버튼 순서 재정렬', actionOrderReset: '기본 순서',
       actionOrderNote: '드래그하거나 화살표로 버튼 순서를 변경하고 균등 간격으로 정렬합니다.',
       actReply: '답글', actRepost: '재게시', actLike: '좋아요', actViews: '조회',
-      actBookmark: '북마크', actShare: '공유', actScreenshot: '스크린샷', actDownload: '다운로드',
+      actBookmark: '북마크', actShare: '공유', actGrok: 'Grok', actScreenshot: '스크린샷', actDownload: '다운로드',
       secScreenshot: '게시물 스크린샷', postScreenshot: '스크린샷 버튼 표시',
       postScreenshotDesc: 'PNG 캡처. Alt+클릭으로 고급 스크린샷 스튜디오를 엽니다.',
       screenshotAction: '기본 클릭 동작', actCopy: '복사', actDl: 'PNG 저장', actBoth: '복사 및 저장',
@@ -6489,7 +6489,7 @@ void main() {
       secActionOrder: '貼文操作列按鈕排序', actionOrderReset: '恢復預設順序',
       actionOrderNote: '可拖曳或點上下箭頭調整所有貼文操作按鈕的排列順序，並自動均分間距。',
       actReply: '回覆', actRepost: '轉發', actLike: '喜歡', actViews: '瀏覽',
-      actBookmark: '書籤', actShare: '分享', actScreenshot: '截圖', actDownload: '下載',
+      actBookmark: '書籤', actShare: '分享', actGrok: 'Grok', actScreenshot: '截圖', actDownload: '下載',
       secScreenshot: '貼文截圖', postScreenshot: '顯示截圖按鈕',
       postScreenshotDesc: '轉存高畫質 PNG；按住 Alt 點擊開啟進階截圖工作室。',
       screenshotAction: '預設點擊動作', actCopy: '複製', actDl: '下載 PNG', actBoth: '複製並下載',
@@ -6715,7 +6715,7 @@ void main() {
       secActionOrder: '帖子操作栏按钮排序', actionOrderReset: '恢复默认顺序',
       actionOrderNote: '可拖动或点上下箭头调整操作按钮顺序，并自动均匀分配间距。',
       actReply: '回复', actRepost: '转发', actLike: '喜欢', actViews: '浏览',
-      actBookmark: '书签', actShare: '分享', actScreenshot: '截图', actDownload: '下载',
+      actBookmark: '书签', actShare: '分享', actGrok: 'Grok', actScreenshot: '截图', actDownload: '下载',
       secScreenshot: '帖子截图', postScreenshot: '显示截图按钮',
       postScreenshotDesc: '导出高清 PNG；按住 Alt 点击打开高级截图工作室。',
       screenshotAction: '默认点击动作', actCopy: '复制', actDl: '下载 PNG', actBoth: '复制并下载',
@@ -6902,7 +6902,7 @@ void main() {
     timelineMode: 'solid', liquidLite: false, liquidTier: 'auto', opacity: 78, blur: 20, customCSS: '',
     rememberVideoVolume: true, balanceVideoAudio: true, mediaDownloadEnabled: true,
     downloadFilenameTemplate: '{handle}_{id}_{index}.{ext}', rightClickSaveOrig: false,
-    postActionOrder: ['reply', 'repost', 'like', 'views', 'bookmark', 'share', 'screenshot', 'download'],
+    postActionOrder: ['reply', 'repost', 'like', 'views', 'bookmark', 'share', 'grok', 'screenshot', 'download'],
     postScreenshot: true, screenshotAction: 'copy', screenshotThread: false, screenshotFullText: true, screenshotExcerpt: true, screenshotFooter: false,
     fixupCopy: true, hideNativeCopyLink: false,
     postTimeMode: 'relative', imageGrid: false, skipTco: false,
@@ -6941,7 +6941,13 @@ void main() {
       for (const item of value.postActionOrder) {
         if (DEFAULTS.postActionOrder.includes(item) && !seen.has(item)) { seen.add(item); order.push(item); }
       }
-      for (const item of DEFAULTS.postActionOrder) if (!seen.has(item)) order.push(item);
+      for (const item of DEFAULTS.postActionOrder) {
+        if (seen.has(item)) continue;
+        if (item === 'grok') {
+          const afterShare = order.indexOf('share');
+          order.splice(afterShare >= 0 ? afterShare + 1 : order.length, 0, item);
+        } else order.push(item);
+      }
       result.postActionOrder = order;
     }
     if (typeof value.downloadFilenameTemplate === 'string') {
@@ -8369,7 +8375,7 @@ void main() {
   // =========================================================================
   const ACTION_LABEL_KEY = {
     reply: 'actReply', repost: 'actRepost', like: 'actLike', views: 'actViews',
-    bookmark: 'actBookmark', share: 'actShare', screenshot: 'actScreenshot', download: 'actDownload',
+    bookmark: 'actBookmark', share: 'actShare', grok: 'actGrok', screenshot: 'actScreenshot', download: 'actDownload',
   };
   const actionOrderList = el('ol', { id: 'action-order-list', dataset: { searchKey: 'secActionOrder', searchExtra: 'postActionOrder reorder buttons' } });
   const actionOrderResetBtn = el('button', { type: 'button', className: 'mini-btn', id: 'action-order-reset', dataset: { lgCursor: 'highlight', lgCursorRadius: '6', i18n: 'actionOrderReset' } });
@@ -9597,9 +9603,9 @@ void main() {
     ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="views"]{order:calc(var(--xm-act-views,3) * 10)!important}
     ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="bookmark"]{order:calc(var(--xm-act-bookmark,4) * 10)!important}
     ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="share"]{order:calc(var(--xm-act-share,5) * 10)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="grok"]{order:calc(var(--xm-act-share,5) * 10 + 1)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="screenshot"]{order:calc(var(--xm-act-screenshot,6) * 10)!important}
-    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="download"]{order:calc(var(--xm-act-download,7) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="grok"]{order:calc(var(--xm-act-grok,6) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="screenshot"]{order:calc(var(--xm-act-screenshot,7) * 10)!important}
+    ${ENABLED} [data-xm-spread-actions] [data-xm-action-kind="download"]{order:calc(var(--xm-act-download,8) * 10)!important}
     ${ENABLED} [data-xm-spread-actions] > :not([data-xm-actions-tail],[data-xm-action-kind]),${ENABLED} [data-xm-spread-actions] > [data-xm-actions-tail] > :not([data-xm-action-kind]){order:99!important}
     .xm-media-download:not([data-xm-native-action]){color:var(--xm-action-muted,var(--xm-reading-muted,var(--xm-muted,#536471)))}.xm-media-download:not([data-xm-native-action]):hover{background:rgb(29 155 240 / .1);color:#1d9bf0}.xm-media-download:not([data-xm-native-action]):focus-visible{outline:2px solid currentColor;outline-offset:2px}.xm-media-download:disabled:not([data-xm-download-empty]){cursor:progress;opacity:.65}.xm-media-download[data-xm-download-empty]{opacity:.35;cursor:default}.xm-media-download[data-xm-download-empty]:hover{background:transparent!important;color:var(--xm-action-muted,var(--xm-reading-muted,var(--xm-muted,#536471)))!important}.xm-media-download[data-xm-download-empty][data-xm-native-action]:hover{color:inherit!important}.xm-media-download svg{width:18.75px;height:18.75px;flex:none}.xm-media-result{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
     .xm-media-download[aria-busy] .xm-media-result,.xm-media-download[data-xm-download-error] .xm-media-result,.xm-media-download[data-xm-download-partial] .xm-media-result{width:auto;height:15px;min-width:15px;clip-path:none;overflow:visible;top:0;right:-4px;padding:0 4px;border-radius:999px;background:#1d9bf0;color:#fff;font:600 10px/15px system-ui,sans-serif;text-align:center;pointer-events:none;font-variant-numeric:tabular-nums}

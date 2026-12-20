@@ -65,7 +65,7 @@
     timelineMode: 'solid', liquidLite: false, liquidTier: 'auto', opacity: 78, blur: 20, customCSS: '',
     rememberVideoVolume: true, balanceVideoAudio: true, mediaDownloadEnabled: true,
     downloadFilenameTemplate: '{handle}_{id}_{index}.{ext}', rightClickSaveOrig: false,
-    postActionOrder: ['reply', 'repost', 'like', 'views', 'bookmark', 'share', 'screenshot', 'download'],
+    postActionOrder: ['reply', 'repost', 'like', 'views', 'bookmark', 'share', 'grok', 'screenshot', 'download'],
     postScreenshot: true, screenshotAction: 'copy', screenshotThread: false, screenshotFullText: true, screenshotExcerpt: true, screenshotFooter: false,
     fixupCopy: true, hideNativeCopyLink: false,
     postTimeMode: 'relative', imageGrid: false, skipTco: false,
@@ -104,7 +104,13 @@
       for (const item of value.postActionOrder) {
         if (DEFAULTS.postActionOrder.includes(item) && !seen.has(item)) { seen.add(item); order.push(item); }
       }
-      for (const item of DEFAULTS.postActionOrder) if (!seen.has(item)) order.push(item);
+      for (const item of DEFAULTS.postActionOrder) {
+        if (seen.has(item)) continue;
+        if (item === 'grok') {
+          const afterShare = order.indexOf('share');
+          order.splice(afterShare >= 0 ? afterShare + 1 : order.length, 0, item);
+        } else order.push(item);
+      }
       result.postActionOrder = order;
     }
     if (typeof value.downloadFilenameTemplate === 'string') {

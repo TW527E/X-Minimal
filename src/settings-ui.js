@@ -1203,7 +1203,7 @@
   // =========================================================================
   const ACTION_LABEL_KEY = {
     reply: 'actReply', repost: 'actRepost', like: 'actLike', views: 'actViews',
-    bookmark: 'actBookmark', share: 'actShare', screenshot: 'actScreenshot', download: 'actDownload',
+    bookmark: 'actBookmark', share: 'actShare', grok: 'actGrok', screenshot: 'actScreenshot', download: 'actDownload',
   };
   const actionOrderList = el('ol', { id: 'action-order-list', dataset: { searchKey: 'secActionOrder', searchExtra: 'postActionOrder reorder buttons' } });
   const actionOrderResetBtn = el('button', { type: 'button', className: 'mini-btn', id: 'action-order-reset', dataset: { lgCursor: 'highlight', lgCursorRadius: '6', i18n: 'actionOrderReset' } });
